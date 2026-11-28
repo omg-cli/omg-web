@@ -106,9 +106,10 @@ async function ensureBillingCustomer(
     'Stripe customer lookup has an invalid shape'
   );
 
+  const normalizedEmail = stripeCustomer.email.toLowerCase();
   const emailRow = await db
-    .prepare('SELECT id, email, stripe_customer_id FROM customers WHERE email = ?')
-    .bind(stripeCustomer.email)
+    .prepare('SELECT id, email, stripe_customer_id FROM customers WHERE lower(email) = ?')
+    .bind(normalizedEmail)
     .first();
   const emailLookup = await readOptionalExtraRow(
     BillingCustomerRowSchema,
@@ -128,10 +129,35 @@ async function ensureBillingCustomer(
 
   const customerId = crypto.randomUUID();
   await db
-    .prepare(`INSERT INTO customers (id, stripe_customer_id, email, tier) VALUES (?, ?, ?, 'free')`)
-    .bind(customerId, stripeCustomerId, stripeCustomer.email)
+    .prepare(
+      `INSERT INTO customers (id, stripe_customer_id, email, tier)
+       VALUES (?, ?, ?, 'free')
+       ON CONFLICT DO NOTHING`
+    )
+    .bind(customerId, stripeCustomerId, normalizedEmail)
     .run();
-  return { id: customerId, email: stripeCustomer.email, stripe_customer_id: stripeCustomerId };
+  const persistedRow = await db
+    .prepare(
+      'SELECT id, email, stripe_customer_id FROM customers WHERE stripe_customer_id = ? OR lower(email) = ? LIMIT 1'
+    )
+    .bind(stripeCustomerId, normalizedEmail)
+    .first();
+  const persistedLookup = await readOptionalExtraRow(
+    BillingCustomerRowSchema,
+    'Billing customer row has an invalid shape',
+    persistedRow
+  );
+  if (persistedLookup._tag !== 'present') {
+    throw new StripeReconciliationError(`Unable to persist Stripe customer ${stripeCustomerId}`);
+  }
+  if (persistedLookup.value.stripe_customer_id !== stripeCustomerId) {
+    await db
+      .prepare('UPDATE customers SET stripe_customer_id = ? WHERE id = ?')
+      .bind(stripeCustomerId, persistedLookup.value.id)
+      .run();
+    return { ...persistedLookup.value, stripe_customer_id: stripeCustomerId };
+  }
+  return persistedLookup.value;
 }
 
 /** Resolve one catalog offer to its Stripe price id and canonical seat limit. */
