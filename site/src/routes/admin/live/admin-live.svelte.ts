@@ -130,6 +130,7 @@ export class AdminLiveFeed {
       url.searchParams.set('since', newestCreatedAt);
     }
     let shouldContinue = true;
+    let rateLimited = false;
     try {
       const response = await fetch(url, {
         credentials: 'same-origin',
@@ -139,6 +140,10 @@ export class AdminLiveFeed {
       if (response.status === 401 || response.status === 403) {
         shouldContinue = false;
         throw new Error('Live feed session unauthorized');
+      }
+      if (response.status === 429) {
+        rateLimited = true;
+        throw new Error('Live feed rate limited');
       }
       if (!response.ok) throw new Error('Live feed request rejected');
       const decoded = await Effect.runPromiseExit(decodeLivePayloadResponse(response));
@@ -161,7 +166,9 @@ export class AdminLiveFeed {
     } catch {
       if (!controller.signal.aborted && !this.#stopped && this.#controller === controller) {
         this.state = 'unavailable';
-        this.#nextDelayMs = Math.min(this.#nextDelayMs * 2, 60_000);
+        this.#nextDelayMs = rateLimited
+          ? Math.min(this.#nextDelayMs * 2, 60_000)
+          : POLL_INTERVAL_MS;
       }
     } finally {
       if (this.#controller === controller) {
