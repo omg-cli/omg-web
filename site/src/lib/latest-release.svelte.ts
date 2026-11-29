@@ -5,16 +5,20 @@ const Version = Schema.String.check(Schema.isPattern(/^v\d+\.\d+\.\d+$/u));
 /** Read the site's R2-backed release marker after hydration. */
 export class LatestReleaseView {
   #version = $state<string | null>(null);
+  #controller: AbortController | null = null;
 
   get version(): string | null {
     return this.#version;
   }
 
-  load(): void {
+  load(): () => void {
+    this.#controller?.abort();
+    const controller = new AbortController();
+    this.#controller = controller;
     Effect.runFork(
       Effect.tryPromise({
         try: async () => {
-          const response = await fetch('/api/latest-release');
+          const response = await fetch('/api/latest-release', { signal: controller.signal });
           if (!response.ok) throw new Error('Release marker unavailable');
           return response.text();
         },
@@ -23,13 +27,17 @@ export class LatestReleaseView {
         Effect.flatMap(value => Schema.decodeUnknownEffect(Version)(value)),
         Effect.match({
           onFailure: () => {
-            this.#version = null;
+            if (!controller.signal.aborted) this.#version = null;
           },
           onSuccess: version => {
-            this.#version = version;
+            if (!controller.signal.aborted) this.#version = version;
           },
         })
       )
     );
+    return () => {
+      controller.abort();
+      if (this.#controller === controller) this.#controller = null;
+    };
   }
 }

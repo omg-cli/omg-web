@@ -121,6 +121,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
         Accept: 'application/vnd.github.v3+json',
         'User-Agent': 'OMG-Package-Manager-Site/1.0',
       },
+      signal: AbortSignal.timeout(8_000),
     });
   } catch (error: unknown) {
     reportError('GitHub API network error:', error);
@@ -133,6 +134,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (ghResponse.status === 202) {
+    await ghResponse.body?.cancel();
     return new Response(
       JSON.stringify({
         computing: true,
@@ -154,6 +156,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   if (!ghResponse.ok) {
     // Keep the real upstream status server-side; visitors get a generic
     // gateway error so provider coupling and auth states are not leaked.
+    await ghResponse.body?.cancel();
     reportError(`GitHub API error: ${ghResponse.status}`);
     return errorResponse('GitHub API unavailable', 502);
   }

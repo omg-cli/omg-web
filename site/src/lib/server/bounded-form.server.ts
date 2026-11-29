@@ -29,7 +29,8 @@ export function readBoundedUrlEncodedForm(
   request: Request,
   limit: number
 ): Effect.Effect<URLSearchParams, BoundedFormRejected | BoundedFormUnavailable> {
-  if (!request.headers.get('Content-Type')?.startsWith('application/x-www-form-urlencoded')) {
+  const contentType = request.headers.get('Content-Type')?.split(';', 1)[0]?.trim().toLowerCase();
+  if (contentType !== 'application/x-www-form-urlencoded') {
     return Effect.fail(new BoundedFormRejected(400, 'invalid'));
   }
   return Effect.tryPromise({
