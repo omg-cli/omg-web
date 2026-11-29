@@ -1,4 +1,3 @@
-import { Effect, Exit } from 'effect';
 import * as Schema from 'effect/Schema';
 import { NormalizedEmail } from './shared-schemas.server';
 import type {
@@ -6,13 +5,10 @@ import type {
   OrganizationUsageResponse,
 } from '../../../../shared/organization-usage';
 import type { AuthEnvironment } from './auth.server';
-import { type LicensingSummaryError, sendInternalWorkerPayload } from './licensing-service.server';
 import {
-  loadActiveOrganizationId,
-  OrganizationInvitationStoreUnavailable,
-} from './organization-invitation.server';
-import { reportEffectFailure } from './observability.server';
-import type { OrganizationWorkspaceIdentity } from './organization-workspace.server';
+  loadOrganizationInternalState,
+  type OrganizationWorkspaceIdentity,
+} from './organization-workspace.server';
 
 const ORGANIZATION_USAGE_RESPONSE_LIMIT = 256 * 1024;
 const DisplayText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256));
@@ -70,58 +66,20 @@ type OrganizationUsageState =
   | { readonly status: 'no-organization' }
   | { readonly status: 'unavailable' };
 
-class OrganizationUsageUnavailable extends Error {
-  readonly _tag = 'OrganizationUsageUnavailable';
-
-  constructor(override readonly cause?: unknown) {
-    super('Organization usage is unavailable');
-  }
-}
-
-/** Load a browser-safe usage projection for the actor's server-resolved active organization. */
-function loadOrganizationUsage(
-  identity: OrganizationWorkspaceIdentity,
-  env: Pick<AuthEnvironment, 'DB' | 'LICENSING_API' | 'SVELTE_BFF_SECRET'>
-): Effect.Effect<
-  OrganizationUsageResponse | null,
-  LicensingSummaryError | OrganizationUsageUnavailable
-> {
-  return Effect.gen(function* () {
-    const organizationId = yield* Effect.tryPromise({
-      try: () => loadActiveOrganizationId(identity, env.DB),
-      catch: cause =>
-        new OrganizationUsageUnavailable(
-          cause instanceof OrganizationInvitationStoreUnavailable ? cause : undefined
-        ),
-    });
-    if (organizationId === null) {
-      return null;
-    }
-    return yield* sendInternalWorkerPayload(
-      env,
-      '/api/internal/organization-usage',
-      'organization-usage',
-      ORGANIZATION_USAGE_RESPONSE_LIMIT,
-      OrganizationUsageResponseSchema,
-      { organizationId, userId: identity.id } satisfies OrganizationUsageRequest
-    );
-  });
-}
-
 /** Ground organization usage into explicit route states with localized degradation. */
-export async function loadOrganizationUsageState(
+export function loadOrganizationUsageState(
   identity: OrganizationWorkspaceIdentity,
   env: Pick<AuthEnvironment, 'DB' | 'LICENSING_API' | 'SVELTE_BFF_SECRET'>
 ): Promise<OrganizationUsageState> {
-  if (!identity.emailVerified) {
-    return { status: 'verification-required' };
-  }
-  const exit = await Effect.runPromiseExit(loadOrganizationUsage(identity, env));
-  if (Exit.isSuccess(exit)) {
-    return exit.value === null
-      ? { status: 'no-organization' }
-      : { status: 'available', usage: exit.value };
-  }
-  reportEffectFailure('organization.usage_unavailable', exit.cause);
-  return { status: 'unavailable' };
+  return loadOrganizationInternalState(
+    identity,
+    env,
+    '/api/internal/organization-usage',
+    'organization-usage',
+    ORGANIZATION_USAGE_RESPONSE_LIMIT,
+    OrganizationUsageResponseSchema,
+    organizationId => ({ organizationId, userId: identity.id }) satisfies OrganizationUsageRequest,
+    'organization.usage_unavailable',
+    usage => ({ status: 'available', usage })
+  );
 }

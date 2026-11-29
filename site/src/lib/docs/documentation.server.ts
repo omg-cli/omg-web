@@ -42,7 +42,7 @@ function fromTopic(topic: DocsTopic): DocumentationEntry {
     description: topic.summary,
     category: 'Handbook',
     updated: topic.source.reviewedAt,
-    release: 'v0.1.224',
+    release: sourceReview.release.version,
     sources: [
       { title: `${topic.source.repo}/${topic.source.path}`, href: docsSourceHref(topic.source) },
       ...(

@@ -1,5 +1,6 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
+import { EMAIL_PATTERN } from '../../../../shared/email';
 
 /** Private identifier accepted from Better Auth or internal callers. */
 export const PrivateReference = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256));
@@ -11,7 +12,7 @@ export const DisplayText = Schema.String.pipe(Schema.minLength(1), Schema.maxLen
 export const NormalizedEmail = Schema.String.pipe(
   Schema.minLength(3),
   Schema.maxLength(320),
-  Schema.pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u),
+  Schema.pattern(EMAIL_PATTERN),
   Schema.filter(value => value === value.trim() && value === value.toLowerCase())
 );
 

@@ -1,4 +1,4 @@
-import { Effect, Exit } from 'effect';
+import { Exit } from 'effect';
 import * as Schema from 'effect/Schema';
 import type {
   OrganizationAuditFilter,
@@ -6,13 +6,10 @@ import type {
   OrganizationAuditResponse,
 } from '../../../../shared/organization-audit';
 import type { AuthEnvironment } from './auth.server';
-import { type LicensingSummaryError, sendInternalWorkerPayload } from './licensing-service.server';
 import {
-  loadActiveOrganizationId,
-  OrganizationInvitationStoreUnavailable,
-} from './organization-invitation.server';
-import { reportEffectFailure } from './observability.server';
-import type { OrganizationWorkspaceIdentity } from './organization-workspace.server';
+  loadOrganizationInternalState,
+  type OrganizationWorkspaceIdentity,
+} from './organization-workspace.server';
 
 const ORGANIZATION_AUDIT_RESPONSE_LIMIT = 128 * 1024;
 const DisplayText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256));
@@ -70,14 +67,6 @@ type OrganizationAuditState =
   | { readonly status: 'no-organization' }
   | { readonly status: 'unavailable' };
 
-class OrganizationAuditUnavailable extends Error {
-  readonly _tag = 'OrganizationAuditUnavailable';
-
-  constructor(override readonly cause?: unknown) {
-    super('Organization audit is unavailable');
-  }
-}
-
 /** Decode a bounded audit filter and page from browser query parameters. */
 export function readOrganizationAuditQuery(
   searchParams: URLSearchParams
@@ -99,57 +88,27 @@ export function readOrganizationAuditQuery(
   return { filter: filterExit.value, page: pageExit.value };
 }
 
-/** Load browser-safe organization history for the server-resolved active organization. */
-function loadOrganizationAudit(
-  identity: OrganizationWorkspaceIdentity,
-  query: OrganizationAuditQuery,
-  env: Pick<AuthEnvironment, 'DB' | 'LICENSING_API' | 'SVELTE_BFF_SECRET'>
-): Effect.Effect<
-  OrganizationAuditResponse | null,
-  LicensingSummaryError | OrganizationAuditUnavailable
-> {
-  return Effect.gen(function* () {
-    const organizationId = yield* Effect.tryPromise({
-      try: () => loadActiveOrganizationId(identity, env.DB),
-      catch: cause =>
-        new OrganizationAuditUnavailable(
-          cause instanceof OrganizationInvitationStoreUnavailable ? cause : undefined
-        ),
-    });
-    if (organizationId === null) {
-      return null;
-    }
-    return yield* sendInternalWorkerPayload(
-      env,
-      '/api/internal/organization-audit',
-      'organization-audit',
-      ORGANIZATION_AUDIT_RESPONSE_LIMIT,
-      OrganizationAuditResponseSchema,
-      {
-        organizationId,
-        userId: identity.id,
-        filter: query.filter,
-        page: query.page,
-      } satisfies OrganizationAuditRequest
-    );
-  });
-}
-
 /** Ground organization history into explicit route states. */
-export async function loadOrganizationAuditState(
+export function loadOrganizationAuditState(
   identity: OrganizationWorkspaceIdentity,
   query: OrganizationAuditQuery,
   env: Pick<AuthEnvironment, 'DB' | 'LICENSING_API' | 'SVELTE_BFF_SECRET'>
 ): Promise<OrganizationAuditState> {
-  if (!identity.emailVerified) {
-    return { status: 'verification-required' };
-  }
-  const exit = await Effect.runPromiseExit(loadOrganizationAudit(identity, query, env));
-  if (Exit.isSuccess(exit)) {
-    return exit.value === null
-      ? { status: 'no-organization' }
-      : { status: 'available', audit: exit.value };
-  }
-  reportEffectFailure('organization.audit_unavailable', exit.cause);
-  return { status: 'unavailable' };
+  return loadOrganizationInternalState(
+    identity,
+    env,
+    '/api/internal/organization-audit',
+    'organization-audit',
+    ORGANIZATION_AUDIT_RESPONSE_LIMIT,
+    OrganizationAuditResponseSchema,
+    organizationId =>
+      ({
+        organizationId,
+        userId: identity.id,
+        filter: query.filter,
+        page: query.page,
+      }) satisfies OrganizationAuditRequest,
+    'organization.audit_unavailable',
+    audit => ({ status: 'available', audit })
+  );
 }

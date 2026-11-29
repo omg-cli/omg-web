@@ -1,6 +1,6 @@
 import { Exit, Effect } from 'effect';
 import * as Schema from 'effect/Schema';
-import { EMAIL_PATTERN } from '../../../../shared/email';
+import { NormalizedEmail } from './shared-schemas.server';
 import type { AuthEnvironment } from './auth.server';
 import {
   BoundedFormRejected,
@@ -8,13 +8,12 @@ import {
   readSingleFormParameter as oneParameter,
 } from './bounded-form.server';
 import { reportEffectFailure } from './observability.server';
-import type { OrganizationWorkspaceIdentity } from './organization-workspace.server';
+import {
+  queryActiveOrganizationId,
+  type OrganizationWorkspaceIdentity,
+} from './organization-workspace.server';
 
 const INVITATION_FORM_LIMIT = 8 * 1024;
-const ACTIVE_ORGANIZATION_QUERY = `SELECT COALESCE(
-  (SELECT active_organization_id FROM auth_session WHERE user_id = ? AND token = ? LIMIT 1),
-  (SELECT organization_id FROM auth_member WHERE user_id = ? ORDER BY created_at, id LIMIT 1)
-) AS "organizationId"`;
 const INVITATION_ORGANIZATION_QUERY = `SELECT invitation.organization_id AS "organizationId"
 FROM auth_invitation AS invitation
 JOIN auth_user AS identity
@@ -39,28 +38,16 @@ WHERE invitation.organization_id = COALESCE(
   AND lower(invitation.email) = ?
 ORDER BY invitation.created_at DESC, invitation.id DESC
 LIMIT 2`;
-const ActiveOrganizationRowSchema = Schema.Struct({
-  organizationId: Schema.NullOr(
-    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256))
-  ),
-});
 const PendingInvitationRowSchema = Schema.Struct({
   id: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256)),
   role: Schema.Literals(['admin', 'member']),
 });
-export const OrganizationInvitationEmailSchema = Schema.String.check(
-  Schema.isMinLength(3),
-  Schema.isMaxLength(320),
-  Schema.isTrimmed(),
-  Schema.isLowercased(),
-  Schema.isPattern(EMAIL_PATTERN)
-);
 const InvitationRoleSchema = Schema.Literals(['admin', 'member']);
 const InvitationFormSchema = Schema.Struct({
-  email: OrganizationInvitationEmailSchema,
+  email: NormalizedEmail,
   role: InvitationRoleSchema,
 });
-const InvitationEmailFormSchema = Schema.Struct({ email: OrganizationInvitationEmailSchema });
+const InvitationEmailFormSchema = Schema.Struct({ email: NormalizedEmail });
 const PendingInvitationResponseSchema = Schema.Struct({ status: Schema.Literal('pending') });
 const CanceledInvitationResponseSchema = Schema.Struct({ status: Schema.Literal('canceled') });
 const RejectedInvitationResponseSchema = Schema.Struct({
@@ -171,9 +158,9 @@ export class OrganizationInvitationResponseInvalid extends Error {
 function parseInvitationEmail(
   value: string
 ): Effect.Effect<string, OrganizationInvitationFormInvalid> {
-  return Schema.decodeUnknownEffect(OrganizationInvitationEmailSchema)(
-    value.trim().toLowerCase()
-  ).pipe(Effect.mapError(() => new OrganizationInvitationFormInvalid(400)));
+  return Schema.decodeUnknownEffect(NormalizedEmail)(value.trim().toLowerCase()).pipe(
+    Effect.mapError(() => new OrganizationInvitationFormInvalid(400))
+  );
 }
 
 /** Parse one bounded new-invitation form. */
@@ -223,65 +210,24 @@ export function readOrganizationInvitationEmailForm(
   );
 }
 
-/** Resolve the actor's active organization without returning its ID to callers. */
-export async function loadActiveOrganizationId(
-  identity: OrganizationWorkspaceIdentity,
-  database: AuthEnvironment['DB']
-): Promise<string | null> {
-  try {
-    const row = await database
-      .prepare(ACTIVE_ORGANIZATION_QUERY)
-      .bind(identity.id, identity.sessionToken, identity.id)
-      .first();
-    const decoded = Schema.decodeUnknownExit(ActiveOrganizationRowSchema)(row);
-    if (Exit.isFailure(decoded)) {
-      throw new OrganizationInvitationStoreUnavailable();
-    }
-    return decoded.value.organizationId;
-  } catch (cause) {
-    if (cause instanceof OrganizationInvitationStoreUnavailable) {
-      throw cause;
-    }
-    throw new OrganizationInvitationStoreUnavailable(cause);
-  }
-}
+const InvitationOrganizationRowSchema = Schema.Struct({
+  organizationId: Schema.NullOr(
+    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256))
+  ),
+});
 
-/** Resolve an invitation's organization only for its verified recipient. */
-export async function loadInvitationOrganizationId(
-  identity: OrganizationWorkspaceIdentity,
-  invitationId: string,
-  database: AuthEnvironment['DB']
-): Promise<string | null> {
+async function readInvitationRow<S extends Schema.Top & { readonly DecodingServices: never }>(
+  database: AuthEnvironment['DB'],
+  query: string,
+  bindings: ReadonlyArray<string>,
+  schema: S
+): Promise<S['Type']> {
   try {
     const row = await database
-      .prepare(INVITATION_ORGANIZATION_QUERY)
-      .bind(identity.id, invitationId)
+      .prepare(query)
+      .bind(...bindings)
       .first();
-    const decoded = Schema.decodeUnknownExit(Schema.NullOr(ActiveOrganizationRowSchema))(row);
-    if (Exit.isFailure(decoded)) {
-      throw new OrganizationInvitationStoreUnavailable();
-    }
-    return decoded.value?.organizationId ?? null;
-  } catch (cause) {
-    if (cause instanceof OrganizationInvitationStoreUnavailable) {
-      throw cause;
-    }
-    throw new OrganizationInvitationStoreUnavailable(cause);
-  }
-}
-
-/** Find one pending invitation by normalized email in the active organization. */
-export async function findPendingOrganizationInvitation(
-  identity: OrganizationWorkspaceIdentity,
-  email: string,
-  database: AuthEnvironment['DB']
-): Promise<PendingOrganizationInvitation | null> {
-  try {
-    const row = await database
-      .prepare(PENDING_INVITATION_QUERY)
-      .bind(identity.id, identity.sessionToken, identity.id, identity.id, email)
-      .first();
-    const decoded = Schema.decodeUnknownExit(Schema.NullOr(PendingInvitationRowSchema))(row);
+    const decoded = Schema.decodeUnknownExit(schema)(row);
     if (Exit.isFailure(decoded)) {
       throw new OrganizationInvitationStoreUnavailable();
     }
@@ -294,48 +240,84 @@ export async function findPendingOrganizationInvitation(
   }
 }
 
-/** Parse a Better Auth create-invitation response at the server boundary. */
-export function parseInvitationCreatedResult(
+function decodeInvitationResult<S extends Schema.Top & { readonly DecodingServices: never }>(
+  schema: S,
   value: InvitationBoundaryInput
-): OrganizationInvitationCreatedResult {
-  const decoded = Schema.decodeUnknownExit(PendingInvitationResponseSchema)(value);
+): S['Type'] {
+  const decoded = Schema.decodeUnknownExit(schema)(value);
   if (Exit.isFailure(decoded)) {
     throw new OrganizationInvitationResponseInvalid();
   }
   return decoded.value;
+}
+
+/** Resolve the actor's active organization without returning its ID to callers. */
+export async function loadActiveOrganizationId(
+  identity: OrganizationWorkspaceIdentity,
+  database: AuthEnvironment['DB']
+): Promise<string | null> {
+  try {
+    return await queryActiveOrganizationId(identity, database);
+  } catch (cause) {
+    throw new OrganizationInvitationStoreUnavailable(cause);
+  }
+}
+
+/** Resolve an invitation's organization only for its verified recipient. */
+export async function loadInvitationOrganizationId(
+  identity: OrganizationWorkspaceIdentity,
+  invitationId: string,
+  database: AuthEnvironment['DB']
+): Promise<string | null> {
+  const row = await readInvitationRow(
+    database,
+    INVITATION_ORGANIZATION_QUERY,
+    [identity.id, invitationId],
+    Schema.NullOr(InvitationOrganizationRowSchema)
+  );
+  return row?.organizationId ?? null;
+}
+
+/** Find one pending invitation by normalized email in the active organization. */
+export function findPendingOrganizationInvitation(
+  identity: OrganizationWorkspaceIdentity,
+  email: string,
+  database: AuthEnvironment['DB']
+): Promise<PendingOrganizationInvitation | null> {
+  return readInvitationRow(
+    database,
+    PENDING_INVITATION_QUERY,
+    [identity.id, identity.sessionToken, identity.id, identity.id, email],
+    Schema.NullOr(PendingInvitationRowSchema)
+  );
+}
+
+/** Parse a Better Auth create-invitation response at the server boundary. */
+export function parseInvitationCreatedResult(
+  value: InvitationBoundaryInput
+): OrganizationInvitationCreatedResult {
+  return decodeInvitationResult(PendingInvitationResponseSchema, value);
 }
 
 /** Parse a Better Auth cancellation response at the server boundary. */
 export function parseInvitationCanceledResult(
   value: InvitationBoundaryInput
 ): OrganizationInvitationCanceledResult {
-  const decoded = Schema.decodeUnknownExit(CanceledInvitationResponseSchema)(value);
-  if (Exit.isFailure(decoded)) {
-    throw new OrganizationInvitationResponseInvalid();
-  }
-  return decoded.value;
+  return decodeInvitationResult(CanceledInvitationResponseSchema, value);
 }
 
 /** Parse a Better Auth rejection response at the server boundary. */
 export function parseInvitationRejectedResult(
   value: InvitationBoundaryInput
 ): OrganizationInvitationRejectedResult {
-  const decoded = Schema.decodeUnknownExit(RejectedInvitationResponseSchema)(value);
-  if (Exit.isFailure(decoded)) {
-    throw new OrganizationInvitationResponseInvalid();
-  }
-  return decoded.value;
+  return decodeInvitationResult(RejectedInvitationResponseSchema, value);
 }
 
 /** Parse a Better Auth acceptance response at the server boundary. */
 export function parseInvitationAcceptedResult(
   value: InvitationBoundaryInput
 ): OrganizationInvitationAcceptedResult {
-  const decoded = Schema.decodeUnknownExit(AcceptedInvitationResponseSchema)(value);
-  if (Exit.isFailure(decoded)) {
-    throw new OrganizationInvitationResponseInvalid();
-  }
-  return decoded.value;
+  return decodeInvitationResult(AcceptedInvitationResponseSchema, value);
 }
 
 /** Audit events emitted by organization membership lifecycle actions. */

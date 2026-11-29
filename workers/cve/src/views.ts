@@ -17,12 +17,13 @@ import {
   type ZeroDay,
   type ZeroDayView,
 } from './zero-days.ts';
+import { SITE_HOSTNAME, SITE_ORIGIN } from '../../../shared/public-site.ts';
 import { chromeSite, type VendorSignal } from './vendor-signals.ts';
 
 const project = 'https://github.com/omg-cli/omg';
 const projectSecurity = `${project}/blob/main/docs/security.md`;
-const canonical = 'https://cve.getomg.dev';
-const siteSecurity = 'https://getomg.dev/security/';
+const canonical = `https://cve.${SITE_HOSTNAME}`;
+const siteSecurity = `${SITE_ORIGIN}/security/`;
 const kevCatalog = 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog';
 const githubAdvisories = 'https://github.com/advisories';
 const publisherDirectory = new Map([
@@ -183,12 +184,12 @@ ${refresh ? '<script src="/dashboard.js" defer></script>' : ''}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar"><div class="shell topbar-inner">
-<a class="brand" href="https://getomg.dev/" aria-label="OMG Package Manager home"><img src="/logo.svg" width="110" height="33" alt="OMG"></a>
+<a class="brand" href="${SITE_ORIGIN}/" aria-label="OMG Package Manager home"><img src="/logo.svg" width="110" height="33" alt="OMG"></a>
 <nav aria-label="Security dashboard">
 <a href="/" aria-current="${path === '/' ? 'page' : 'false'}">Advisories</a><a href="/#exploitation">Zero-days</a><a href="/#coverage">Install checks</a><a href="/#audit">Audits</a>
 </nav><a class="site-link" href="${siteSecurity}">OMG Security</a></div></header>
 <main class="shell" id="main">${body}</main>
-<footer class="shell footer"><a class="footer-home" href="https://getomg.dev/">OMG package manager</a><div><a href="${siteSecurity}">Project security</a><a href="${advisoryOrigin}/v1/status">Advisory API</a><a href="${project}/security/policy">Report a vulnerability</a><a href="${project}">GitHub</a></div></footer>
+<footer class="shell footer"><a class="footer-home" href="${SITE_ORIGIN}/">OMG package manager</a><div><a href="${siteSecurity}">Project security</a><a href="${advisoryOrigin}/v1/status">Advisory API</a><a href="${project}/security/policy">Report a vulnerability</a><a href="${project}">GitHub</a></div></footer>
 </body></html>`;
 }
 

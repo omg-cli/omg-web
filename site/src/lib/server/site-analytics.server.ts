@@ -1,6 +1,7 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
-import { BoundedBodyTooLarge, BoundedBodyUnavailable, readBoundedBody } from '../bounded-body';
+import { BoundedBodyTooLarge, BoundedBodyUnavailable } from '../bounded-body';
+import { readBoundedUtf8 } from './bounded-form.server';
 const ShortText = Schema.String.check(Schema.isMaxLength(512));
 const EventName = Schema.String.check(Schema.isMaxLength(128));
 const SessionId = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64));
@@ -119,12 +120,7 @@ async function readBoundedText(
   invalidStatus: 400 | 503
 ): Promise<string> {
   try {
-    const buffer = await readBoundedBody(response, limit);
-    try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(buffer));
-    } catch (cause: unknown) {
-      throw new SiteAnalyticsRejected(invalidStatus, cause);
-    }
+    return await readBoundedUtf8(response, limit);
   } catch (cause: unknown) {
     if (cause instanceof BoundedBodyTooLarge) {
       throw new SiteAnalyticsRejected(tooLargeStatus);
@@ -132,8 +128,7 @@ async function readBoundedText(
     if (cause instanceof BoundedBodyUnavailable) {
       throw new SiteAnalyticsRejected(invalidStatus);
     }
-    if (cause instanceof SiteAnalyticsRejected) throw cause;
-    throw cause;
+    throw new SiteAnalyticsRejected(invalidStatus, cause);
   }
 }
 

@@ -1,4 +1,5 @@
 import type postgres from 'postgres';
+import { reportInfo } from '../../../shared/observability.ts';
 import {
   chromeProvider,
   fetchChrome,
@@ -65,7 +66,7 @@ export async function collectChrome(sql: postgres.Sql) {
       `;
       return changes;
     });
-    if (changed > 0 || !before?.successful) console.info('vendor_intake_changed', changed);
+    if (changed > 0 || !before?.successful) reportInfo('vendor_intake_changed', changed);
   } catch (error) {
     const now = new Date().toISOString();
     await sql`

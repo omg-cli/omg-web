@@ -1,4 +1,5 @@
 import { Schema } from 'effect';
+import { SITE_HOSTNAME } from '../../../shared/public-site.ts';
 import { applySecurityHeaders } from '../../../shared/security-headers.ts';
 import {
   advisoryOrigin,
@@ -52,7 +53,7 @@ function respond(body: BodyInit | null, status = 200, headers = new Headers()) {
   const policy = headers.get('Content-Security-Policy') ?? '';
   headers.set(
     'Content-Security-Policy',
-    policy.replace("connect-src 'self'", "connect-src 'self' wss://cve.getomg.dev")
+    policy.replace("connect-src 'self'", `connect-src 'self' wss://cve.${SITE_HOSTNAME}`)
   );
   headers.set('Cache-Control', 'no-store');
   return new Response(body, { status, headers });
@@ -86,7 +87,10 @@ function stream(environment: DashboardEnvironment) {
 async function readSnapshot(environment: DashboardEnvironment) {
   try {
     const response = await stream(environment).fetch(new Request(streamPath + '/snapshot'));
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await response.body?.cancel();
+      return null;
+    }
     return Schema.decodeUnknownSync(Schema.NullOr(dashboardSnapshot))(await response.json());
   } catch {
     return null;
@@ -102,6 +106,7 @@ async function readEvidence(
       new Request(`${archiveOrigin}/records/${id}`)
     );
     if (response?.ok) return Schema.decodeUnknownSync(exploitationReport)(await response.json());
+    await response?.body?.cancel();
   } catch {
     // The most recent public snapshot can still corroborate a documented case.
   }
@@ -218,6 +223,7 @@ export default {
     const response = await stream(environment).fetch(
       new Request(streamPath + '/refresh', { method: 'POST' })
     );
+    await response.body?.cancel();
     if (!response.ok) throw new Error('Could not queue advisory dashboard update');
   },
   async fetch(request: Request, environment: DashboardEnvironment, context: DashboardContext) {

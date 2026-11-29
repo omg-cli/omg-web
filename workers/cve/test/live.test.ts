@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { AdvisoryStream, isIntakeEvent } from '../src/stream.ts';
+import { Schema } from 'effect';
+import { advisoryOrigin } from '../src/advisories.ts';
+import enrichmentWorker from '../src/enrichment-worker.ts';
+import { AdvisoryStream, dashboardSnapshot, isIntakeEvent } from '../src/stream.ts';
 import { readTracker } from '../src/zero-days.ts';
 import { parseChrome } from '../src/vendor-signals.ts';
 import { renderLive } from '../src/views.ts';
@@ -205,4 +208,182 @@ test('shows a pending Project Zero CVE and an install-relevant report with no CV
   assert.ok(html.includes('https://github.com/advisories/GHSA-1234-5678-abcd'));
   assert.ok(html.includes('example-package'));
   assert.ok(html.includes('= 1.2.3'));
+});
+
+function createMemoryStream(environment: ConstructorParameters<typeof AdvisoryStream>[1] = {}) {
+  const stored = new Map<string, unknown>();
+  const storage: ConstructorParameters<typeof AdvisoryStream>[0]['storage'] = {
+    async get<A>(key: string) {
+      // SAFETY: The test stores values through the same typed storage interface.
+      return stored.get(key) as A | undefined;
+    },
+    async put<A>(key: string, value: A) {
+      stored.set(key, value);
+    },
+    async getAlarm() {
+      return null;
+    },
+    async setAlarm() {},
+    async transaction(callback) {
+      return callback(storage);
+    },
+  };
+  const delivered: string[] = [];
+  const socket = {
+    send: (value: Parameters<WebSocket['send']>[0]) => delivered.push(String(value)),
+    close() {},
+  };
+  const stream = new AdvisoryStream(
+    { storage, acceptWebSocket() {}, getWebSockets: () => [socket] },
+    environment
+  );
+  return { stream, delivered };
+}
+
+const decodeSnapshot = Schema.decodeUnknownSync(Schema.NullOr(dashboardSnapshot));
+
+test('preserves baseline counts and marks feeds stale when /v1/status fails', async () => {
+  const { stream, delivered } = createMemoryStream({
+    EVIDENCE_ARCHIVE: {
+      async fetch() {
+        return new Response(null, { status: 404 });
+      },
+    },
+  });
+  const checkedAt = '2026-11-29T07:30:00.000Z';
+  let failStatus = false;
+  let canceledErrorBody = false;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input: string | URL | Request): Promise<Response> => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url.startsWith(`${advisoryOrigin}/v1/status`)) {
+      if (failStatus) {
+        return new Response(
+          new ReadableStream({
+            cancel() {
+              canceledErrorBody = true;
+            },
+          }),
+          { status: 503 }
+        );
+      }
+      return Response.json({
+        schema_version: 1,
+        baseline: { imported: 1234, caught_up: true, archive_verified: true },
+        bootstrap_complete: true,
+        feeds: [
+          {
+            source: 'cve',
+            checked_at: checkedAt,
+            fetched_at: checkedAt,
+            complete: true,
+            fresh: true,
+            error: null,
+          },
+        ],
+      });
+    }
+    if (url.startsWith(`${advisoryOrigin}/v1/cves/recent`)) {
+      return Response.json({
+        schema_version: 1,
+        as_of: checkedAt,
+        window_start: '2026-10-30T07:30:00.000Z',
+        checked_at: checkedAt,
+        complete: true,
+        next_cursor: null,
+        records: [],
+      });
+    }
+    throw new Error(`Unexpected fetch URL: ${url}`);
+  };
+
+  try {
+    await stream.alarm();
+    const initial = decodeSnapshot(
+      await (await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'))).json()
+    );
+    assert.ok(initial);
+    assert.equal(initial.status?.baseline.imported, 1234);
+    assert.equal(initial.status?.feeds[0]?.fresh, true);
+    assert.equal(delivered.length, 1);
+
+    failStatus = true;
+    await stream.alarm();
+    assert.equal(canceledErrorBody, true);
+    const stale = decodeSnapshot(
+      await (await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'))).json()
+    );
+    assert.ok(stale);
+    assert.notEqual(stale.version, initial.version);
+    assert.equal(stale.status?.baseline.imported, 1234);
+    assert.equal(stale.status?.feeds[0]?.checked_at, checkedAt);
+    assert.equal(stale.status?.feeds[0]?.fresh, false);
+    assert.equal(delivered.length, 2);
+
+    const html = renderLive(stale, Date.parse(checkedAt));
+    assert.ok(html.includes('1,234'));
+    assert.ok(html.includes('CVE feed stale'));
+    assert.ok(!html.includes('CVE feed unavailable'));
+
+    await stream.alarm();
+    const repeated = decodeSnapshot(
+      await (await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'))).json()
+    );
+    assert.equal(repeated?.version, stale.version);
+    assert.equal(delivered.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('returns 404 for removed POST /sync endpoint on enrichment worker', async () => {
+  const response = await enrichmentWorker.fetch(
+    new Request('https://enrichment.internal/sync', { method: 'POST' }),
+    {
+      ADVISORY_DATABASE: { connectionString: 'postgres://localhost/unused' },
+      ADVISORY_STREAM: {
+        getByName: () => ({ fetch: async () => new Response(null, { status: 202 }) }),
+      },
+    }
+  );
+  assert.equal(response.status, 404);
+});
+
+test('applies consecutive same-millisecond evidence updates when generation is strictly monotonic', async () => {
+  const { stream, delivered } = createMemoryStream();
+  const checkedAt = '2026-11-29T07:30:00.000Z';
+  const baseGeneration = Date.parse(checkedAt);
+  const publish = (generation: number, current: boolean) =>
+    stream.fetch(
+      new Request('https://dashboard-stream.internal/evidence', {
+        method: 'POST',
+        body: JSON.stringify({
+          generation,
+          zeroDays: { entries: [], checkedAt, current },
+        }),
+      })
+    );
+
+  assert.equal((await publish(baseGeneration, false)).status, 202);
+  const first = decodeSnapshot(
+    await (await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'))).json()
+  );
+  assert.equal(first?.zeroDays.current, false);
+  assert.equal(delivered.length, 1);
+
+  assert.equal((await publish(baseGeneration, true)).status, 202);
+  const duplicate = decodeSnapshot(
+    await (await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'))).json()
+  );
+  assert.equal(duplicate?.version, first?.version);
+  assert.equal(duplicate?.zeroDays.current, false);
+  assert.equal(delivered.length, 1);
+
+  assert.equal((await publish(Math.max(baseGeneration, baseGeneration + 1), true)).status, 202);
+  const updated = decodeSnapshot(
+    await (await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'))).json()
+  );
+  assert.notEqual(updated?.version, first?.version);
+  assert.equal(updated?.zeroDays.current, true);
+  assert.equal(delivered.length, 2);
 });

@@ -9,8 +9,7 @@ import {
   type LicensingSummaryError,
   type LicensingSummaryIdentity,
 } from './licensing-service.server';
-import { compactLabelRows } from './compact-rows.server';
-import { normalizedOptionalText } from './optional-text.server';
+import { compactLabelRows, normalizedOptionalText } from './shared-schemas.server';
 
 const RESPONSE_LIMIT = 512 * 1024;
 const Count = Schema.Number.check(Schema.makeFilter(value => Number.isFinite(value) && value >= 0));

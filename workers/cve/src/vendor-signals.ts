@@ -133,8 +133,12 @@ export async function fetchChrome(etag: string | null) {
     redirect: 'manual',
     signal: AbortSignal.timeout(8_000),
   });
-  if (response.status === 304) return { etag, records: null };
+  if (response.status === 304) {
+    await response.body?.cancel();
+    return { etag, records: null };
+  }
   if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) {
+    await response.body?.cancel();
     throw new Error('Chrome advisory source unavailable');
   }
   const raw = await readLimitedText(response, 4 * 1024 * 1024);

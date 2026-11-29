@@ -4,60 +4,30 @@ import type {
   OrganizationAuditFilter,
   OrganizationAuditResponse,
 } from '../../../../shared/organization-audit';
-import { requireInternalSecret } from '../admin-secret';
-import { isTeamOrEnterpriseTier } from '../contracts/d1-extras';
-import { type Env, errorResponse, rateLimitClientIp, respondFromEffect } from '../api';
+import { type Env, errorResponse, respondFromEffect } from '../api';
 import { decodeJsonBody, InvalidJsonBodyError } from '../body';
 import {
-  enforceInternalRateLimit,
   enforceInternalPrincipalRateLimit,
   InternalRateLimitError,
+  requireInternalRequest,
 } from '../internal-rate-limit';
 import {
-  OrganizationAuditContextRowSchema,
   OrganizationAuditMetadataSchema,
   OrganizationAuditRequestSchema,
   OrganizationAuditResponseSchema,
   OrganizationAuditRowSchema,
 } from '../contracts/organization-audit';
+import {
+  loadOrganizationMemberContext,
+  ORGANIZATION_AUDIT_BASE_QUERY,
+  OrganizationContextStoreUnavailable,
+  OrganizationNotFound,
+  resolveOrganizationEntitlement,
+} from '../organization-context';
 import { casesHandled } from '../prelude';
 
 const PRIVATE_BODY_LIMIT = 8 * 1024;
 const PAGE_SIZE = 25;
-const ORGANIZATION_CONTEXT_QUERY = `SELECT
-  organization.billing_customer_id AS billingCustomerId,
-  organization.name,
-  actor.role,
-  license.tier,
-  license.status AS licenseStatus,
-  license.max_seats AS maxSeats,
-  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS usedSeats
-FROM auth_member AS actor
-JOIN auth_user AS identity
-  ON identity.id = actor.user_id
-  AND identity.email_verified = 1
-JOIN auth_organization AS organization
-  ON organization.id = actor.organization_id
-JOIN licenses AS license
-  ON license.customer_id = organization.billing_customer_id
-WHERE actor.user_id = ? AND organization.id = ?
-LIMIT 2`;
-const ORGANIZATION_AUDIT_BASE_QUERY = `SELECT
-  action,
-  metadata,
-  created_at AS occurredAt
-FROM audit_log
-WHERE customer_id = ?
-  AND resource_type = 'organization'
-  AND action LIKE 'organization.%'`;
-
-class OrganizationAuditNotFound extends Error {
-  readonly _tag = 'OrganizationAuditNotFound';
-
-  constructor() {
-    super('Organization not found');
-  }
-}
 
 class OrganizationAuditInvalidRow extends Error {
   readonly _tag = 'OrganizationAuditInvalidRow';
@@ -85,7 +55,8 @@ type OrganizationAuditError =
   | InternalRateLimitError
   | InvalidJsonBodyError
   | OrganizationAuditInvalidRow
-  | OrganizationAuditNotFound
+  | OrganizationNotFound
+  | OrganizationContextStoreUnavailable
   | OrganizationAuditStoreUnavailable;
 
 type QueryParameter = string | number;
@@ -172,27 +143,11 @@ function loadOrganizationAudit(
       JSON.stringify([input.organizationId, input.userId])
     );
 
-    const contextResult = yield* queryAll(
+    const context = yield* loadOrganizationMemberContext(
       env.DB,
-      ORGANIZATION_CONTEXT_QUERY,
-      [input.userId, input.organizationId],
-      'context'
+      input.userId,
+      input.organizationId
     );
-    const contexts = yield* decodeRows(
-      OrganizationAuditContextRowSchema,
-      'Organization audit context row is invalid',
-      contextResult.results
-    );
-    if (contexts.length === 0) {
-      return yield* Effect.fail(new OrganizationAuditNotFound());
-    }
-    if (contexts.length !== 1) {
-      return yield* Effect.fail(new OrganizationAuditStoreUnavailable('contextCardinality'));
-    }
-    const context = contexts[0];
-    if (context === undefined) {
-      return yield* Effect.fail(new OrganizationAuditStoreUnavailable('contextCardinality'));
-    }
 
     const offset = (input.page - 1) * PAGE_SIZE;
     const auditResult = yield* queryAll(
@@ -216,19 +171,7 @@ LIMIT ? OFFSET ?`,
       })
     );
 
-    const maxSeats =
-      context.maxSeats !== null && Number.isInteger(context.maxSeats) && context.maxSeats >= 1
-        ? context.maxSeats
-        : null;
-    const isPaidTier = isTeamOrEnterpriseTier(context.tier);
-    const status =
-      context.licenseStatus === 'active' &&
-      isPaidTier &&
-      maxSeats !== null &&
-      Number.isInteger(context.usedSeats) &&
-      context.usedSeats <= maxSeats
-        ? 'active'
-        : 'restricted';
+    const { status } = resolveOrganizationEntitlement(context);
     const payload = {
       organization: {
         name: context.name.trim(),
@@ -252,18 +195,13 @@ LIMIT ? OFFSET ?`,
 
 /** Return bounded organization history through the private service binding. */
 export async function handleOrganizationAudit(request: Request, env: Env): Promise<Response> {
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
-  const authorization = Effect.runSyncExit(
-    requireInternalSecret(request.headers.get('X-Admin-Secret'), [env.SVELTE_BFF_SECRET])
-  );
-  if (authorization._tag === 'Failure') {
-    const limited = await enforceInternalRateLimit(
-      env,
-      `internal_organization_audit:${rateLimitClientIp(request)}`
-    );
-    return limited ?? errorResponse('Not found', 404);
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_organization_audit',
+    mode: 'secret-first',
+    secrets: () => [env.SVELTE_BFF_SECRET],
+  });
+  if (denied !== null) {
+    return denied;
   }
 
   return respondFromEffect(loadOrganizationAudit(request, env), auditError => {
@@ -272,8 +210,9 @@ export async function handleOrganizationAudit(request: Request, env: Env): Promi
         return auditError.response;
       case 'InvalidJsonBodyError':
         return errorResponse('Organization audit request is invalid', 400);
-      case 'OrganizationAuditNotFound':
+      case 'OrganizationNotFound':
         return errorResponse(auditError.message, 404);
+      case 'OrganizationContextStoreUnavailable':
       case 'OrganizationAuditInvalidRow':
       case 'OrganizationAuditStoreUnavailable':
         return errorResponse('Organization audit unavailable', 503);

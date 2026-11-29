@@ -10,13 +10,20 @@ const workspaceRoot = new URL('../', import.meta.url);
 const requireFromSite = createRequire(new URL('../site/package.json', import.meta.url));
 const ts = requireFromSite('typescript');
 
-const runtimeSourceDirectories = ['shared', 'site/src', 'site/static/terminal', 'workers/api/src'];
+const runtimeSourceDirectories = [
+  'shared',
+  'site/src',
+  'site/static/terminal',
+  'workers/api/src',
+  'workers/cve/src',
+];
 const consumerSourceDirectories = [
   ...runtimeSourceDirectories,
   'site/e2e',
   'site/tests',
   'site/tools',
   'workers/api/tests',
+  'workers/cve/test',
 ];
 const frameworkEntryPoints = new Set([
   'site/worker.js',
@@ -26,6 +33,8 @@ const frameworkEntryPoints = new Set([
   'site/src/hooks.server.ts',
   'site/src/params.ts',
   'workers/api/src/worker.ts',
+  'workers/cve/src/index.ts',
+  'workers/cve/src/enrichment-worker.ts',
 ]);
 const sourceExtensions = ['.js', '.mjs', '.svelte', '.ts'];
 const sourceExtensionSet = new Set(sourceExtensions);
@@ -362,6 +371,8 @@ const knownRepositoryFiles = new Set([
   ...(await allFiles('workers/api/migrations')),
   ...(await allFiles('workers/api/src')),
   ...(await allFiles('workers/api/tests')),
+  ...(await allFiles('workers/cve/src')),
+  ...(await allFiles('workers/cve/test')),
 ]);
 const consumerFiles = new Map(runtimeSourceMap);
 const runtimeDependencies = new Map([...runtimeSourceMap.keys()].map(path => [path, new Set()]));

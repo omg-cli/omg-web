@@ -1,13 +1,13 @@
-import { Effect, Exit } from 'effect';
+import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import {
   loadPrivateWorkerPayload,
   loadUserServiceSession,
+  runAccountFeatureState,
   type LicensingSummaryEnvironment,
   type LicensingSummaryError,
   type LicensingSummaryIdentity,
 } from './licensing-service.server';
-import { reportEffectFailure } from './observability.server';
 
 const ANALYTICS_RESPONSE_LIMIT = 256 * 1024;
 const Day = Schema.String.check(
@@ -146,19 +146,16 @@ export function loadAccountAnalytics(
 }
 
 /** Ground analytics into a serializable route state with localized degradation. */
-export async function loadAccountAnalyticsState(
+export function loadAccountAnalyticsState(
   identity: LicensingSummaryIdentity,
   env: LicensingSummaryEnvironment
 ): Promise<AccountAnalyticsState> {
-  if (!identity.emailVerified) {
-    return { status: 'verification-required' };
-  }
-  const exit = await Effect.runPromiseExit(loadAccountAnalytics(identity, env));
-  if (Exit.isSuccess(exit)) {
-    return { status: 'available', analytics: exit.value };
-  }
-  reportEffectFailure('account.analytics_unavailable', exit.cause);
-  return { status: 'unavailable' };
+  return runAccountFeatureState(
+    identity,
+    loadAccountAnalytics(identity, env),
+    'account.analytics_unavailable',
+    analytics => ({ status: 'available', analytics })
+  );
 }
 
 /** Serialize the already-safe analytics projection at the download boundary. */

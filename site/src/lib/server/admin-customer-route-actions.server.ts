@@ -1,4 +1,4 @@
-import { error, fail, redirect } from '@sveltejs/kit';
+import { error, fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import { Cause, Effect, Exit, Option } from 'effect';
 import {
   readAdminBillingPortalRequest,
@@ -31,19 +31,59 @@ import {
 
 type AdminCustomerRequestEvent = Parameters<typeof requireAdminPageContext>[0];
 
-export async function inspectAdminCustomer(event: AdminCustomerRequestEvent) {
-  const emailExit = await Effect.runPromiseExit(readAdminCustomerSelection(event.request));
-  if (Exit.isFailure(emailExit)) {
-    const failure = Option.getOrNull(Cause.findErrorOption(emailExit.cause));
-    return fail(failure instanceof BoundedFormRejected ? failure.status : 400, {
+interface AdminCustomerActionError {
+  readonly kind: 'error';
+  readonly message: string;
+}
+
+async function decodeAdminFormInput<I>(
+  effect: Effect.Effect<I, unknown>,
+  invalidMessage: string
+): Promise<{ readonly value: I } | { readonly failure: ActionFailure<AdminCustomerActionError> }> {
+  const exit = await Effect.runPromiseExit(effect);
+  if (Exit.isSuccess(exit)) {
+    return { value: exit.value };
+  }
+  const failure = Option.getOrNull(Cause.findErrorOption(exit.cause));
+  return {
+    failure: fail(failure instanceof BoundedFormRejected ? failure.status : 400, {
       kind: 'error' as const,
-      message: 'Select a valid customer.',
-    });
+      message: invalidMessage,
+    }),
+  };
+}
+
+async function completeWorkspaceMutation(
+  identity: LicensingSummaryIdentity,
+  env: LicensingSummaryEnvironment,
+  email: string,
+  succeededMessage: string,
+  fallbackMessage: string
+) {
+  const workspaceExit = await Effect.runPromiseExit(
+    loadAdminCustomerWorkspace(identity, env, email)
+  );
+  if (Exit.isFailure(workspaceExit)) {
+    return { kind: 'updated' as const, message: fallbackMessage };
+  }
+  return {
+    kind: 'updated' as const,
+    message: succeededMessage,
+    detail: workspaceExit.value.detail,
+    support: workspaceExit.value.support,
+  };
+}
+
+export async function inspectAdminCustomer(event: AdminCustomerRequestEvent) {
+  const input = await decodeAdminFormInput(
+    readAdminCustomerSelection(event.request),
+    'Select a valid customer.'
+  );
+  if ('failure' in input) {
+    return input.failure;
   }
   const { env, identity } = await requireAdminPageContext(event);
-  const exit = await Effect.runPromiseExit(
-    loadAdminCustomerWorkspace(identity, env, emailExit.value)
-  );
+  const exit = await Effect.runPromiseExit(loadAdminCustomerWorkspace(identity, env, input.value));
   if (Exit.isFailure(exit)) {
     const failure = Option.getOrNull(Cause.findErrorOption(exit.cause));
     if (failure instanceof AdminOverviewForbidden) {
@@ -77,16 +117,12 @@ async function runAdminCustomerMutation<I>(
   emailOf: (input: I) => string,
   messages: AdminCustomerMutationMessages
 ) {
-  const inputExit = await Effect.runPromiseExit(inputEffect);
-  if (Exit.isFailure(inputExit)) {
-    const failure = Option.getOrNull(Cause.findErrorOption(inputExit.cause));
-    return fail(failure instanceof BoundedFormRejected ? failure.status : 400, {
-      kind: 'error' as const,
-      message: messages.invalid,
-    });
+  const input = await decodeAdminFormInput(inputEffect, messages.invalid);
+  if ('failure' in input) {
+    return input.failure;
   }
   const { env, identity } = await requireAdminPageContext(event);
-  const mutationExit = await Effect.runPromiseExit(mutate(identity, env, inputExit.value));
+  const mutationExit = await Effect.runPromiseExit(mutate(identity, env, input.value));
   if (Exit.isFailure(mutationExit)) {
     const failure = Option.getOrNull(Cause.findErrorOption(mutationExit.cause));
     if (failure instanceof AdminOverviewForbidden) {
@@ -123,21 +159,13 @@ async function runAdminCustomerMutation<I>(
     }
     return fail(503, { kind: 'error' as const, message: messages.failed });
   }
-  const workspaceExit = await Effect.runPromiseExit(
-    loadAdminCustomerWorkspace(identity, env, emailOf(inputExit.value))
+  return completeWorkspaceMutation(
+    identity,
+    env,
+    emailOf(input.value),
+    messages.succeeded,
+    `${messages.succeeded} Inspect the customer again to view current state.`
   );
-  if (Exit.isFailure(workspaceExit)) {
-    return {
-      kind: 'updated' as const,
-      message: `${messages.succeeded} Inspect the customer again to view current state.`,
-    };
-  }
-  return {
-    kind: 'updated' as const,
-    message: messages.succeeded,
-    detail: workspaceExit.value.detail,
-    support: workspaceExit.value.support,
-  };
 }
 
 export function updateAdminCustomerLicenseAction(event: AdminCustomerRequestEvent) {
@@ -211,17 +239,16 @@ export function createAdminCustomerTagAction(event: AdminCustomerRequestEvent) {
 }
 
 export async function openAdminCustomerBillingPortalAction(event: AdminCustomerRequestEvent) {
-  const inputExit = await Effect.runPromiseExit(readAdminBillingPortalRequest(event.request));
-  if (Exit.isFailure(inputExit)) {
-    const failure = Option.getOrNull(Cause.findErrorOption(inputExit.cause));
-    return fail(failure instanceof BoundedFormRejected ? failure.status : 400, {
-      kind: 'error' as const,
-      message: 'Confirm the delegated billing request.',
-    });
+  const input = await decodeAdminFormInput(
+    readAdminBillingPortalRequest(event.request),
+    'Confirm the delegated billing request.'
+  );
+  if ('failure' in input) {
+    return input.failure;
   }
   const { env, identity } = await requireAdminPageContext(event);
   const portalExit = await Effect.runPromiseExit(
-    createAdminCustomerBillingPortal(identity, env, inputExit.value)
+    createAdminCustomerBillingPortal(identity, env, input.value)
   );
   if (Exit.isSuccess(portalExit)) {
     redirect(303, portalExit.value.url, { external: ['https://billing.stripe.com'] });

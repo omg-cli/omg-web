@@ -1,13 +1,13 @@
-import { Effect, Exit } from 'effect';
+import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import {
   loadPrivateWorkerPayload,
   loadUserServiceSession,
+  runAccountFeatureState,
   type LicensingSummaryEnvironment,
   type LicensingSummaryError,
   type LicensingSummaryIdentity,
 } from './licensing-service.server';
-import { reportEffectFailure } from './observability.server';
 
 const ACHIEVEMENTS_RESPONSE_LIMIT = 128 * 1024;
 const DisplayText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256));
@@ -76,17 +76,14 @@ function loadAccountAchievements(
 }
 
 /** Ground achievements into a browser-safe route state. */
-export async function loadAccountAchievementsState(
+export function loadAccountAchievementsState(
   identity: LicensingSummaryIdentity,
   env: LicensingSummaryEnvironment
 ): Promise<AccountAchievementsState> {
-  if (!identity.emailVerified) {
-    return { status: 'verification-required' };
-  }
-  const exit = await Effect.runPromiseExit(loadAccountAchievements(identity, env));
-  if (Exit.isSuccess(exit)) {
-    return { status: 'available', achievements: exit.value };
-  }
-  reportEffectFailure('account.achievements_unavailable', exit.cause);
-  return { status: 'unavailable' };
+  return runAccountFeatureState(
+    identity,
+    loadAccountAchievements(identity, env),
+    'account.achievements_unavailable',
+    achievements => ({ status: 'available', achievements })
+  );
 }

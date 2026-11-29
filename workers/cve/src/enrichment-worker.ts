@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { reportError, reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
 import { collectEuvd } from './euvd.ts';
 import { collectMsrc } from './msrc.ts';
@@ -242,14 +243,16 @@ export default {
     const minute = Math.floor(event.scheduledTime / 60_000);
     const stream = env.ADVISORY_STREAM.getByName(streamName);
     let delivery = Promise.resolve();
+    let lastGeneration = 0;
     async function publishAfter(collectors: readonly Promise<void>[]) {
       const results = await Promise.allSettled(collectors);
       const failures = results.filter(result => result.status === 'rejected').length;
-      if (failures) console.warn('advisory_collectors_failed', failures);
+      if (failures) reportWarning('advisory_collectors_failed', failures);
       delivery = delivery
         .catch(() => undefined)
         .then(async () => {
-          const generation = Date.now();
+          lastGeneration = Math.max(Date.now(), lastGeneration + 1);
+          const generation = lastGeneration;
           const zeroDays = await view(sql);
           const result = await stream.fetch(
             new Request(streamPath + '/evidence', {
@@ -257,6 +260,7 @@ export default {
               body: JSON.stringify({ generation, zeroDays }),
             })
           );
+          await result.body?.cancel();
           if (!result.ok) throw new Error('Could not publish committed advisory evidence');
         });
       await delivery;
@@ -283,11 +287,10 @@ export default {
   },
   async fetch(request: Request, env: Environment) {
     const path = new URL(request.url).pathname;
-    const legacy = request.method === 'POST' && path === '/sync';
     const read = request.method === 'GET' && path === '/zero-days';
     const id = path.startsWith('/records/') && path.slice('/records/'.length);
     const record = request.method === 'GET' && id && cveId.test(id);
-    if (!legacy && !read && !record) return new Response(null, { status: 404 });
+    if (!read && !record) return new Response(null, { status: 404 });
 
     const sql = client(env.ADVISORY_DATABASE.connectionString);
     try {
@@ -297,11 +300,9 @@ export default {
       }
       return Response.json(await view(sql), { headers: { 'Cache-Control': 'no-store' } });
     } catch (error) {
-      console.error('advisory_evidence_sync_failed', {
-        operation: 'read',
-        code: error instanceof postgres.PostgresError ? error.code : null,
-        error: error instanceof Error ? error.name : 'Unexpected failure',
-      });
+      const code = error instanceof postgres.PostgresError ? error.code : null;
+      const kind = error instanceof Error ? error.name : 'Unexpected failure';
+      reportError('advisory_evidence_read_failed', code ? `${kind} (${code})` : kind);
       return new Response(null, { status: 503 });
     } finally {
       await sql.end({ timeout: 1 });

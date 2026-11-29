@@ -2,6 +2,7 @@
 
 import * as Schema from 'effect/Schema';
 import { D1Number, NullableStringSchema } from '../../../../shared/d1-rows';
+import { EMAIL_PATTERN } from '../../../../shared/email';
 import { LicenseKey } from './license-key';
 import { createRowDecoders } from './primitives';
 
@@ -20,9 +21,7 @@ const NullableString = NullableStringSchema;
 
 /** Untrusted GET query or POST JSON fields for license validation. */
 const Capped = (max: number) => Schema.NullOr(Schema.String.pipe(Schema.maxLength(max)));
-const NullableEmail = Schema.NullOr(
-  Schema.String.pipe(Schema.pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/))
-);
+const NullableEmail = Schema.NullOr(Schema.String.pipe(Schema.pattern(EMAIL_PATTERN)));
 
 export const ValidateLicenseFieldsSchema = Schema.Struct({
   key: Schema.optional(Capped(128)),
