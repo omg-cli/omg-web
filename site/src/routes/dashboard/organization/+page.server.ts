@@ -1,22 +1,17 @@
-import { error, redirect } from '@sveltejs/kit';
-import { loadAccountIdentity } from '../../../lib/server/account-dashboard.server';
+import { requireAccountPageContext } from '../../../lib/server/admin-page.server';
 import { createOrganizationAction } from '../../../lib/server/organization-route-actions.server';
 import { loadOrganizationWorkspaceState } from '../../../lib/server/organization-workspace.server';
 import type { Actions, PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async event => {
-  if (event.platform === undefined) {
-    error(503, 'Organization service unavailable');
-  }
-  event.setHeaders({ 'Cache-Control': 'private, no-store' });
-  const identity = await loadAccountIdentity(event);
-  if (identity === null) {
-    redirect(302, '/login/');
-  }
+  const { env, identity } = await requireAccountPageContext(
+    event,
+    'Organization service unavailable'
+  );
   return {
     organization: await loadOrganizationWorkspaceState(
       { ...identity.user, sessionToken: identity.sessionToken },
-      event.platform.env.DB
+      env.DB
     ),
   };
 };
