@@ -1,0 +1,253 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import postgres from 'postgres';
+import { createTestHarness, unstable_readConfig as readConfig } from 'wrangler';
+import { createPgD1 } from '../../shared/pg-d1.ts';
+
+const port = Number(process.env.OMG_TEST_POSTGRES_PORT);
+assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, 'Set OMG_TEST_POSTGRES_PORT');
+const database = 'omg_web_ci';
+const connectionString = `postgres://omg_web_ci:local-fixture@127.0.0.1:${port}/${database}`;
+const pg = postgres(connectionString, { max: 1, connect_timeout: 5 });
+const bffSecret = 'isolated-bff-fixture';
+const workerConfig = readConfig({
+  config: fileURLToPath(new URL('../../workers/api/wrangler.toml', import.meta.url)),
+});
+assert.equal(workerConfig.vars.DEPLOYMENT_STAGE, 'prod');
+assert.equal(workerConfig.vars.DB_BACKEND, 'postgres');
+assert.ok(workerConfig.hyperdrive.some(binding => binding.binding === 'HYPERDRIVE'));
+
+const server = createTestHarness({
+  root: fileURLToPath(new URL('./', import.meta.url)),
+  workers: [
+    {
+      config: {
+        name: 'omg-web-postgres-test',
+        main: workerConfig.main,
+        compatibility_date: workerConfig.compatibility_date,
+        compatibility_flags: workerConfig.compatibility_flags,
+        vars: {
+          DEPLOYMENT_STAGE: workerConfig.vars.DEPLOYMENT_STAGE,
+          DB_BACKEND: workerConfig.vars.DB_BACKEND,
+          BILLING_ENABLED: 'false',
+          SVELTE_BFF_SECRET: bffSecret,
+          JWT_SECRET: 'isolated-signing-fixture',
+        },
+        hyperdrive: [
+          {
+            binding: 'HYPERDRIVE',
+            id: '00000000000000000000000000000000',
+            localConnectionString: connectionString,
+          },
+        ],
+        ratelimits: workerConfig.ratelimits,
+      },
+    },
+  ],
+});
+
+before(async () => {
+  await pg.begin(async sql => {
+    const [identity] = await sql`SELECT current_database() AS name, current_user AS username`;
+    assert.deepEqual(identity, { name: database, username: database });
+    const [publicSchema] = await sql`
+      SELECT COUNT(*)::int AS objects
+      FROM pg_catalog.pg_class AS relation
+      JOIN pg_catalog.pg_namespace AS namespace ON namespace.oid = relation.relnamespace
+      WHERE namespace.nspname = 'public'
+    `;
+    assert.equal(publicSchema.objects, 0, 'Start with an empty PostgreSQL fixture database');
+    for (const file of ['compatibility.sql', 'schema.sql', 'fixtures.sql']) {
+      await sql.unsafe(await readFile(new URL(file, import.meta.url), 'utf8')).simple();
+    }
+  });
+  await server.listen();
+});
+
+after(async () => {
+  try {
+    await server.close();
+  } finally {
+    await pg.end({ timeout: 5 });
+  }
+});
+
+const admin = { Authorization: 'Bearer fixture-bearer' };
+const service = { 'X-Internal-Call': 'service-binding', 'X-Admin-Secret': bffSecret };
+
+async function request(path, { body, headers, status = 200 } = {}) {
+  const response = await server.fetch(
+    path,
+    body === undefined
+      ? { headers }
+      : {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...headers },
+          body: JSON.stringify(body),
+        }
+  );
+  const text = await response.text();
+  assert.equal(response.status, status, `${path}: ${text.slice(0, 300)}`);
+  return JSON.parse(text);
+}
+
+test('existing and new web accounts can reuse a Worker session and load their dashboard', async () => {
+  for (const identity of [
+    { email: 'isolated@example.test', role: 'admin', betterAuthUserId: 'fixture-admin' },
+    { email: 'new-web-session@example.test', role: 'user', betterAuthUserId: 'new-fixture-user' },
+  ]) {
+    const options = { body: identity, headers: service };
+    const first = await request('/api/internal/site-session', options);
+    const second = await request('/api/internal/site-session', options);
+    assert.equal(second.token, first.token);
+    assert.equal(second.customerId, first.customerId);
+    const dashboard = await request('/api/dashboard', {
+      headers: { Authorization: `Bearer ${second.token}` },
+    });
+    assert.equal(dashboard.user.email, identity.email);
+    assert.equal(dashboard.user.id, second.customerId);
+    assert.equal(dashboard.is_admin, identity.role === 'admin');
+    const [sessions] = await pg`
+      SELECT COUNT(*)::int AS total FROM sessions
+      WHERE customer_id = ${second.customerId} AND token_hash IS NOT NULL
+    `;
+    assert.equal(sessions.total, 1);
+  }
+  await request('/api/dashboard', { status: 401 });
+  const dashboard = await request('/api/dashboard', { headers: admin });
+  assert.equal(dashboard.license.id, 'fixture-license');
+  assert.equal(dashboard.machines[0]?.hostname, 'Fixture Machine');
+  assert.equal(dashboard.usage.total_commands, 12);
+  await request('/api/get-license?email=isolated@example.test', { headers: admin });
+});
+
+test('site analytics accumulates repeat events for the same visitor', async () => {
+  const event = {
+    event_type: 'pageview',
+    event_name: 'fixture_pageview',
+    session_id: 'fixture-web-session',
+    timestamp: Date.now(),
+    properties: { path: '/dashboard/' },
+  };
+  for (const expectedCount of [1, 2]) {
+    const result = await request('/api/site/analytics/track', { body: { events: [event] } });
+    assert.equal(result.processed, 1);
+    const [visitor] = await pg`
+      SELECT page_count::int AS total FROM site_analytics_realtime WHERE session_id = ${event.session_id}
+    `;
+    assert.equal(visitor.total, expectedCount);
+  }
+});
+
+test('admin analytics reads numeric durations and account metrics', async () => {
+  const analytics = await request('/api/admin/analytics', { headers: admin });
+  assert.equal(analytics.sessions.avg_duration_seconds, 10);
+  assert.equal(analytics.sessions.total_30d, 1);
+  await request('/api/admin/advanced-metrics', { headers: admin });
+  await request('/api/admin/users?search=isolated', { headers: admin });
+  await request('/api/admin/organizations', { headers: admin });
+  await request('/api/admin/organizations/support?slug=fixture-org', { headers: admin });
+  await request('/api/internal/organization-usage', {
+    headers: service,
+    body: { userId: 'fixture-admin', organizationId: 'fixture-org' },
+  });
+});
+
+test('CLI usage retries preserve the highest counters and record the achievement once', async () => {
+  for (const count of [30, 5]) {
+    await request('/api/report-usage', {
+      body: {
+        license_key: 'fixture-key',
+        commands_run: count,
+        machine_id: 'fixture-machine',
+        installed_packages: { curl: count },
+        runtime_usage_counts: { node: count },
+        achievements: ['first_command'],
+      },
+    });
+  }
+  const [counters] = await pg`
+    SELECT usage.commands_run::int AS commands,
+           packages.usage_count::int AS packages,
+           runtimes.usage_count::int AS runtimes,
+           (SELECT COUNT(*)::int FROM achievements WHERE achievement_id = 'first_command') AS achievements
+    FROM usage_daily AS usage
+    JOIN usage_package_daily AS packages USING (license_id, date)
+    JOIN usage_runtime_daily AS runtimes USING (license_id, date)
+    WHERE usage.license_id = 'fixture-license' AND packages.package_name = 'curl'
+      AND runtimes.runtime = 'node'
+    ORDER BY usage.date LIMIT 1
+  `;
+  assert.deepEqual(counters, { commands: 30, packages: 30, runtimes: 30, achievements: 1 });
+});
+
+test('both production schedules persist successful receipts, aggregate docs, and clean up stale data', async () => {
+  const frequent = '*/5 * * * *';
+  const daily = '0 2 * * *';
+  assert.deepEqual(workerConfig.triggers.crons.toSorted(), [frequent, daily]);
+  await request('/health/scheduled', { status: 503 });
+  const worker = server.getWorker();
+  const first = await worker.scheduled({ cron: frequent });
+  assert.equal(first.outcome, 'ok');
+  const frequentTasks = await pg`
+    SELECT task FROM scheduled_task_health WHERE last_attempt_succeeded = 1 ORDER BY task
+  `;
+  assert.deepEqual(
+    Array.from(frequentTasks, row => row.task),
+    ['docs_analytics.aggregate', 'stripe_inbox.health']
+  );
+  const [docs] = await pg`
+    SELECT SUM(views)::int AS views FROM docs_analytics_pageviews_daily
+    WHERE path = '/docs/installation/'
+  `;
+  assert.equal(docs.views, 2);
+  assert.equal(
+    (await pg`SELECT id FROM docs_analytics_events WHERE id = 'expired-docs'`).length,
+    1
+  );
+
+  const second = await worker.scheduled({ cron: daily });
+  assert.equal(second.outcome, 'ok');
+  const dailyTasks = await pg`
+    SELECT task FROM scheduled_task_health WHERE last_attempt_succeeded = 1 ORDER BY task
+  `;
+  assert.deepEqual(
+    Array.from(dailyTasks, row => row.task),
+    [
+      'analytics_retention.cleanup',
+      'audit_log.cleanup',
+      'docs_analytics.aggregate',
+      'marketing_offer.cleanup',
+      'stripe_events.cleanup',
+      'stripe_inbox.health',
+    ]
+  );
+  const [stale] = await pg`
+    SELECT
+      (SELECT COUNT(*)::int FROM docs_analytics_events WHERE id = 'expired-docs') AS docs,
+      (SELECT COUNT(*)::int FROM audit_log WHERE id = 'expired-audit') AS audit,
+      (SELECT COUNT(*)::int FROM stripe_events WHERE id = 'expired-stripe') AS stripe,
+      (SELECT COUNT(*)::int FROM marketing_offer_leads WHERE id = 'expired-lead') AS leads
+  `;
+  assert.deepEqual(stale, { docs: 0, audit: 0, stripe: 0, leads: 0 });
+  assert.deepEqual(await request('/health/scheduled'), { status: 'ok' });
+});
+
+test('the adapter reads table metadata and rolls back a failed batch', async () => {
+  const connection = createPgD1(connectionString);
+  try {
+    const columns = await connection.db.prepare('PRAGMA table_info(auth_session)').all();
+    assert.ok(columns.results.some(column => column.name === 'expires_at'));
+    await connection.db.exec('CREATE TEMP TABLE rollback_proof (id integer PRIMARY KEY)');
+    const insert = connection.db.prepare('INSERT INTO rollback_proof VALUES (?)').bind(1);
+    await assert.rejects(connection.db.batch([insert, insert]), { code: '23505' });
+    assert.equal(
+      await connection.db.prepare('SELECT COUNT(*) AS count FROM rollback_proof').first('count'),
+      0
+    );
+  } finally {
+    await connection.close();
+  }
+});

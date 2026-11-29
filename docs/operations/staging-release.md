@@ -2,7 +2,7 @@
 
 Use the authenticated local GitHub CLI and Wrangler installation. The command
 does not read deployed secret values or require copying them into GitHub Actions.
-Run it from a clean checkout whose exact commit passed both CI jobs. The output
+Run it from a clean checkout whose exact commit passed all required CI jobs. The output
 directory must be new and outside the repository, with an existing parent.
 
 ```bash
@@ -13,11 +13,18 @@ npm run release:staging -- --ci-run RUN_ID --output /absolute/path/to/new-receip
 npm run release:staging -- --ci-run RUN_ID --output /absolute/path/to/new-release --deploy
 ```
 
-CI explicitly checks out and verifies the source commit in both jobs. The release
+CI explicitly checks out and verifies the source commit in each required job. The release
 command checks the run's repository, source SHA, workflow, completed status, and
-successful `check`, `e2e-anonymous`, and source-verification steps. A run from before
-the source-verification step was added is not accepted. Current `main` must be an
+successful `check`, `e2e-anonymous`, and `postgres-integration` jobs, each with a
+successful source-verification step. Current `main` must be an
 ancestor of the candidate; merge any newer changes and rerun CI before publishing.
+
+The PostgreSQL job starts a fresh database on the GitHub runner with synthetic
+fixtures. To rerun it locally, point `OMG_TEST_POSTGRES_PORT` at a loopback
+PostgreSQL instance with an empty `omg_web_ci` database, user `omg_web_ci`, and
+password `local-fixture`, then run `npm run test:postgres`. Each run needs a fresh
+database. The fixture covers the schema used by these tests and local equivalents
+of the SQL compatibility helpers.
 
 Before publishing, the command verifies the two fixed staging Worker targets,
 their remote D1/service/rate bindings, the production GitHub OAuth client ID, the

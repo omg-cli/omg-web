@@ -44,6 +44,46 @@ jobs:
       # The deploy dry-run inside check builds the site after cheap deterministic gates.
       - run: npm run check
 
+  postgres-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+        env:
+          POSTGRES_DB: omg_web_ci
+          POSTGRES_USER: omg_web_ci
+          POSTGRES_PASSWORD: local-fixture
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U omg_web_ci -d omg_web_ci"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify tested source
+        env:
+          EXPECTED_SOURCE: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.21.0
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            workers/api/package-lock.json
+      - run: corepack enable npm && npm --version
+      - run: npm ci --audit=false
+      - run: npm ci --audit=false --prefix workers/api
+      - run: npm run test:postgres
+        env:
+          OMG_TEST_POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+
   e2e-anonymous:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

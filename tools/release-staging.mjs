@@ -8,6 +8,7 @@ import { unstable_readConfig as readConfig } from 'wrangler';
 import {
   accountId,
   repository,
+  requiredCiJobs,
   targets,
   assertCi,
   activeVersion,
@@ -108,8 +109,8 @@ try {
   const workflow = await readFile(join(root, '.github/workflows/ci.yml'), 'utf8');
   assert.equal(
     workflow.split('ref: ${{ github.event.pull_request.head.sha || github.sha }}').length - 1,
-    2,
-    'CI must check out the release source in both jobs'
+    requiredCiJobs.length,
+    'CI must check out the release source in every required job'
   );
   const main = gh('commits/main').sha;
   const comparison = gh(`compare/${main}...${revision}`);
