@@ -166,7 +166,7 @@ crossCheckRoutes(topicSlugs, routeSlugs);
 
 if (clonePath !== undefined && failures.length === 0) {
   try {
-    checkUpstreamReview(undefined, undefined, clonePath, revision);
+    checkUpstreamReview(undefined, undefined, clonePath, revision ?? 'HEAD');
   } catch (error) {
     reportFailure(error instanceof Error ? error.message : String(error));
   }
