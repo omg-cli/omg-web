@@ -6,6 +6,7 @@ import {
   assertCi,
   assertHealth,
   assertProductionCi,
+  assertProductionWorkflow,
   repository,
   stagingDatabaseId,
   targets,
@@ -100,6 +101,33 @@ test('production requires the actual PostgreSQL test step on the exact main comm
       () => assertProductionCi(mainRun, [...attemptJobs.slice(0, 2), { ...pg, ...change }], sha),
       message
     );
+  }
+});
+
+test('production mutation and credential checks require the hosted main release workflow and token', () => {
+  const hosted = {
+    GITHUB_ACTIONS: 'true',
+    GITHUB_REPOSITORY: repository,
+    GITHUB_WORKFLOW_REF: `${repository}/.github/workflows/production.yml@refs/heads/main`,
+    GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_SHA: sha,
+    CLOUDFLARE_API_TOKEN: 'fixture',
+  };
+  assert.doesNotThrow(() => assertProductionWorkflow(hosted, sha));
+  assert.throws(() => assertProductionWorkflow({}, sha), /GitHub Actions/);
+  for (const [override, message] of [
+    [{ GITHUB_REPOSITORY: 'other/omg-web' }, /repository/],
+    [
+      { GITHUB_WORKFLOW_REF: hosted.GITHUB_WORKFLOW_REF.replace('production.yml', 'ci.yml') },
+      /workflow/,
+    ],
+    [{ GITHUB_EVENT_NAME: 'push' }, /dispatch/],
+    [{ GITHUB_REF: 'refs/heads/other' }, /main/],
+    [{ GITHUB_SHA: 'b'.repeat(40) }, /SHA/],
+    [{ CLOUDFLARE_API_TOKEN: '' }, /production environment token/],
+  ]) {
+    assert.throws(() => assertProductionWorkflow({ ...hosted, ...override }, sha), message);
   }
 });
 

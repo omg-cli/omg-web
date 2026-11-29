@@ -6,7 +6,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { waitForHealth } from './health.mjs';
-import { accountId, activeVersion, assertProductionCi, repository } from './validation.mjs';
+import {
+  accountId,
+  activeVersion,
+  assertProductionCi,
+  assertProductionWorkflow,
+  repository,
+} from './validation.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const targets = {
@@ -28,6 +34,7 @@ const { values } = parseArgs({
     'ci-run': { type: 'string' },
     target: { type: 'string' },
     'dry-run': { type: 'boolean' },
+    'check-access': { type: 'boolean' },
     deploy: { type: 'boolean' },
     help: { type: 'boolean' },
   },
@@ -35,14 +42,18 @@ const { values } = parseArgs({
 if (values.help) {
   process.stdout.write(
     'Usage: npm run release:production -- --target <api|site> --ci-run <run-id> [--dry-run | --deploy]\n' +
-      'Without either switch, verify the selected CI result only.\n'
+      'Deploys run in the Production release workflow in GitHub Actions.\n' +
+      'With no switch, verify the selected CI result only.\n'
   );
   process.exit(0);
 }
 const runId = values['ci-run'];
 assert.match(runId ?? '', /^[1-9]\d*$/, '--ci-run is required');
 assert.ok(Object.hasOwn(targets, values.target ?? ''), '--target must be api or site');
-assert.ok(!(values['dry-run'] && values.deploy), 'Choose either --dry-run or --deploy');
+assert.ok(
+  [values['dry-run'], values['check-access'], values.deploy].filter(Boolean).length <= 1,
+  'Choose one production release mode'
+);
 const target = targets[values.target];
 
 function command(executable, args, { cwd = root, env = process.env, timeout = 120_000 } = {}) {
@@ -73,7 +84,7 @@ function verifiedAttempt(revision) {
   return run.run_attempt;
 }
 
-function assertPostgresBindings(version) {
+function assertPostgresBindings(version, workerName) {
   const bindings = version.resources.bindings;
   const binding = name => bindings.find(entry => entry.name === name);
   assert.equal(binding('DEPLOYMENT_STAGE')?.text, 'prod', 'Expected the production stage');
@@ -84,15 +95,46 @@ function assertPostgresBindings(version) {
     'version_metadata',
     'Missing version metadata'
   );
-  if (values.target === 'site') {
+  if (workerName === targets.site.name) {
     assert.equal(binding('LICENSING_API')?.service, targets.api.name, 'Wrong licensing API');
   }
 }
 
+function getWorker(path) {
+  return fetch(
+    `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${path}`,
+    {
+      headers: { Authorization: `Bearer ${process.env.CLOUDFLARE_API_TOKEN}` },
+      redirect: 'error',
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+}
+
 const revision = command('git', ['--no-replace-objects', 'rev-parse', '--verify', 'HEAD']).trim();
 assert.match(revision, /^[a-f0-9]{40}$/, 'Expected a full Git commit ID');
+if (values.deploy || values['check-access']) assertProductionWorkflow(process.env, revision);
 const attempt = verifiedAttempt(revision);
 process.stdout.write(`[production] CI ${runId} attempt ${attempt} passed for ${revision}\n`);
+
+if (values['check-access']) {
+  for (const worker of Object.values(targets)) {
+    const response = await getWorker(`${worker.name}/deployments`);
+    assert.equal(response.status, 200, `Production token cannot read ${worker.name}`);
+    const current = activeVersion((await response.json()).result.deployments);
+    const metadata = await getWorker(`${worker.name}/versions/${current.versionId}`);
+    assert.equal(metadata.status, 200, `Cannot read the active version of ${worker.name}`);
+    assertPostgresBindings((await metadata.json()).result, worker.name);
+    process.stdout.write(`[production] ${worker.name} accessible on PostgreSQL\n`);
+  }
+  const staging = await getWorker('omg-saas-staging/deployments');
+  assert.ok(
+    [401, 403, 404].includes(staging.status),
+    'Production token can access the staging API'
+  );
+  process.stdout.write('[production] staging API access denied\n');
+  process.exit(0);
+}
 
 if (!values.deploy && !values['dry-run']) process.exit(0);
 const npmCli = process.env.npm_execpath;
@@ -102,8 +144,13 @@ const scratch = await mkdtemp(join(temporaryRoot, 'omg-web-production-'));
 assert.equal(dirname(scratch), temporaryRoot);
 const build = join(scratch, 'source');
 const archive = join(scratch, 'source.tar');
+const buildEnv = { ...process.env };
+delete buildEnv.CLOUDFLARE_API_TOKEN;
+delete buildEnv.GH_TOKEN;
+delete buildEnv.GITHUB_TOKEN;
 const env = {
-  ...process.env,
+  ...buildEnv,
+  CLOUDFLARE_API_TOKEN: values.deploy ? process.env.CLOUDFLARE_API_TOKEN : '',
   CLOUDFLARE_ACCOUNT_ID: accountId,
   WRANGLER_SEND_METRICS: 'false',
   NO_COLOR: '1',
@@ -125,7 +172,7 @@ try {
   command('tar', ['-xf', archive, '-C', build]);
   const manifest = JSON.parse(await readFile(join(build, 'package.json'), 'utf8'));
   const npm = args =>
-    command(process.execPath, [npmCli, ...args], { cwd: build, timeout: 300_000 });
+    command(process.execPath, [npmCli, ...args], { cwd: build, env: buildEnv, timeout: 300_000 });
   assert.equal(`npm@${npm(['--version']).trim()}`, manifest.packageManager, 'Use the pinned npm');
   npm(['ci', '--audit=false']);
   npm(['ci', '--audit=false', '--prefix', target.prefix]);
@@ -143,14 +190,14 @@ try {
     const getVersion = id => JSON.parse(workerCommand(['versions', 'view', id, '--json']));
     const before = active();
     const previous = getVersion(before.versionId);
-    assertPostgresBindings(previous);
+    assertPostgresBindings(previous, target.name);
 
     const uploaded = workerCommand(upload).match(/^Worker Version ID: ([a-f0-9-]{36})\s*$/m)?.[1];
     assert.ok(uploaded, 'Wrangler did not return the uploaded version ID');
     const version = getVersion(uploaded);
     assert.equal(version.id, uploaded, 'Unexpected uploaded version ID');
     assert.equal(version.annotations?.['workers/tag'], revision, 'Uploaded source tag differs');
-    assertPostgresBindings(version);
+    assertPostgresBindings(version, target.name);
     assert.equal(verifiedAttempt(revision), attempt, 'CI was rerun before promotion');
     assert.deepEqual(active(), before, 'Production deployment changed before promotion');
 

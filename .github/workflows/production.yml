@@ -1,0 +1,77 @@
+name: Production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Worker to release
+        type: choice
+        options:
+          - api
+          - site
+        required: true
+      ci_run:
+        description: Successful CI run ID for this exact main commit
+        type: string
+        required: true
+      publish:
+        description: Promote the verified version to production traffic
+        type: boolean
+        default: false
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: omg-web-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'omg-cli/omg-web' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.21.0
+      - name: Verify the exact production commit
+        env:
+          EXPECTED_SOURCE: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+          TARGET: ${{ inputs.target }}
+          CI_RUN: ${{ inputs.ci_run }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SOURCE"
+          node tools/release/production.mjs --target "$TARGET" --ci-run "$CI_RUN"
+
+  production:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 24.21.0
+      - run: corepack enable npm && npm --version
+      - name: Check the production credential or publish the verified version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TARGET: ${{ inputs.target }}
+          CI_RUN: ${{ inputs.ci_run }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          mode=--check-access
+          if [ "$PUBLISH" = true ]; then mode=--deploy; fi
+          npm run release:production -- --target "$TARGET" --ci-run "$CI_RUN" "$mode"
