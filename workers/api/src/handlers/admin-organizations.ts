@@ -224,18 +224,18 @@ export async function handleAdminOrganizations(request: Request, env: Env): Prom
             organization.slug,
             license.tier,
             license.status,
-            license.max_seats AS seatLimit,
+            license.max_seats AS "seatLimit",
             (SELECT COUNT(*) FROM auth_member AS member
-              WHERE member.organization_id = organization.id) AS seatsUsed,
+              WHERE member.organization_id = organization.id) AS "seatsUsed",
             (SELECT COUNT(*) FROM auth_invitation AS invitation
               WHERE invitation.organization_id = organization.id
-                AND invitation.status = 'pending') AS pendingInvitations,
+                AND invitation.status = 'pending') AS "pendingInvitations",
             (SELECT COUNT(*) FROM machines AS machine
-              WHERE machine.license_id = license.id AND machine.is_active = 1) AS activeMachines,
+              WHERE machine.license_id = license.id AND machine.is_active = 1) AS "activeMachines",
             (SELECT MAX(audit.created_at) FROM audit_log AS audit
               WHERE audit.customer_id = organization.billing_customer_id
                 AND audit.resource_type = 'organization'
-                AND audit.action LIKE 'organization.%') AS lastAuditAt
+                AND audit.action LIKE 'organization.%') AS "lastAuditAt"
           FROM auth_organization AS organization
           LEFT JOIN licenses AS license ON license.customer_id = organization.billing_customer_id
           ${where}
@@ -296,16 +296,16 @@ export async function handleAdminOrganizationSupport(
     try {
       const contextResult = await env.DB.prepare(
         `SELECT
-          organization.id AS organizationId,
-          organization.billing_customer_id AS billingCustomerId,
-          license.id AS licenseId,
+          organization.id AS "organizationId",
+          organization.billing_customer_id AS "billingCustomerId",
+          license.id AS "licenseId",
           organization.name,
           organization.slug,
           license.tier,
-          license.status AS licenseStatus,
-          license.max_seats AS maxSeats,
+          license.status AS "licenseStatus",
+          license.max_seats AS "maxSeats",
           (SELECT COUNT(*) FROM auth_member AS seat
-            WHERE seat.organization_id = organization.id) AS usedSeats
+            WHERE seat.organization_id = organization.id) AS "usedSeats"
         FROM auth_organization AS organization
         JOIN licenses AS license ON license.customer_id = organization.billing_customer_id
         WHERE organization.slug = ?
@@ -334,7 +334,7 @@ export async function handleAdminOrganizationSupport(
               member_user.name,
               lower(member_user.email) AS email,
               member.role,
-              member.created_at AS joinedAt
+              member.created_at AS "joinedAt"
             FROM auth_member AS member
             JOIN auth_user AS member_user ON member_user.id = member.user_id
             WHERE member.organization_id = ?
@@ -346,7 +346,7 @@ export async function handleAdminOrganizationSupport(
             .bind(context.organizationId, MAX_MEMBER_ROWS + 1)
             .all(),
           env.DB.prepare(
-            `SELECT lower(email) AS email, role, expires_at AS expiresAt
+            `SELECT lower(email) AS email, role, expires_at AS "expiresAt"
             FROM auth_invitation
             WHERE organization_id = ? AND status = 'pending'
             ORDER BY created_at DESC, email
@@ -356,14 +356,14 @@ export async function handleAdminOrganizationSupport(
             .all(),
           env.DB.prepare(
             `SELECT
-              COUNT(*) AS activeDays,
+              COUNT(*) AS "activeDays",
               COALESCE(SUM(commands_run), 0) AS commands,
-              COALESCE(SUM(packages_installed), 0) AS packagesInstalled,
-              COALESCE(SUM(packages_searched), 0) AS packagesSearched,
-              COALESCE(SUM(runtimes_switched), 0) AS runtimeSwitches,
-              COALESCE(SUM(sbom_generated), 0) AS sbomsGenerated,
-              COALESCE(SUM(vulnerabilities_found), 0) AS vulnerabilitiesFound,
-              COALESCE(SUM(time_saved_ms), 0) AS timeSavedMs
+              COALESCE(SUM(packages_installed), 0) AS "packagesInstalled",
+              COALESCE(SUM(packages_searched), 0) AS "packagesSearched",
+              COALESCE(SUM(runtimes_switched), 0) AS "runtimeSwitches",
+              COALESCE(SUM(sbom_generated), 0) AS "sbomsGenerated",
+              COALESCE(SUM(vulnerabilities_found), 0) AS "vulnerabilitiesFound",
+              COALESCE(SUM(time_saved_ms), 0) AS "timeSavedMs"
             FROM usage_daily
             WHERE license_id = ? AND date >= date('now', '-29 days')`
           )

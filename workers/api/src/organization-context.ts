@@ -5,11 +5,11 @@ import { isTeamOrEnterpriseTier } from './contracts/d1-extras';
 import { DisplayText, PrivateReference, Role, Tier } from './contracts/primitives';
 
 export const ORGANIZATION_FLEET_QUERY = `SELECT
-  COUNT(*) AS activeMachines,
+  COUNT(*) AS "activeMachines",
   COALESCE(SUM(CASE WHEN last_seen_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0)
-    AS seenWithinSevenDays,
+    AS "seenWithinSevenDays",
   COALESCE(SUM(CASE WHEN last_seen_at < datetime('now', '-7 days') THEN 1 ELSE 0 END), 0)
-    AS notSeenWithinSevenDays
+    AS "notSeenWithinSevenDays"
 FROM machines
 WHERE license_id = ? AND is_active = 1`;
 
@@ -19,28 +19,28 @@ export const ORGANIZATION_VERSION_QUERY = `SELECT
 FROM machines
 WHERE license_id = ? AND is_active = 1
 GROUP BY NULLIF(trim(omg_version), '')
-ORDER BY version IS NOT NULL, version
+ORDER BY NULLIF(trim(omg_version), '') IS NOT NULL, version
 LIMIT ?`;
 
 export const ORGANIZATION_AUDIT_BASE_QUERY = `SELECT
   action,
   metadata,
-  created_at AS occurredAt
+  created_at AS "occurredAt"
 FROM audit_log
 WHERE customer_id = ?
   AND resource_type = 'organization'
   AND action LIKE 'organization.%'`;
 
 const ORGANIZATION_CONTEXT_QUERY = `SELECT
-  organization.id AS organizationId,
-  organization.billing_customer_id AS billingCustomerId,
+  organization.id AS "organizationId",
+  organization.billing_customer_id AS "billingCustomerId",
   organization.name,
   actor.role,
-  license.id AS licenseId,
+  license.id AS "licenseId",
   license.tier,
-  license.status AS licenseStatus,
-  license.max_seats AS maxSeats,
-  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS usedSeats
+  license.status AS "licenseStatus",
+  license.max_seats AS "maxSeats",
+  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS "usedSeats"
 FROM auth_member AS actor
 JOIN auth_user AS identity
   ON identity.id = actor.user_id

@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/cloudflare';
 import { runScheduledJobs } from './scheduled';
 import { handleScheduledHealth } from './scheduled-health';
 import { billingIsEnabled, deploymentIsReady, deploymentAccountOrigin } from './deployment';
+import { createPgD1 } from '../../../shared/pg-d1';
 import { forbiddenUnlessAdminSession } from './admin-auth';
 import {
   type Env,
@@ -219,12 +220,47 @@ async function adminGated(
   return denial ?? handler(request, env);
 }
 
+function needsPostgres(env: Env): boolean {
+  return env.DEPLOYMENT_STAGE === 'prod' || env.DB_BACKEND === 'postgres';
+}
+
+async function withPostgres<T>(
+  env: Env,
+  context: ExecutionContext,
+  route: string,
+  handler: (resolved: Env) => Promise<T>
+): Promise<T> {
+  if (!needsPostgres(env)) return handler(env);
+  if (env.DB_BACKEND !== 'postgres' || env.HYPERDRIVE === undefined) {
+    throw new Error('Production PostgreSQL binding is unavailable');
+  }
+  const postgres = createPgD1(env.HYPERDRIVE.connectionString, {
+    application: 'omg-saas',
+    route: route.slice(0, 64),
+  });
+  try {
+    return await handler({ ...env, DB: postgres.db });
+  } finally {
+    context.waitUntil(postgres.close());
+  }
+}
+
 /** Decorate every outgoing response, including legacy cache entries and preflight. */
 function withApiSecurityHeaders(
   handler: (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>
 ) {
   return async (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => {
-    const response = await handler(request, env, ctx);
+    const route = URL.parse(request.url)?.pathname ?? 'unknown';
+    let response: Response;
+    if (needsPostgres(env) && (env.DB_BACKEND !== 'postgres' || env.HYPERDRIVE === undefined)) {
+      reportError(
+        'deployment.invalid_configuration',
+        'Production PostgreSQL binding is unavailable'
+      );
+      response = errorResponse('Service configuration unavailable', 503);
+    } else {
+      response = await withPostgres(env, ctx, route, resolved => handler(request, resolved, ctx));
+    }
     // Cached responses can have immutable headers; retain the streaming body and metadata.
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(apiSecurityHeaders)) {
@@ -457,9 +493,11 @@ export default Sentry.withSentry(
     async scheduled(
       controller: ScheduledController,
       env: Env,
-      _ctx: ExecutionContext
+      ctx: ExecutionContext
     ): Promise<void> {
-      await runScheduledJobs(env.DB, controller);
+      await withPostgres(env, ctx, 'cron:' + controller.cron, resolved =>
+        runScheduledJobs(resolved.DB, controller)
+      );
     },
   }
 );
