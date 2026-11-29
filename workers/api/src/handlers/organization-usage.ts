@@ -36,11 +36,11 @@ const ORGANIZATION_MEMBER_USAGE_QUERY = `SELECT
   member_user.name,
   lower(member_user.email) AS email,
   member.role,
-  COUNT(DISTINCT CASE WHEN machine.is_active = 1 THEN machine.machine_id END) AS attributedMachines,
+  COUNT(DISTINCT CASE WHEN machine.is_active = 1 THEN machine.machine_id END) AS "attributedMachines",
   COALESCE(SUM(member_usage.commands_run), 0) AS commands,
-  COALESCE(SUM(member_usage.packages_installed), 0) AS packagesInstalled,
-  COALESCE(SUM(member_usage.runtimes_switched), 0) AS runtimeSwitches,
-  COALESCE(SUM(member_usage.time_saved_ms), 0) AS timeSavedMs
+  COALESCE(SUM(member_usage.packages_installed), 0) AS "packagesInstalled",
+  COALESCE(SUM(member_usage.runtimes_switched), 0) AS "runtimeSwitches",
+  COALESCE(SUM(member_usage.time_saved_ms), 0) AS "timeSavedMs"
 FROM auth_member AS member
 JOIN auth_user AS member_user ON member_user.id = member.user_id
 LEFT JOIN machines AS machine
@@ -60,9 +60,9 @@ LIMIT 101`;
 const ORGANIZATION_UNATTRIBUTED_QUERY = `SELECT
   COUNT(DISTINCT CASE WHEN machine.id IS NOT NULL AND machine.is_active = 1 THEN machine.machine_id END) AS machines,
   COALESCE(SUM(member_usage.commands_run), 0) AS commands,
-  COALESCE(SUM(member_usage.packages_installed), 0) AS packagesInstalled,
-  COALESCE(SUM(member_usage.runtimes_switched), 0) AS runtimeSwitches,
-  COALESCE(SUM(member_usage.time_saved_ms), 0) AS timeSavedMs
+  COALESCE(SUM(member_usage.packages_installed), 0) AS "packagesInstalled",
+  COALESCE(SUM(member_usage.runtimes_switched), 0) AS "runtimeSwitches",
+  COALESCE(SUM(member_usage.time_saved_ms), 0) AS "timeSavedMs"
 FROM usage_member_daily AS member_usage
 LEFT JOIN machines AS machine
   ON machine.license_id = member_usage.license_id

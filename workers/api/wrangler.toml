@@ -3,6 +3,8 @@ main = "src/worker.ts"
 compatibility_date = "2026-08-21"
 compatibility_flags = ["nodejs_compat"] # Required for Sentry SDK
 workers_dev = false
+preview_urls = false
+keep_vars = true
 
 # Cloudflare Email Sending - native binding, no API key needed.
 send_email = [{ name = "EMAIL", allowed_sender_addresses = ["noreply@latham.cloud"] }]
@@ -10,13 +12,17 @@ send_email = [{ name = "EMAIL", allowed_sender_addresses = ["noreply@latham.clou
 # Custom domain (DNS record is created automatically by Workers Custom Domains).
 routes = [{ pattern = "omg-api.latham.cloud", custom_domain = true }]
 
-# The site and SaaS Worker share the final D1 slot available on the Free plan.
+# The production Worker resolves DB through Hyperdrive before handling requests or cron.
 # Better Auth owns user/session/account/verification; this Worker owns all other tables.
 [[d1_databases]]
 binding = "DB"
 database_name = "omg-platform"
 database_id = "fee8ddab-fb4a-4be4-b8d2-8abb7c2db188"
 migrations_dir = "migrations"
+
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "887f3a75bde54f119d244cd32a8eb7da"
 
 # Rate limiting for admin API (100 requests per minute per user)
 [[ratelimits]]
@@ -75,6 +81,8 @@ mode = "smart"
 binding = "CF_VERSION_METADATA"
 
 [vars]
+DEPLOYMENT_STAGE = "prod"
+DB_BACKEND = "postgres"
 STRIPE_PRO_PRICE_ID = "price_1UAvtYEFWzXv59QZgttvSlRI"
 STRIPE_TEAM_PRICE_ID = "price_1UAvtZEFWzXv59QZdkZdmcud"
 STRIPE_INTRO_COUPON_ID = "omg_intro_20_3mo_v1"

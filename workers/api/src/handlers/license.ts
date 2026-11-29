@@ -559,13 +559,13 @@ function reportUsage(
       `INSERT INTO usage_daily (id, license_id, date, commands_run, packages_installed, packages_searched, runtimes_switched, sbom_generated, vulnerabilities_found, time_saved_ms)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(license_id, date) DO UPDATE SET
-         commands_run = MAX(usage_daily.commands_run, excluded.commands_run),
-         packages_installed = MAX(usage_daily.packages_installed, excluded.packages_installed),
-         packages_searched = MAX(usage_daily.packages_searched, excluded.packages_searched),
-         runtimes_switched = MAX(usage_daily.runtimes_switched, excluded.runtimes_switched),
-         sbom_generated = MAX(usage_daily.sbom_generated, excluded.sbom_generated),
-         vulnerabilities_found = MAX(usage_daily.vulnerabilities_found, excluded.vulnerabilities_found),
-         time_saved_ms = MAX(usage_daily.time_saved_ms, excluded.time_saved_ms)`,
+         commands_run = CASE WHEN excluded.commands_run > usage_daily.commands_run THEN excluded.commands_run ELSE usage_daily.commands_run END,
+         packages_installed = CASE WHEN excluded.packages_installed > usage_daily.packages_installed THEN excluded.packages_installed ELSE usage_daily.packages_installed END,
+         packages_searched = CASE WHEN excluded.packages_searched > usage_daily.packages_searched THEN excluded.packages_searched ELSE usage_daily.packages_searched END,
+         runtimes_switched = CASE WHEN excluded.runtimes_switched > usage_daily.runtimes_switched THEN excluded.runtimes_switched ELSE usage_daily.runtimes_switched END,
+         sbom_generated = CASE WHEN excluded.sbom_generated > usage_daily.sbom_generated THEN excluded.sbom_generated ELSE usage_daily.sbom_generated END,
+         vulnerabilities_found = CASE WHEN excluded.vulnerabilities_found > usage_daily.vulnerabilities_found THEN excluded.vulnerabilities_found ELSE usage_daily.vulnerabilities_found END,
+         time_saved_ms = CASE WHEN excluded.time_saved_ms > usage_daily.time_saved_ms THEN excluded.time_saved_ms ELSE usage_daily.time_saved_ms END`,
       [
         crypto.randomUUID(),
         policy.licenseId,
@@ -603,10 +603,10 @@ function reportMachineUsage(
         `INSERT INTO usage_member_daily (id, license_id, machine_id, date, commands_run, packages_installed, runtimes_switched, time_saved_ms)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(license_id, machine_id, date) DO UPDATE SET
-           commands_run = MAX(usage_member_daily.commands_run, excluded.commands_run),
-           packages_installed = MAX(usage_member_daily.packages_installed, excluded.packages_installed),
-           runtimes_switched = MAX(usage_member_daily.runtimes_switched, excluded.runtimes_switched),
-           time_saved_ms = MAX(usage_member_daily.time_saved_ms, excluded.time_saved_ms)`
+           commands_run = CASE WHEN excluded.commands_run > usage_member_daily.commands_run THEN excluded.commands_run ELSE usage_member_daily.commands_run END,
+           packages_installed = CASE WHEN excluded.packages_installed > usage_member_daily.packages_installed THEN excluded.packages_installed ELSE usage_member_daily.packages_installed END,
+           runtimes_switched = CASE WHEN excluded.runtimes_switched > usage_member_daily.runtimes_switched THEN excluded.runtimes_switched ELSE usage_member_daily.runtimes_switched END,
+           time_saved_ms = CASE WHEN excluded.time_saved_ms > usage_member_daily.time_saved_ms THEN excluded.time_saved_ms ELSE usage_member_daily.time_saved_ms END`
       ).bind(
         crypto.randomUUID(),
         licenseId,
@@ -646,7 +646,7 @@ function reportMachineUsage(
           `INSERT INTO usage_package_daily (license_id, date, package_name, usage_count)
            VALUES (?, ?, ?, ?)
            ON CONFLICT(license_id, date, package_name) DO UPDATE SET
-             usage_count = MAX(usage_package_daily.usage_count, excluded.usage_count)`
+             usage_count = CASE WHEN excluded.usage_count > usage_package_daily.usage_count THEN excluded.usage_count ELSE usage_package_daily.usage_count END`
         ).bind(licenseId, today, pkg, count)
       );
     }
@@ -660,7 +660,7 @@ function reportMachineUsage(
           `INSERT INTO usage_runtime_daily (license_id, date, runtime, usage_count)
            VALUES (?, ?, ?, ?)
            ON CONFLICT(license_id, date, runtime) DO UPDATE SET
-             usage_count = MAX(usage_runtime_daily.usage_count, excluded.usage_count)`
+             usage_count = CASE WHEN excluded.usage_count > usage_runtime_daily.usage_count THEN excluded.usage_count ELSE usage_runtime_daily.usage_count END`
         ).bind(licenseId, today, runtime, count)
       );
     }

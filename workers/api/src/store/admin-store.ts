@@ -384,7 +384,7 @@ export const listUsers = (db: D1Database, input: ListUsersInput) =>
             `${USER_STATS_CTE_SQL}
     SELECT *,
       CASE WHEN COALESCE(cmds_prev_7d, 0) = 0 THEN 1.0 ELSE (COALESCE(cmds_3d, 0) / 3.0) / (COALESCE(cmds_prev_7d, 0) / 7.0 + 0.001) END as velocity,
-      ROUND(MIN(40, (COALESCE(active_days_30d, 0) * 1.33)) + ((COALESCE(active_days_30d, 0) / 30.0) * 40) + MIN(20, (COALESCE(machine_count, 0) * 5))) as engagement_score,
+      ROUND((CASE WHEN COALESCE(active_days_30d, 0) * 1.33 > 40 THEN 40 ELSE COALESCE(active_days_30d, 0) * 1.33 END) + ((COALESCE(active_days_30d, 0) / 30.0) * 40) + (CASE WHEN COALESCE(machine_count, 0) * 5 > 20 THEN 20 ELSE COALESCE(machine_count, 0) * 5 END)) as engagement_score,
       CASE
         WHEN last_active_date IS NULL THEN 'new'
         WHEN last_active_date < date('now', '-30 days') THEN 'churned'
@@ -585,7 +585,7 @@ export const loadAnalytics = (db: D1Database) =>
         'SELECT COALESCE(SUM(time_saved_ms), 0) / 3600000.0 as total_hours FROM usage_daily'
       ),
       db.prepare(
-        "SELECT (SELECT COUNT(*) FROM install_stats WHERE created_at >= datetime('now', '-30 days')) as installs, (SELECT COUNT(DISTINCT u.license_id) FROM usage_daily u WHERE u.date >= date('now', '-30 days') AND u.commands_run > 0) as activated, (SELECT COUNT(*) FROM (SELECT u.license_id FROM usage_daily u WHERE u.date >= date('now', '-30 days') GROUP BY u.license_id HAVING SUM(u.commands_run) > 1000)) as power_users"
+        "SELECT (SELECT COUNT(*) FROM install_stats WHERE created_at >= datetime('now', '-30 days')) as installs, (SELECT COUNT(DISTINCT u.license_id) FROM usage_daily u WHERE u.date >= date('now', '-30 days') AND u.commands_run > 0) as activated, (SELECT COUNT(*) FROM (SELECT u.license_id FROM usage_daily u WHERE u.date >= date('now', '-30 days') GROUP BY u.license_id HAVING SUM(u.commands_run) > 1000) AS active_licenses) as power_users"
       ),
       db.prepare(
         "WITH activity AS (SELECT l.customer_id, COALESCE((SELECT SUM(commands_run) FROM usage_daily WHERE license_id = l.id AND date >= date('now', '-3 days')), 0) as cmds_3d, COALESCE((SELECT SUM(commands_run) FROM usage_daily WHERE license_id = l.id AND date >= date('now', '-10 days') AND date < date('now', '-3 days')), 0) as cmds_prev_7d, (SELECT MAX(date) FROM usage_daily WHERE license_id = l.id) as last_activity FROM licenses l WHERE l.status = 'active') SELECT COUNT(*) as at_risk_users FROM activity WHERE (cmds_prev_7d > 10 AND (cmds_3d / 3.0) / (cmds_prev_7d / 7.0 + 0.001) < 0.2) OR last_activity < date('now', '-7 days')"
@@ -597,7 +597,7 @@ export const loadAnalytics = (db: D1Database) =>
         "SELECT COALESCE(AVG(duration_ms), 0) as avg_ms, COALESCE(MIN(duration_ms), 0) as min_ms, COALESCE(MAX(duration_ms), 0) as max_ms, COUNT(*) as count FROM analytics_events WHERE event_type = 'performance' AND created_at >= datetime('now', '-7 days')"
       ),
       db.prepare(
-        "SELECT COUNT(DISTINCT session_id) as total_sessions, COUNT(CASE WHEN event_type = 'session_start' THEN 1 END) as sessions_started, COUNT(CASE WHEN event_type = 'heartbeat' THEN 1 END) as heartbeats_sent, COALESCE(AVG(CASE WHEN event_type = 'session_end' THEN json_extract(properties, '$.duration_seconds') END), 0) as avg_duration_seconds, COALESCE(MAX(CASE WHEN event_type = 'session_end' THEN json_extract(properties, '$.duration_seconds') END), 0) as max_duration_seconds FROM analytics_events WHERE event_type IN ('session_start', 'heartbeat', 'session_end') AND created_at >= datetime('now', '-30 days')"
+        "SELECT COUNT(DISTINCT session_id) as total_sessions, COUNT(CASE WHEN event_type = 'session_start' THEN 1 END) as sessions_started, COUNT(CASE WHEN event_type = 'heartbeat' THEN 1 END) as heartbeats_sent, COALESCE(AVG(CASE WHEN event_type = 'session_end' THEN CAST(json_extract(properties, '$.duration_seconds') AS REAL) END), 0) as avg_duration_seconds, COALESCE(MAX(CASE WHEN event_type = 'session_end' THEN CAST(json_extract(properties, '$.duration_seconds') AS REAL) END), 0) as max_duration_seconds FROM analytics_events WHERE event_type IN ('session_start', 'heartbeat', 'session_end') AND created_at >= datetime('now', '-30 days')"
       ),
       db.prepare(
         "WITH latest_stages AS (SELECT COALESCE(l.customer_id, e.session_id) as actor_id, MAX(CASE json_extract(e.properties, '$.to_stage') WHEN 'installed' THEN 1 WHEN 'activated' THEN 2 WHEN 'first_command' THEN 3 WHEN 'exploring' THEN 4 WHEN 'engaged' THEN 5 WHEN 'power_user' THEN 6 WHEN 'at_risk' THEN 7 WHEN 'churned' THEN 8 ELSE 0 END) as stage_order FROM analytics_events e LEFT JOIN licenses l ON e.license_key = l.license_key WHERE e.event_type = 'feature' AND e.event_name = 'stage_transition' AND e.created_at >= datetime('now', '-30 days') GROUP BY COALESCE(l.customer_id, e.session_id)) SELECT COALESCE(SUM(CASE WHEN stage_order = 1 THEN 1 END), 0) as installed, COALESCE(SUM(CASE WHEN stage_order = 2 THEN 1 END), 0) as activated, COALESCE(SUM(CASE WHEN stage_order = 3 THEN 1 END), 0) as first_command, COALESCE(SUM(CASE WHEN stage_order = 4 THEN 1 END), 0) as exploring, COALESCE(SUM(CASE WHEN stage_order = 5 THEN 1 END), 0) as engaged, COALESCE(SUM(CASE WHEN stage_order = 6 THEN 1 END), 0) as power_user FROM latest_stages"

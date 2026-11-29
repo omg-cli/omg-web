@@ -4,7 +4,13 @@ import { websiteFetch } from './src/lib/server/website-response.ts';
 
 export default {
   async fetch(request, env, context) {
-    if (env.DB_BACKEND === 'postgres' && env.HYPERDRIVE) {
+    if (env.DEPLOYMENT_STAGE === 'prod' || env.DB_BACKEND === 'postgres') {
+      if (env.DB_BACKEND !== 'postgres' || !env.HYPERDRIVE) {
+        return new Response('Service configuration unavailable', {
+          status: 503,
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
       const pg = createPgD1(env.HYPERDRIVE.connectionString, {
         application: 'omg-site',
         route: new URL(request.url).pathname.slice(0, 64),
