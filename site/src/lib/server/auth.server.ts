@@ -1,18 +1,51 @@
 import { error, redirect } from '@sveltejs/kit';
 import { betterAuth } from 'better-auth';
 import { createAccessControl } from 'better-auth/plugins/access';
+import { oAuthProxy } from 'better-auth/plugins/oauth-proxy';
 import { organization } from 'better-auth/plugins/organization';
+import { ACCOUNT_ORIGIN } from '../../../../shared/public-site';
 import type { WebsiteEnv } from '../../../alchemy.run';
 import { sendOrganizationInvitationEmail } from './organization-invitation-email.server';
 import { loadOrganizationMembershipLimit } from './organization-workspace.server';
-import { oauthProxyConfiguration } from './oauth-proxy.server';
 
-function dashboardDate(timestamp: Date | number | string): Date {
+const STAGING_ORIGIN = `https://staging.${new URL(ACCOUNT_ORIGIN).hostname}`;
+
+export function parseServerDate(
+  timestamp: Date | number | string,
+  message = 'Session unavailable'
+): Date {
   const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
   if (Number.isNaN(date.getTime())) {
-    error(500, 'Session unavailable');
+    error(500, message);
   }
   return date;
+}
+
+function oauthProxyConfiguration(
+  env: Partial<Pick<WebsiteEnv, 'DEPLOYMENT_STAGE' | 'OAUTH_PROXY_SECRET'>>,
+  requestUrl: URL
+) {
+  const staging = env.DEPLOYMENT_STAGE === 'staging';
+  const secret = env.OAUTH_PROXY_SECRET;
+  if (staging && (requestUrl.origin !== STAGING_ORIGIN || !secret)) {
+    error(503, 'Authentication service unavailable');
+  }
+  if (!secret) {
+    return { plugins: [], trustedOrigins: [requestUrl.origin], callbackOrigin: requestUrl.origin };
+  }
+  const plugin = oAuthProxy({
+    productionURL: ACCOUNT_ORIGIN,
+    currentURL: staging ? STAGING_ORIGIN : ACCOUNT_ORIGIN,
+    secret,
+    maxAge: 30,
+  });
+  return {
+    // Production exchanges GitHub codes but must never accept proxy profiles as sessions.
+    // Remove endpoint registration itself, including the deprecated completion endpoint.
+    plugins: [{ ...plugin, endpoints: staging ? plugin.endpoints : {} }],
+    trustedOrigins: staging ? [STAGING_ORIGIN] : [requestUrl.origin, STAGING_ORIGIN],
+    callbackOrigin: staging ? ACCOUNT_ORIGIN : requestUrl.origin,
+  };
 }
 
 export type AuthEnvironment = Pick<
@@ -125,7 +158,7 @@ export async function getRequestSession(
 
   return {
     session: {
-      expiresAt: dashboardDate(session.session.expiresAt).toISOString(),
+      expiresAt: parseServerDate(session.session.expiresAt).toISOString(),
     },
     user: {
       email: session.user.email,

@@ -7,8 +7,7 @@ import { decodeBoundedJsonResponse } from '../body';
 
 const CACHE_TTL_SECONDS = 120;
 const STALE_TTL_SECONDS = 3600;
-const GITHUB_COMMIT_ACTIVITY_URL =
-  'https://api.github.com/repos/PyRo1121/omg/stats/commit_activity';
+const GITHUB_COMMIT_ACTIVITY_URL = 'https://api.github.com/repos/omg-cli/omg/stats/commit_activity';
 const GITHUB_STATS_CACHE_URL = 'https://omg-api.latham.cloud/api/github-stats';
 const RETRY_AFTER_SECONDS = 60;
 /** Internal header recording when a response entered the edge cache. */
@@ -83,6 +82,7 @@ export async function handleGitHubProxy(
       headers.set('X-Cache-Age', ageSeconds.toString());
       return new Response(cachedResponse.body, { headers });
     }
+    await cachedResponse.body?.cancel();
   }
 
   return refreshCache(cache, cacheKey);
@@ -133,6 +133,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (ghResponse.status === 202) {
+    await ghResponse.body?.cancel();
     return new Response(
       JSON.stringify({
         computing: true,
@@ -152,6 +153,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (!ghResponse.ok) {
+    await ghResponse.body?.cancel();
     // Keep the real upstream status server-side; visitors get a generic
     // gateway error so provider coupling and auth states are not leaked.
     reportError(`GitHub API error: ${ghResponse.status}`);

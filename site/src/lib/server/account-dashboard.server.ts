@@ -3,10 +3,11 @@ import { Exit } from 'effect';
 import * as Schema from 'effect/Schema';
 import {
   createShadowAuth,
+  parseServerDate,
   type AuthRequestEvent,
   type AuthSessionLookupInput,
 } from './auth.server';
-import { normalizedOptionalText } from './optional-text.server';
+import { normalizedOptionalText } from './shared-schemas.server';
 
 const SESSION_QUERY =
   'SELECT id, token, ip_address AS "ipAddress", user_agent AS "userAgent", created_at AS "createdAt", expires_at AS "expiresAt" FROM auth_session WHERE user_id = ?';
@@ -78,14 +79,6 @@ async function lookupDashboardSession({
   return createShadowAuth(env, requestUrl).api.getSession({ headers });
 }
 
-function dashboardDate(timestamp: Date | number | string): Date {
-  const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    error(500, 'Dashboard data unavailable');
-  }
-  return date;
-}
-
 function decodeSessionRows(
   value: DashboardBoundaryInput
 ): ReadonlyArray<AccountDashboardSessionRow> {
@@ -95,8 +88,8 @@ function decodeSessionRows(
   }
   return decoded.value.map(row => ({
     ...row,
-    createdAt: dashboardDate(row.createdAt),
-    expiresAt: dashboardDate(row.expiresAt),
+    createdAt: parseServerDate(row.createdAt, 'Dashboard data unavailable'),
+    expiresAt: parseServerDate(row.expiresAt, 'Dashboard data unavailable'),
   }));
 }
 
@@ -159,7 +152,10 @@ export async function loadAccountIdentity(
       email: providerSession.user.email,
       emailVerified: providerSession.user.emailVerified,
       image: providerSession.user.image ?? null,
-      createdAt: dashboardDate(providerSession.user.createdAt).toISOString(),
+      createdAt: parseServerDate(
+        providerSession.user.createdAt,
+        'Dashboard data unavailable'
+      ).toISOString(),
     },
   };
 }

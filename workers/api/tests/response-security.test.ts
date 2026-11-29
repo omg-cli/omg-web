@@ -1,5 +1,5 @@
 import '../src/cloudflare-test.d.ts';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import type { Env } from '../src/api';
 import { ACCOUNT_ORIGIN } from '../../../shared/public-site';
@@ -130,6 +130,7 @@ describe('baseline headers preserve raw response contracts', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     globalThis.fetch = originalFetch;
     env.DB.prepare = prepare;
     await caches.default.delete(new Request(STATS_URL));
@@ -220,5 +221,54 @@ describe('baseline headers preserve raw response contracts', () => {
       upstreamStatus === 202 ? 'no-cache' : 'private, no-store, no-cache, must-revalidate'
     );
     expect(await caches.default.match(new Request(STATS_URL))).toBeUndefined();
+  });
+
+  it('fetches omg-cli/omg and cancels unconsumed upstream and expired-cache bodies', async () => {
+    const requestedUrls: string[] = [];
+    for (const upstreamStatus of [202, 500] as const) {
+      let upstreamBodyCancelled = false;
+      globalThis.fetch = async (input: RequestInfo | URL) => {
+        requestedUrls.push(new Request(input).url);
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            cancel() {
+              upstreamBodyCancelled = true;
+            },
+          }),
+          { status: upstreamStatus }
+        );
+      };
+      const response = await fetchWorker(new Request(STATS_URL));
+      expect(response.status).toBe(upstreamStatus === 202 ? 202 : 502);
+      expect(upstreamBodyCancelled).toBe(true);
+    }
+
+    let expiredBodyCancelled = false;
+    const expiredCachedResponse = new Response(
+      new ReadableStream<Uint8Array>({
+        cancel() {
+          expiredBodyCancelled = true;
+        },
+      }),
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-OMG-Stored-At': String(Date.now() - 3601_000),
+        },
+      }
+    );
+    vi.spyOn(caches.default, 'match').mockResolvedValueOnce(expiredCachedResponse);
+    globalThis.fetch = async (input: RequestInfo | URL) => {
+      requestedUrls.push(new Request(input).url);
+      return new Response(JSON.stringify(STATS), { status: 200 });
+    };
+    const refreshed = await fetchWorker(new Request(STATS_URL));
+    expect(refreshed.status).toBe(200);
+    expect(expiredBodyCancelled).toBe(true);
+    expect(requestedUrls).toEqual([
+      'https://api.github.com/repos/omg-cli/omg/stats/commit_activity',
+      'https://api.github.com/repos/omg-cli/omg/stats/commit_activity',
+      'https://api.github.com/repos/omg-cli/omg/stats/commit_activity',
+    ]);
   });
 });

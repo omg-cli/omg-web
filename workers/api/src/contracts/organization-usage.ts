@@ -4,7 +4,6 @@ import { D1Number } from '../../../../shared/d1-rows';
 import { DisplayText, NormalizedEmail, PrivateReference, Role, Tier } from './primitives';
 
 const NonNegativeInteger = Schema.NonNegativeInt;
-const NullableNumber = Schema.NullOr(Schema.Number);
 const UsageTotals = Schema.Struct({
   commands: NonNegativeInteger,
   packagesInstalled: NonNegativeInteger,
@@ -55,17 +54,6 @@ export const OrganizationUsageResponseSchema = Schema.Struct({
     ),
     hasMoreVersions: Schema.Boolean,
   }),
-});
-
-export const OrganizationUsageContextRowSchema = Schema.Struct({
-  organizationId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256)),
-  licenseId: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256)),
-  name: Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256)),
-  role: Role,
-  tier: Tier,
-  licenseStatus: Schema.NullOr(Schema.String.pipe(Schema.maxLength(64))),
-  maxSeats: NullableNumber,
-  usedSeats: D1Number,
 });
 
 export const OrganizationUsageMemberRowSchema = Schema.Struct({

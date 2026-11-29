@@ -1,13 +1,17 @@
 import { Effect, Exit } from 'effect';
 import * as Schema from 'effect/Schema';
-import { MachineText, NormalizedEmail } from './shared-schemas.server';
+import {
+  compactLabelRows,
+  MachineText,
+  NormalizedEmail,
+  normalizedOptionalText,
+} from './shared-schemas.server';
 import type { AdminBreakdownItem, AdminOverview } from '../../../../shared/admin-overview';
 import type { SiteSessionRole } from '../../../../shared/site-session';
 import type { LicensingSummary, LicensingSummaryState } from '../../../../shared/licensing-summary';
 import { reportEffectFailure } from './observability.server';
-import { compactLabelRows } from './compact-rows.server';
-import { normalizedOptionalText } from './optional-text.server';
-import { BoundedBodyTooLarge, BoundedBodyUnavailable, readBoundedBody } from '../bounded-body';
+import { BoundedBodyTooLarge, BoundedBodyUnavailable } from '../bounded-body';
+import { readBoundedUtf8 } from './bounded-form.server';
 
 const INTERNAL_ORIGIN = 'https://omg-saas.internal';
 const SESSION_BODY_LIMIT = 16 * 1024;
@@ -258,14 +262,31 @@ export function parseLicensingInput<S extends Schema.Top>(
   );
 }
 
-function serviceFetch(
+function fetchCheckedResponse(
   service: LicensingSummaryService,
-  request: Request
-): Effect.Effect<Response, LicensingSummaryServiceUnavailable> {
+  request: Request,
+  operation: LicensingServiceOperation
+): Effect.Effect<Response, LicensingSummaryServiceUnavailable | LicensingSummaryWorkerRejected> {
   return Effect.tryPromise({
     try: () => service.fetch(request),
     catch: cause => new LicensingSummaryServiceUnavailable(cause),
-  });
+  }).pipe(
+    Effect.flatMap(response =>
+      response.ok
+        ? Effect.succeed(response)
+        : Effect.tryPromise({
+            try: async () => {
+              await response.body?.cancel().catch(() => undefined);
+            },
+            catch: () => undefined,
+          }).pipe(
+            Effect.ignore,
+            Effect.flatMap(() =>
+              Effect.fail(new LicensingSummaryWorkerRejected(operation, response.status))
+            )
+          )
+    )
+  );
 }
 
 function readBoundedJson(
@@ -277,10 +298,7 @@ function readBoundedJson(
   LicensingSummaryBodyTooLarge | LicensingSummaryInvalidPayload
 > {
   return Effect.tryPromise({
-    try: async () => {
-      const bytes = new Uint8Array(await readBoundedBody(response, limit));
-      return JSON.parse(new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes));
-    },
+    try: async () => JSON.parse(await readBoundedUtf8(response, limit)),
     catch: cause => {
       if (cause instanceof BoundedBodyTooLarge) {
         return new LicensingSummaryBodyTooLarge(operation);
@@ -300,6 +318,26 @@ function parseWorkerPayload<S extends Schema.Top>(
 ): Effect.Effect<S['Type'], LicensingSummaryInvalidPayload, S['DecodingServices']> {
   return Schema.decodeUnknownEffect(schema)(value).pipe(
     Effect.mapError(cause => new LicensingSummaryInvalidPayload(operation, cause))
+  );
+}
+
+function fetchWorkerPayload<S extends Schema.Top>(
+  service: LicensingSummaryService,
+  request: Request,
+  operation: LicensingServiceOperation,
+  limit: number,
+  schema: S
+): Effect.Effect<
+  S['Type'],
+  | LicensingSummaryServiceUnavailable
+  | LicensingSummaryWorkerRejected
+  | LicensingSummaryBodyTooLarge
+  | LicensingSummaryInvalidPayload,
+  S['DecodingServices']
+> {
+  return fetchCheckedResponse(service, request, operation).pipe(
+    Effect.flatMap(response => readBoundedJson(response, operation, limit)),
+    Effect.flatMap(json => parseWorkerPayload(schema, json, operation))
   );
 }
 
@@ -352,33 +390,26 @@ function mintServiceSession(
   principal: LicensingServicePrincipal,
   env: LicensingSummaryEnvironment
 ): Effect.Effect<LicensingServiceSession, LicensingSummaryError> {
-  return Effect.gen(function* () {
-    const sessionResponse = yield* serviceFetch(
-      env.LICENSING_API,
-      new Request(`${INTERNAL_ORIGIN}/api/internal/site-session`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Secret': principal.secret,
-          'X-Internal-Call': 'service-binding',
-        },
-        body: JSON.stringify({
-          email: principal.email,
-          name: principal.name,
-          betterAuthUserId: principal.id,
-          role: principal.role,
-        }),
-      })
-    );
-    if (!sessionResponse.ok) {
-      return yield* Effect.fail(
-        new LicensingSummaryWorkerRejected('session', sessionResponse.status)
-      );
-    }
-    const sessionJson = yield* readBoundedJson(sessionResponse, 'session', SESSION_BODY_LIMIT);
-    const session = yield* parseWorkerPayload(SessionResponseSchema, sessionJson, 'session');
-    return { role: principal.role, token: session.token };
-  });
+  return fetchWorkerPayload(
+    env.LICENSING_API,
+    new Request(`${INTERNAL_ORIGIN}/api/internal/site-session`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Admin-Secret': principal.secret,
+        'X-Internal-Call': 'service-binding',
+      },
+      body: JSON.stringify({
+        email: principal.email,
+        name: principal.name,
+        betterAuthUserId: principal.id,
+        role: principal.role,
+      }),
+    }),
+    'session',
+    SESSION_BODY_LIMIT,
+    SessionResponseSchema
+  ).pipe(Effect.map(session => ({ role: principal.role, token: session.token })));
 }
 
 export function loadUserServiceSession(
@@ -401,19 +432,14 @@ export function requestPrivateWorkerResponse(
   path: `/${string}`,
   operation: LicensingServiceOperation
 ): Effect.Effect<Response, LicensingSummaryServiceUnavailable | LicensingSummaryWorkerRejected> {
-  return Effect.gen(function* () {
-    const response = yield* serviceFetch(
-      env.LICENSING_API,
-      new Request(`${INTERNAL_ORIGIN}${path}`, {
-        method: 'GET',
-        headers: { Authorization: `Bearer ${session.token}` },
-      })
-    );
-    if (!response.ok) {
-      return yield* Effect.fail(new LicensingSummaryWorkerRejected(operation, response.status));
-    }
-    return response;
-  });
+  return fetchCheckedResponse(
+    env.LICENSING_API,
+    new Request(`${INTERNAL_ORIGIN}${path}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${session.token}` },
+    }),
+    operation
+  );
 }
 
 /** Execute one authenticated Worker request and decode its bounded JSON response. */
@@ -433,32 +459,28 @@ export function requestPrivateWorkerPayload<S extends Schema.Top>(
   | LicensingSummaryInvalidPayload,
   S['DecodingServices']
 > {
-  return Effect.gen(function* () {
-    const response = yield* serviceFetch(
-      env.LICENSING_API,
-      new Request(
-        `${INTERNAL_ORIGIN}${path}`,
-        !('body' in request)
-          ? {
-              method: request.method,
-              headers: { Authorization: `Bearer ${session.token}` },
-            }
-          : {
-              method: request.method,
-              headers: {
-                Authorization: `Bearer ${session.token}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify(request.body),
-            }
-      )
-    );
-    if (!response.ok) {
-      return yield* Effect.fail(new LicensingSummaryWorkerRejected(operation, response.status));
-    }
-    const json = yield* readBoundedJson(response, operation, limit);
-    return yield* parseWorkerPayload(schema, json, operation);
-  });
+  return fetchWorkerPayload(
+    env.LICENSING_API,
+    new Request(
+      `${INTERNAL_ORIGIN}${path}`,
+      !('body' in request)
+        ? {
+            method: request.method,
+            headers: { Authorization: `Bearer ${session.token}` },
+          }
+        : {
+            method: request.method,
+            headers: {
+              Authorization: `Bearer ${session.token}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(request.body),
+          }
+    ),
+    operation,
+    limit,
+    schema
+  );
 }
 
 export function loadPrivateWorkerPayload<S extends Schema.Top>(
@@ -504,14 +526,18 @@ export function sendPrivateWorkerPayload<S extends Schema.Top>(
   });
 }
 
-/** Load one bounded internal payload authenticated only for the Svelte Service Binding. */
-export function loadInternalWorkerPayload<S extends Schema.Top>(
+function internalWorkerPayload<S extends Schema.Top>(
   env: LicensingSummaryEnvironment,
   path: `/${string}`,
   operation: LicensingServiceOperation,
   limit: number,
   schema: S,
-  trustedClientIp?: string | null
+  init:
+    | { readonly method: 'GET'; readonly trustedClientIp?: string | null }
+    | {
+        readonly method: 'POST';
+        readonly body: LicensingBoundaryInput;
+      }
 ): Effect.Effect<S['Type'], LicensingSummaryError, S['DecodingServices']> {
   return Effect.gen(function* () {
     const secret = yield* parseLicensingInput(
@@ -523,23 +549,48 @@ export function loadInternalWorkerPayload<S extends Schema.Top>(
       'X-Admin-Secret': secret,
       'X-Internal-Call': 'service-binding',
     });
-    // Only the caller's platform-derived address is forwarded, not incoming headers.
-    if (trustedClientIp !== undefined && trustedClientIp !== null && trustedClientIp.length > 0) {
-      headers.set('CF-Connecting-IP', trustedClientIp);
+    if (init.method === 'POST') {
+      headers.set('Content-Type', 'application/json');
+    } else if (
+      init.trustedClientIp !== undefined &&
+      init.trustedClientIp !== null &&
+      init.trustedClientIp.length > 0
+    ) {
+      // Only the caller's platform-derived address is forwarded, not incoming headers.
+      headers.set('CF-Connecting-IP', init.trustedClientIp);
     }
-    const response = yield* serviceFetch(
+    return yield* fetchWorkerPayload(
       env.LICENSING_API,
-      new Request(`${INTERNAL_ORIGIN}${path}`, {
-        method: 'GET',
-        headers,
-      })
+      new Request(
+        `${INTERNAL_ORIGIN}${path}`,
+        init.method === 'POST'
+          ? { method: 'POST', headers, body: JSON.stringify(init.body) }
+          : { method: 'GET', headers }
+      ),
+      operation,
+      limit,
+      schema
     );
-    if (!response.ok) {
-      return yield* Effect.fail(new LicensingSummaryWorkerRejected(operation, response.status));
-    }
-    const json = yield* readBoundedJson(response, operation, limit);
-    return yield* parseWorkerPayload(schema, json, operation);
   });
+}
+
+/** Load one bounded internal payload authenticated only for the Svelte Service Binding. */
+export function loadInternalWorkerPayload<S extends Schema.Top>(
+  env: LicensingSummaryEnvironment,
+  path: `/${string}`,
+  operation: LicensingServiceOperation,
+  limit: number,
+  schema: S,
+  trustedClientIp?: string | null
+): Effect.Effect<S['Type'], LicensingSummaryError, S['DecodingServices']> {
+  return internalWorkerPayload(
+    env,
+    path,
+    operation,
+    limit,
+    schema,
+    trustedClientIp === undefined ? { method: 'GET' } : { method: 'GET', trustedClientIp }
+  );
 }
 
 /** Send one bounded private payload through the Svelte-to-Worker service binding. */
@@ -550,39 +601,8 @@ export function sendInternalWorkerPayload<S extends Schema.Top>(
   limit: number,
   schema: S,
   body: LicensingBoundaryInput
-): Effect.Effect<
-  S['Type'],
-  | LicensingSummaryInvalidInput
-  | LicensingSummaryServiceUnavailable
-  | LicensingSummaryWorkerRejected
-  | LicensingSummaryBodyTooLarge
-  | LicensingSummaryInvalidPayload,
-  S['DecodingServices']
-> {
-  return Effect.gen(function* () {
-    const secret = yield* parseLicensingInput(
-      NonEmptyString,
-      env.SVELTE_BFF_SECRET,
-      'Licensing BFF secret is invalid'
-    );
-    const response = yield* serviceFetch(
-      env.LICENSING_API,
-      new Request(`${INTERNAL_ORIGIN}${path}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Admin-Secret': secret,
-          'X-Internal-Call': 'service-binding',
-        },
-        body: JSON.stringify(body),
-      })
-    );
-    if (!response.ok) {
-      return yield* Effect.fail(new LicensingSummaryWorkerRejected(operation, response.status));
-    }
-    const json = yield* readBoundedJson(response, operation, limit);
-    return yield* parseWorkerPayload(schema, json, operation);
-  });
+): Effect.Effect<S['Type'], LicensingSummaryError, S['DecodingServices']> {
+  return internalWorkerPayload(env, path, operation, limit, schema, { method: 'POST', body });
 }
 
 /** Re-read the Better Auth role from D1 without minting a Worker session. */
@@ -702,17 +722,11 @@ export function loadLicensingSummary(
       DASHBOARD_BODY_LIMIT,
       DashboardResponseSchema
     );
-    const activeMachines = yield* parseWorkerPayload(
-      Schema.Natural,
-      dashboard.machines.length,
-      'dashboard'
-    );
-
     return {
       tier: dashboard.license.tier,
       status: dashboard.license.status,
       maxMachines: dashboard.license.max_machines,
-      activeMachines,
+      activeMachines: dashboard.machines.length,
       isAdmin: dashboard.is_admin,
       machines: dashboard.machines.map(machine => ({
         hostname: normalizedOptionalText(machine.hostname),
@@ -744,18 +758,33 @@ export function loadLicensingSummary(
   });
 }
 
-/** Ground the typed licensing Effect into the serializable dashboard state. */
-export async function loadLicensingSummaryState(
+/** Ground a verified-account Effect into a serializable route state. */
+export async function runAccountFeatureState<T, R>(
   identity: LicensingSummaryIdentity,
-  env: LicensingSummaryEnvironment
-): Promise<LicensingSummaryState> {
+  effect: Effect.Effect<T, LicensingSummaryError>,
+  failureEvent: string,
+  onSuccess: (value: T) => R
+): Promise<R | { readonly status: 'verification-required' } | { readonly status: 'unavailable' }> {
   if (!identity.emailVerified) {
     return { status: 'verification-required' };
   }
-  const exit = await Effect.runPromiseExit(loadLicensingSummary(identity, env));
+  const exit = await Effect.runPromiseExit(effect);
   if (Exit.isSuccess(exit)) {
-    return { status: 'available', summary: exit.value };
+    return onSuccess(exit.value);
   }
-  reportEffectFailure('licensing.summary_unavailable', exit.cause);
+  reportEffectFailure(failureEvent, exit.cause);
   return { status: 'unavailable' };
+}
+
+/** Ground the typed licensing Effect into the serializable dashboard state. */
+export function loadLicensingSummaryState(
+  identity: LicensingSummaryIdentity,
+  env: LicensingSummaryEnvironment
+): Promise<LicensingSummaryState> {
+  return runAccountFeatureState(
+    identity,
+    loadLicensingSummary(identity, env),
+    'licensing.summary_unavailable',
+    summary => ({ status: 'available', summary })
+  );
 }

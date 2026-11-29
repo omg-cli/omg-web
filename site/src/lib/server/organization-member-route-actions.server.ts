@@ -4,19 +4,19 @@ import { createShadowAuth, type AuthEnvironment } from './auth.server';
 import {
   OrganizationInvitationFormInvalid,
   loadActiveOrganizationId,
+  readOrganizationInvitationEmailForm,
+  readOrganizationInvitationForm,
   recordOrganizationAudit,
 } from './organization-invitation.server';
 import {
   apiErrorCode,
+  guardOrganizationMutationRate,
   organizationMutationRateLimit as organizationMemberRateLimit,
   readActionInput,
   requireActiveOrganizationForGrowth as loadMemberMutationState,
-  type OrganizationActionEvent,
-} from './organization-route-actions.server';
-import {
-  guardOrganizationMutationRate,
   requireVerifiedOrganizationIdentity,
   type IdentityLoader,
+  type OrganizationActionEvent,
 } from './organization-route-actions.server';
 import {
   findOrganizationMemberTarget,
@@ -34,10 +34,9 @@ import {
   type OrganizationMemberAuthGateway,
 } from './organization-member.server';
 import {
-  readOrganizationInvitationEmailForm,
-  readOrganizationInvitationForm,
-} from './organization-invitation.server';
-import { loadOrganizationMembersState } from './organization-workspace.server';
+  loadOrganizationMembersState,
+  type OrganizationWorkspaceIdentity,
+} from './organization-workspace.server';
 
 type OrganizationMemberGatewayFactory = (
   event: OrganizationActionEvent
@@ -244,6 +243,31 @@ async function prepareMemberMutation(
   return { database: env.DB, identity, organizationId };
 }
 
+async function resolveMutableMemberTarget(
+  workspaceIdentity: OrganizationWorkspaceIdentity,
+  email: string,
+  database: AuthEnvironment['DB'],
+  actorUserId: string,
+  onFailure: (cause: unknown) => OrganizationMemberActionFailureResult
+) {
+  let target: Awaited<ReturnType<typeof findOrganizationMemberTarget>>;
+  try {
+    target = await findOrganizationMemberTarget(workspaceIdentity, email, database);
+  } catch (cause) {
+    return { failure: onFailure(cause) };
+  }
+  if (target === null) {
+    return { failure: onFailure(new OrganizationMemberNotFound()) };
+  }
+  if (target.role === 'owner') {
+    return { failure: onFailure(new OrganizationMemberProtected('owner')) };
+  }
+  if (target.userId === actorUserId) {
+    return { failure: onFailure(new OrganizationMemberProtected('self')) };
+  }
+  return { target: { id: target.id, userId: target.userId, role: target.role } };
+}
+
 /** Change one non-owner member between the fixed Admin and Member roles. */
 export async function changeOrganizationMemberRoleAction(
   event: OrganizationActionEvent,
@@ -258,25 +282,21 @@ export async function changeOrganizationMemberRoleAction(
   if ('status' in prepared) {
     return prepared;
   }
-  const target = await findOrganizationMemberTarget(
+  const resolved = await resolveMutableMemberTarget(
     { ...prepared.identity.user, sessionToken: prepared.identity.sessionToken },
     input.email,
-    prepared.database
+    prepared.database,
+    prepared.identity.user.id,
+    cause => organizationMemberFailure(cause, 'role')
   );
-  if (target === null) {
-    return organizationMemberFailure(new OrganizationMemberNotFound(), 'role');
-  }
-  if (target.role === 'owner') {
-    return organizationMemberFailure(new OrganizationMemberProtected('owner'), 'role');
-  }
-  if (target.userId === prepared.identity.user.id) {
-    return organizationMemberFailure(new OrganizationMemberProtected('self'), 'role');
+  if ('failure' in resolved) {
+    return resolved.failure;
   }
   try {
     const authGateway = gateway ?? organizationMemberGateway(event);
     await authGateway.updateMemberRole({
       headers: event.request.headers,
-      body: { memberId: target.id, role: input.role },
+      body: { memberId: resolved.target.id, role: input.role },
     });
   } catch (cause) {
     return organizationMemberFailure(cause, 'role');
@@ -305,19 +325,15 @@ export async function removeOrganizationMemberAction(
   if ('status' in prepared) {
     return prepared;
   }
-  const target = await findOrganizationMemberTarget(
+  const resolved = await resolveMutableMemberTarget(
     { ...prepared.identity.user, sessionToken: prepared.identity.sessionToken },
     input.email,
-    prepared.database
+    prepared.database,
+    prepared.identity.user.id,
+    cause => organizationMemberFailure(cause, 'remove')
   );
-  if (target === null) {
-    return organizationMemberFailure(new OrganizationMemberNotFound(), 'remove');
-  }
-  if (target.role === 'owner') {
-    return organizationMemberFailure(new OrganizationMemberProtected('owner'), 'remove');
-  }
-  if (target.userId === prepared.identity.user.id) {
-    return organizationMemberFailure(new OrganizationMemberProtected('self'), 'remove');
+  if ('failure' in resolved) {
+    return resolved.failure;
   }
   try {
     const authGateway = gateway ?? organizationMemberGateway(event);
@@ -333,7 +349,7 @@ export async function removeOrganizationMemberAction(
     event.request,
     prepared.organizationId,
     'organization.member.removed',
-    target.role
+    resolved.target.role
   );
   redirect(303, '/dashboard/organization/members/');
 }
@@ -348,21 +364,17 @@ export async function transferOrganizationOwnershipAction(
   if (input instanceof OrganizationInvitationFormInvalid) {
     return organizationOwnershipFailure(input);
   }
-  if (event.platform === undefined) {
-    error(503, 'Organization service unavailable');
+  const guard = await requireVerifiedOrganizationIdentity(
+    event,
+    identityLoader,
+    'organization-member-error',
+    'Verify your email before transferring organization ownership.'
+  );
+  if (!('identity' in guard)) {
+    return guard;
   }
-  const identity = await identityLoader(event);
-  if (identity === null) {
-    redirect(302, '/login/');
-  }
-  if (!identity.user.emailVerified) {
-    return fail(403, {
-      kind: 'organization-member-error' as const,
-      message: 'Verify your email before transferring organization ownership.',
-    });
-  }
-  const workspaceIdentity = { ...identity.user, sessionToken: identity.sessionToken };
-  const state = await loadOrganizationMembersState(workspaceIdentity, event.platform.env.DB, now);
+  const { identity, serverIdentity: workspaceIdentity, env } = guard;
+  const state = await loadOrganizationMembersState(workspaceIdentity, env.DB, now);
   if (state.status === 'restricted') {
     return fail(403, {
       kind: 'organization-member-error' as const,
@@ -383,7 +395,7 @@ export async function transferOrganizationOwnershipAction(
   }
   let organizationId: string | null;
   try {
-    organizationId = await loadActiveOrganizationId(workspaceIdentity, event.platform.env.DB);
+    organizationId = await loadActiveOrganizationId(workspaceIdentity, env.DB);
   } catch (cause) {
     return organizationOwnershipFailure(cause);
   }
@@ -394,7 +406,7 @@ export async function transferOrganizationOwnershipAction(
   try {
     isRecentAuthentication = await hasRecentOrganizationAuthentication(
       workspaceIdentity,
-      event.platform.env.DB,
+      env.DB,
       now
     );
   } catch (cause) {
@@ -416,38 +428,29 @@ export async function transferOrganizationOwnershipAction(
   if (rateLimit === 'unavailable') {
     return organizationOwnershipFailure(new OrganizationMemberStoreUnavailable());
   }
-  let target: Awaited<ReturnType<typeof findOrganizationMemberTarget>>;
-  try {
-    target = await findOrganizationMemberTarget(
-      workspaceIdentity,
-      input.email,
-      event.platform.env.DB
-    );
-  } catch (cause) {
-    return organizationOwnershipFailure(cause);
-  }
-  if (target === null) {
-    return organizationOwnershipFailure(new OrganizationMemberNotFound());
-  }
-  if (target.role === 'owner') {
-    return organizationOwnershipFailure(new OrganizationMemberProtected('owner'));
-  }
-  if (target.userId === identity.user.id) {
-    return organizationOwnershipFailure(new OrganizationMemberProtected('self'));
+  const resolved = await resolveMutableMemberTarget(
+    workspaceIdentity,
+    input.email,
+    env.DB,
+    identity.user.id,
+    organizationOwnershipFailure
+  );
+  if ('failure' in resolved) {
+    return resolved.failure;
   }
   try {
     await transferOrganizationOwnership(
       workspaceIdentity,
       organizationId,
-      target,
-      event.platform.env.DB,
+      resolved.target,
+      env.DB,
       now
     );
   } catch (cause) {
     return organizationOwnershipFailure(cause);
   }
   await recordOrganizationAudit(
-    event.platform.env.DB,
+    env.DB,
     event.request,
     organizationId,
     'organization.member.ownership_transferred'

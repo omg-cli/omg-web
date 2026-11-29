@@ -98,6 +98,7 @@ async function ensureBillingCustomer(
     { headers: { Authorization: `Bearer ${secret}` } }
   );
   if (!stripeCustomerResponse.ok) {
+    await stripeCustomerResponse.body?.cancel();
     throw new StripeReconciliationError(`Unable to reconcile Stripe customer ${stripeCustomerId}`);
   }
   const stripeCustomer = await readStripeJson(
@@ -429,6 +430,7 @@ export async function reconcileStripeSubscriptionSignal(
     { headers: { Authorization: `Bearer ${secret}` } }
   );
   if (!response.ok) {
+    await response.body?.cancel();
     throw new StripeReconciliationError(
       `Unable to load current Stripe subscription ${subscriptionId}`
     );

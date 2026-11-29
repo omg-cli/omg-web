@@ -350,8 +350,6 @@ async function failedStripeEventResponse(
   return new Response('Stripe event reconciliation failed', { status: 500 });
 }
 
-/** Retention window for processed Stripe webhook inbox rows. */
-
 /**
  * Prune processed Stripe webhook inbox rows past the retention window.
  *

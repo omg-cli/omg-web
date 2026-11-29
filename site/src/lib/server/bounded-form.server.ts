@@ -24,6 +24,12 @@ export function readSingleFormParameter(params: URLSearchParams, name: string): 
   return values.length === 1 ? (values[0] ?? null) : null;
 }
 
+/** Read and strictly decode one UTF-8 request or response body under a fixed byte limit. */
+export async function readBoundedUtf8(source: Request | Response, limit: number): Promise<string> {
+  const bytes = new Uint8Array(await readBoundedBody(source, limit));
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes);
+}
+
 /** Read one URL-encoded request body without allowing an unbounded allocation. */
 export function readBoundedUrlEncodedForm(
   request: Request,
@@ -34,12 +40,12 @@ export function readBoundedUrlEncodedForm(
   }
   return Effect.tryPromise({
     try: async () => {
-      const bytes = new Uint8Array(await readBoundedBody(request, limit));
       try {
-        return new URLSearchParams(
-          new TextDecoder('utf-8', { fatal: true, ignoreBOM: false }).decode(bytes)
-        );
-      } catch {
+        return new URLSearchParams(await readBoundedUtf8(request, limit));
+      } catch (cause) {
+        if (cause instanceof BoundedBodyTooLarge || cause instanceof BoundedBodyUnavailable) {
+          throw cause;
+        }
         throw new BoundedFormRejected(400, 'invalid');
       }
     },

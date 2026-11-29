@@ -343,7 +343,8 @@ interface OrganizationMutationIdentity {
 export async function requireVerifiedOrganizationIdentity<K extends OrganizationActionFailureKind>(
   event: OrganizationActionEvent,
   identityLoader: IdentityLoader,
-  failureKind: K
+  failureKind: K,
+  unverifiedMessage = 'Verify your email before changing organization membership.'
 ): Promise<
   OrganizationMutationIdentity | ActionFailure<{ readonly kind: K; readonly message: string }>
 > {
@@ -358,7 +359,7 @@ export async function requireVerifiedOrganizationIdentity<K extends Organization
   if (!identity.user.emailVerified) {
     return fail(403, {
       kind: failureKind,
-      message: 'Verify your email before changing organization membership.',
+      message: unverifiedMessage,
     });
   }
   return {
@@ -444,21 +445,14 @@ export async function resendOrganizationInvitationAction(
   if (organizationId === null) {
     return organizationInvitationFailure(new OrganizationInvitationNotFound(), 'resend');
   }
-  const rateLimit = await organizationMutationRateLimit(
+  const limited = await guardOrganizationMutationRate(
     event,
-    `${organizationId}:${identity.user.id}`
+    organizationId,
+    identity.user.id,
+    'organization-invitation-error'
   );
-  if (rateLimit === 'limited') {
-    return fail(429, {
-      kind: 'organization-invitation-error' as const,
-      message: 'Too many membership changes. Try again shortly.',
-    });
-  }
-  if (rateLimit === 'unavailable') {
-    return fail(503, {
-      kind: 'organization-invitation-error' as const,
-      message: 'Organization membership is temporarily unavailable.',
-    });
+  if (limited !== undefined) {
+    return limited;
   }
   try {
     const authGateway = gateway ?? organizationInvitationGateway(event);
@@ -553,11 +547,11 @@ export async function revokeOrganizationInvitationAction(
   redirect(303, '/dashboard/organization/members/');
 }
 
-/** Accept the invitation stored in the recipient's temporary HttpOnly cookie. */
-export async function acceptOrganizationInvitationAction(
+async function respondToOrganizationInvitationAction(
   event: OrganizationInvitationAcceptanceEvent,
-  gateway: OrganizationInvitationAuthGateway | undefined = undefined,
-  identityLoader: IdentityLoader = defaultIdentityLoader
+  operation: 'accept' | 'reject',
+  gateway: OrganizationInvitationAuthGateway | undefined,
+  identityLoader: IdentityLoader
 ) {
   const reference = event.cookies.get(ORGANIZATION_INVITATION_REFERENCE_COOKIE);
   if (reference === undefined) {
@@ -576,7 +570,10 @@ export async function acceptOrganizationInvitationAction(
   if (!identity.user.emailVerified) {
     return fail(403, {
       kind: 'organization-invitation-error' as const,
-      message: 'Verify your email before accepting this invitation.',
+      message:
+        operation === 'accept'
+          ? 'Verify your email before accepting this invitation.'
+          : 'Verify your email before responding to this invitation.',
     });
   }
   const invitationIdExit = await Effect.runPromiseExit(
@@ -586,7 +583,7 @@ export async function acceptOrganizationInvitationAction(
     event.cookies.delete(ORGANIZATION_INVITATION_REFERENCE_COOKIE, {
       path: ORGANIZATION_INVITATION_ACCEPT_PATH,
     });
-    return organizationInvitationFailure(new OrganizationInvitationNotFound(), 'accept');
+    return organizationInvitationFailure(new OrganizationInvitationNotFound(), operation);
   }
   let organizationId: string | null;
   try {
@@ -596,10 +593,10 @@ export async function acceptOrganizationInvitationAction(
       event.platform.env.DB
     );
   } catch (cause) {
-    return organizationInvitationFailure(cause, 'accept');
+    return organizationInvitationFailure(cause, operation);
   }
   if (organizationId === null) {
-    return organizationInvitationFailure(new OrganizationInvitationNotFound(), 'accept');
+    return organizationInvitationFailure(new OrganizationInvitationNotFound(), operation);
   }
   const rateLimit = await organizationMutationRateLimit(event, identity.user.id);
   if (rateLimit === 'limited') {
@@ -616,105 +613,46 @@ export async function acceptOrganizationInvitationAction(
   }
   try {
     const authGateway = gateway ?? organizationInvitationGateway(event);
-    await authGateway.acceptInvitation({
+    const input = {
       headers: event.request.headers,
       body: { invitationId: invitationIdExit.value },
-    });
+    };
+    if (operation === 'accept') {
+      await authGateway.acceptInvitation(input);
+    } else {
+      await authGateway.rejectInvitation(input);
+    }
   } catch (cause) {
-    return organizationInvitationFailure(cause, 'accept');
+    return organizationInvitationFailure(cause, operation);
   }
   await recordOrganizationAudit(
     event.platform.env.DB,
     event.request,
     organizationId,
-    'organization.invitation.accepted'
+    operation === 'accept' ? 'organization.invitation.accepted' : 'organization.invitation.rejected'
   );
   event.cookies.delete(ORGANIZATION_INVITATION_REFERENCE_COOKIE, {
     path: ORGANIZATION_INVITATION_ACCEPT_PATH,
   });
-  redirect(303, '/dashboard/organization/');
+  redirect(303, operation === 'accept' ? '/dashboard/organization/' : '/dashboard/');
+}
+
+/** Accept the invitation stored in the recipient's temporary HttpOnly cookie. */
+export function acceptOrganizationInvitationAction(
+  event: OrganizationInvitationAcceptanceEvent,
+  gateway: OrganizationInvitationAuthGateway | undefined = undefined,
+  identityLoader: IdentityLoader = defaultIdentityLoader
+) {
+  return respondToOrganizationInvitationAction(event, 'accept', gateway, identityLoader);
 }
 
 /** Reject the invitation stored in the recipient's temporary HttpOnly cookie. */
-export async function rejectOrganizationInvitationAction(
+export function rejectOrganizationInvitationAction(
   event: OrganizationInvitationAcceptanceEvent,
   gateway: OrganizationInvitationAuthGateway | undefined = undefined,
   identityLoader: IdentityLoader = defaultIdentityLoader
 ) {
-  const reference = event.cookies.get(ORGANIZATION_INVITATION_REFERENCE_COOKIE);
-  if (reference === undefined) {
-    return fail(400, {
-      kind: 'organization-invitation-error' as const,
-      message: 'This invitation is invalid or has expired.',
-    });
-  }
-  if (event.platform === undefined) {
-    error(503, 'Organization service unavailable');
-  }
-  const identity = await identityLoader(event);
-  if (identity === null) {
-    redirect(302, '/login/?next=/dashboard/organization/invitations/accept/');
-  }
-  if (!identity.user.emailVerified) {
-    return fail(403, {
-      kind: 'organization-invitation-error' as const,
-      message: 'Verify your email before responding to this invitation.',
-    });
-  }
-  const invitationIdExit = await Effect.runPromiseExit(
-    resolveOrganizationInvitationReference(reference, event.platform.env.BETTER_AUTH_SECRET)
-  );
-  if (Exit.isFailure(invitationIdExit)) {
-    event.cookies.delete(ORGANIZATION_INVITATION_REFERENCE_COOKIE, {
-      path: ORGANIZATION_INVITATION_ACCEPT_PATH,
-    });
-    return organizationInvitationFailure(new OrganizationInvitationNotFound(), 'reject');
-  }
-  let organizationId: string | null;
-  try {
-    organizationId = await loadInvitationOrganizationId(
-      { ...identity.user, sessionToken: identity.sessionToken },
-      invitationIdExit.value,
-      event.platform.env.DB
-    );
-  } catch (cause) {
-    return organizationInvitationFailure(cause, 'reject');
-  }
-  if (organizationId === null) {
-    return organizationInvitationFailure(new OrganizationInvitationNotFound(), 'reject');
-  }
-  const rateLimit = await organizationMutationRateLimit(event, identity.user.id);
-  if (rateLimit === 'limited') {
-    return fail(429, {
-      kind: 'organization-invitation-error' as const,
-      message: 'Too many membership changes. Try again shortly.',
-    });
-  }
-  if (rateLimit === 'unavailable') {
-    return fail(503, {
-      kind: 'organization-invitation-error' as const,
-      message: 'Organization membership is temporarily unavailable.',
-    });
-  }
-  try {
-    const authGateway = gateway ?? organizationInvitationGateway(event);
-    await authGateway.rejectInvitation({
-      headers: event.request.headers,
-      body: { invitationId: invitationIdExit.value },
-    });
-  } catch (cause) {
-    return organizationInvitationFailure(cause, 'reject');
-  }
-  await recordOrganizationAudit(
-    event.platform.env.DB,
-    event.request,
-    organizationId,
-    'organization.invitation.rejected'
-  );
-  event.cookies.delete(ORGANIZATION_INVITATION_REFERENCE_COOKIE, {
-    path: ORGANIZATION_INVITATION_ACCEPT_PATH,
-  });
-  redirect(303, '/dashboard/');
+  return respondToOrganizationInvitationAction(event, 'reject', gateway, identityLoader);
 }
 
 /** Create the organization after validating its bounded bootstrap form. */

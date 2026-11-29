@@ -1,4 +1,5 @@
-import { Effect, Logger, Schema } from 'effect';
+import { Schema } from 'effect';
+import { reportServerWarning } from './observability.server';
 import {
   isSecurityUpdate,
   securityCategory,
@@ -43,7 +44,10 @@ async function refresh(fetcher: typeof fetch, previousFeed: SecurityFeed): Promi
           signal: AbortSignal.timeout(8000),
         }
       );
-      if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new Error(`GitHub returned ${response.status}`);
+      }
       return decodeCommits(await response.json())
         .filter(commit => isSecurityUpdate(commit.commit.message.split('\n')[0] ?? ''))
         .map(commit => {
@@ -96,12 +100,6 @@ const decodeCachedFeed = Schema.decodeUnknownSync(
   Schema.Struct({ feed: SecurityFeedSchema, refreshAfter: Schema.Number })
 );
 
-function reportCacheFailure(event: string): void {
-  Effect.runSync(
-    Effect.logWarning({ event }).pipe(Effect.provide(Logger.layer([Logger.consoleJson])))
-  );
-}
-
 async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promise<SecurityFeed> {
   const key = `${new URL(runtime.origin).origin}/__omg-cache/security-feed/v1`;
   let previous: SecurityFeed = SECURITY_SNAPSHOT;
@@ -113,7 +111,7 @@ async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promi
       if (Date.now() < entry.refreshAfter) return previous;
     }
   } catch {
-    reportCacheFailure('security_feed.cache_read_failed');
+    reportServerWarning('security_feed.cache_read_failed');
   }
   let refreshTask = pendingEdgeRefreshes.get(key);
   if (refreshTask === undefined) {
@@ -130,7 +128,7 @@ async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promi
           )
         );
       } catch {
-        reportCacheFailure('security_feed.cache_refresh_failed');
+        reportServerWarning('security_feed.cache_refresh_failed');
       } finally {
         pendingEdgeRefreshes.delete(key);
       }

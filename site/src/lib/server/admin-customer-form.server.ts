@@ -31,26 +31,29 @@ const NoteContentSchema = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(4000)
 );
-const NoteCreateFormSchema = Schema.Struct({
+export const NoteCreateSchema = Schema.Struct({
   email: EmailFieldSchema,
   content: NoteContentSchema,
   noteType: Schema.Literals(ADMIN_CUSTOMER_NOTE_TYPES),
 });
-const NoteDeleteFormSchema = Schema.Struct({
+export const NoteDeleteSchema = Schema.Struct({
   email: EmailFieldSchema,
   content: NoteContentSchema,
   createdAt: Schema.String.check(
     Schema.isMaxLength(64),
     Schema.makeFilter(value => Number.isFinite(Date.parse(value)))
   ),
+});
+const NoteDeleteFormSchema = Schema.Struct({
+  ...NoteDeleteSchema.fields,
   confirmation: Schema.Literal('delete-note'),
 });
-const TagAssignmentFormSchema = Schema.Struct({
+export const TagAssignmentSchema = Schema.Struct({
   email: EmailFieldSchema,
   tagName: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(64)),
   intent: Schema.Literals(['assign', 'remove']),
 });
-const TagCreateFormSchema = Schema.Struct({
+export const TagCreateSchema = Schema.Struct({
   email: EmailFieldSchema,
   name: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(64)),
   color: Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u)),
@@ -145,7 +148,7 @@ export function readAdminCustomerNoteCreate(
 ): Effect.Effect<AdminCustomerNoteCreateInput, AdminCustomerFormError> {
   return Effect.gen(function* () {
     const form = yield* readBoundedUrlEncodedForm(request, MAX_ADMIN_CUSTOMER_FORM_BYTES);
-    return yield* decodeForm(NoteCreateFormSchema, {
+    return yield* decodeForm(NoteCreateSchema, {
       email: form.get('email'),
       content: form.get('content')?.trim(),
       noteType: form.get('noteType'),
@@ -175,7 +178,7 @@ export function readAdminCustomerTagAssignment(
 ): Effect.Effect<AdminCustomerTagAssignmentInput, AdminCustomerFormError> {
   return Effect.gen(function* () {
     const form = yield* readBoundedUrlEncodedForm(request, MAX_ADMIN_CUSTOMER_FORM_BYTES);
-    return yield* decodeForm(TagAssignmentFormSchema, {
+    return yield* decodeForm(TagAssignmentSchema, {
       email: form.get('email'),
       tagName: form.get('tagName')?.trim(),
       intent: form.get('intent'),
@@ -190,7 +193,7 @@ export function readAdminCustomerTagCreate(
   return Effect.gen(function* () {
     const form = yield* readBoundedUrlEncodedForm(request, MAX_ADMIN_CUSTOMER_FORM_BYTES);
     const rawDescription = form.get('description')?.trim();
-    const input = yield* decodeForm(TagCreateFormSchema, {
+    const input = yield* decodeForm(TagCreateSchema, {
       email: form.get('email'),
       name: form.get('name')?.trim(),
       color: form.get('color'),

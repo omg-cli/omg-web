@@ -1,7 +1,14 @@
 /** Admin HTTP handlers. Persistence lives in the admin and CRM stores. */
 import { Cause, Effect, Exit, Option, type Schema } from 'effect';
 
-import { type Env, errorResponse, getAuthToken, jsonResponse, validateSession } from '../api';
+import {
+  apiSecurityHeaders,
+  type Env,
+  errorResponse,
+  getAuthToken,
+  jsonResponse,
+  validateSession,
+} from '../api';
 import { decodeJsonBody } from '../body';
 import {
   AdminAssignTagBodySchema,
@@ -23,20 +30,6 @@ import {
   removeTag,
   updateNote,
 } from '../store/crm';
-
-const SECURITY_HEADERS = {
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'strict-origin-when-cross-origin',
-  'Cache-Control': 'no-store, no-cache, must-revalidate, private',
-  Pragma: 'no-cache',
-};
-
-export function secureJsonResponse<T>(data: T, status = 200): Response {
-  const response = jsonResponse(data, status);
-  for (const [key, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(key, value);
-  return response;
-}
 
 interface AdminContext {
   readonly user: { readonly id: string; readonly email: string };
@@ -138,10 +131,6 @@ async function logAdminAudit<TMetadata extends object>(
   }
 }
 
-function parseRequestUrl(rawUrl: string): URL | null {
-  return URL.parse(rawUrl);
-}
-
 async function validateAdmin(
   request: Request,
   env: Env
@@ -163,7 +152,7 @@ async function validateAdmin(
       userId: auth.user.id,
       request,
       metadata: {
-        attempted_path: (parseRequestUrl(request.url)?.pathname ?? request.url).slice(0, 256),
+        attempted_path: (URL.parse(request.url)?.pathname ?? request.url).slice(0, 256),
       },
       success: false,
     });
@@ -191,7 +180,7 @@ export async function withAdminQuery(
   env: Env,
   handler: (context: AdminContext, url: URL) => Promise<Response>
 ): Promise<Response> {
-  const url = parseRequestUrl(request.url);
+  const url = URL.parse(request.url);
   if (url === null) {
     return errorResponse('Invalid request URL', 400);
   }
@@ -224,7 +213,7 @@ async function withAdminBody<S extends Schema.Schema.AnyNoContext>(
 
 async function storeResponse<A, E>(
   effect: Effect.Effect<A, E>,
-  failureMessage: (error: E) => string,
+  failureMessage: string,
   respond: (value: A) => Response | Promise<Response>
 ): Promise<Response> {
   const exit = await Effect.runPromiseExit(effect);
@@ -236,16 +225,9 @@ async function storeResponse<A, E>(
       'Admin store operation failed',
       Option.isSome(failure) ? failure.value : exit.cause
     );
-    return errorResponse(
-      Option.isSome(failure) ? failureMessage(failure.value) : 'Internal server error',
-      500
-    );
+    return errorResponse(Option.isSome(failure) ? failureMessage : 'Internal server error', 500);
   }
   return respond(exit.value);
-}
-
-function storeFailure(message: string) {
-  return () => message;
 }
 
 /**
@@ -277,7 +259,8 @@ function csvResponse(
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${filename}"`,
-      ...SECURITY_HEADERS,
+      ...apiSecurityHeaders,
+      'Cache-Control': 'private, no-store, no-cache, must-revalidate',
     },
   });
 }
@@ -291,43 +274,39 @@ function csvResponse(
  */
 export async function handleAdminDashboard(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(
-      AdminStore.loadDashboard(env.DB),
-      storeFailure('Failed to load dashboard'),
-      data => {
-        const globalUsageMs = numberOrZero(data.globalUsage?.total_time_saved);
-        const globalValueUSD = Math.round((globalUsageMs / MS_PER_HOUR) * VALUE_PER_HOUR_USD);
-        return secureJsonResponse({
-          request_id: context.requestId,
-          overview: {
-            total_users: numberOrZero(data.counts?.total_users),
-            active_licenses: numberOrZero(data.counts?.active_licenses),
-            active_machines: numberOrZero(data.counts?.active_machines),
-            total_installs: numberOrZero(data.counts?.total_installs),
-            mrr: computeMrr(data.mrrData),
-            global_value_usd: globalValueUSD,
-            command_health: {
-              success: numberOrZero(data.commandStats?.success),
-              failure: numberOrZero(data.commandStats?.failure),
-            },
+    storeResponse(AdminStore.loadDashboard(env.DB), 'Failed to load dashboard', data => {
+      const globalUsageMs = numberOrZero(data.globalUsage?.total_time_saved);
+      const globalValueUSD = Math.round((globalUsageMs / MS_PER_HOUR) * VALUE_PER_HOUR_USD);
+      return jsonResponse({
+        request_id: context.requestId,
+        overview: {
+          total_users: numberOrZero(data.counts?.total_users),
+          active_licenses: numberOrZero(data.counts?.active_licenses),
+          active_machines: numberOrZero(data.counts?.active_machines),
+          total_installs: numberOrZero(data.counts?.total_installs),
+          mrr: computeMrr(data.mrrData),
+          global_value_usd: globalValueUSD,
+          command_health: {
+            success: numberOrZero(data.commandStats?.success),
+            failure: numberOrZero(data.commandStats?.failure),
           },
-          fleet: { versions: data.fleetVersions },
-          tiers: data.tierBreakdown,
-          usage: {
-            total_commands: numberOrZero(data.usageTotals?.total_commands),
-            total_packages_installed: numberOrZero(data.usageTotals?.total_packages_installed),
-            total_searches: numberOrZero(data.usageTotals?.total_searches),
-            total_time_saved_ms: numberOrZero(data.usageTotals?.total_time_saved_ms),
-          },
-          daily_active_users: data.dailyActiveUsers,
-          recent_signups: data.recentSignups,
-          installs_by_platform: data.installsByPlatform,
-          installs_by_version: data.installsByVersion,
-          subscriptions: data.subscriptionStats,
-          geo_distribution: data.geoDistribution,
-        });
-      }
-    )
+        },
+        fleet: { versions: data.fleetVersions },
+        tiers: data.tierBreakdown,
+        usage: {
+          total_commands: numberOrZero(data.usageTotals?.total_commands),
+          total_packages_installed: numberOrZero(data.usageTotals?.total_packages_installed),
+          total_searches: numberOrZero(data.usageTotals?.total_searches),
+          total_time_saved_ms: numberOrZero(data.usageTotals?.total_time_saved_ms),
+        },
+        daily_active_users: data.dailyActiveUsers,
+        recent_signups: data.recentSignups,
+        installs_by_platform: data.installsByPlatform,
+        installs_by_version: data.installsByVersion,
+        subscriptions: data.subscriptionStats,
+        geo_distribution: data.geoDistribution,
+      });
+    })
   );
 }
 
@@ -348,9 +327,9 @@ export async function handleAdminCRMUsers(request: Request, env: Env): Promise<R
     const limit = parsePageSize(url.searchParams.get('limit'));
     return storeResponse(
       AdminStore.listUsers(env.DB, { search, limit, offset: (page - 1) * limit }),
-      storeFailure('Failed to load users'),
+      'Failed to load users',
       ({ users, total }) =>
-        secureJsonResponse({
+        jsonResponse({
           request_id: context.requestId,
           users,
           pagination: { page, limit, total, pages: Math.ceil(total / limit) },
@@ -374,12 +353,12 @@ export async function handleAdminUserDetail(request: Request, env: Env): Promise
     }
     return storeResponse(
       AdminStore.loadUserDetail(env.DB, userId),
-      () => 'Failed to load user detail',
+      'Failed to load user detail',
       detail => {
         if (detail._tag === 'user-missing') return errorResponse('User not found', 404);
         if (detail._tag === 'license-missing')
           return errorResponse('License not found for user', 404);
-        return secureJsonResponse({
+        return jsonResponse({
           request_id: context.requestId,
           user: detail.user,
           license: detail.license,
@@ -446,7 +425,7 @@ export async function handleAdminUpdateUser(request: Request, env: Env): Promise
       request,
       metadata: auditMetadata,
     });
-    return secureJsonResponse({ success: true });
+    return jsonResponse({ success: true });
   });
 }
 
@@ -463,8 +442,8 @@ export async function handleAdminActivity(request: Request, env: Env): Promise<R
     const limit = parsePageSize(url.searchParams.get('limit'));
     return storeResponse(
       AdminStore.listActivity(env.DB, limit, (page - 1) * limit),
-      storeFailure('Failed to load activity'),
-      activity => secureJsonResponse({ request_id: context.requestId, activity })
+      'Failed to load activity',
+      activity => jsonResponse({ request_id: context.requestId, activity })
     );
   });
 }
@@ -485,7 +464,7 @@ export async function handleAdminHealth(request: Request, env: Env): Promise<Res
       reportError('Admin health database probe failed', error);
       db = 'unavailable';
     }
-    return secureJsonResponse({
+    return jsonResponse({
       status: db === 'connected' ? 'ok' : 'degraded',
       db,
     });
@@ -503,7 +482,7 @@ export async function handleAdminHealth(request: Request, env: Env): Promise<Res
  */
 export async function handleAdminExportUsage(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(AdminStore.exportUsage(env.DB), storeFailure('Failed to export usage'), usage => {
+    storeResponse(AdminStore.exportUsage(env.DB), 'Failed to export usage', usage => {
       const response = csvResponse(
         'usage.csv',
         ['date', 'license_id', 'commands_run', 'time_saved_ms'],
@@ -530,23 +509,19 @@ export async function handleAdminExportUsage(request: Request, env: Env): Promis
  */
 export async function handleAdminExportAudit(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(
-      AdminStore.exportAudit(env.DB),
-      storeFailure('Failed to export audit log'),
-      logs => {
-        const response = csvResponse(
-          'audit.csv',
-          ['created_at', 'action', 'customer_id', 'ip_address'],
-          logs.map(row => [row.created_at, row.action, row.customer_id, row.ip_address])
-        );
-        return logAdminAudit(env.DB, {
-          action: 'admin.export_audit',
-          userId: context.user.id,
-          request,
-          metadata: { rows: logs.length },
-        }).then(() => response);
-      }
-    )
+    storeResponse(AdminStore.exportAudit(env.DB), 'Failed to export audit log', logs => {
+      const response = csvResponse(
+        'audit.csv',
+        ['created_at', 'action', 'customer_id', 'ip_address'],
+        logs.map(row => [row.created_at, row.action, row.customer_id, row.ip_address])
+      );
+      return logAdminAudit(env.DB, {
+        action: 'admin.export_audit',
+        userId: context.user.id,
+        request,
+        metadata: { rows: logs.length },
+      }).then(() => response);
+    })
   );
 }
 
@@ -559,52 +534,49 @@ export async function handleAdminExportAudit(request: Request, env: Env): Promis
  */
 export async function handleAdminAnalytics(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(
-      AdminStore.loadAnalytics(env.DB),
-      storeFailure('Failed to load analytics'),
-      data =>
-        secureJsonResponse({
-          request_id: context.requestId,
-          commands_by_type: data.commandsByType,
-          errors_by_type: data.errorsByType,
-          growth: {
-            new_users_7d: numberOrZero(data.growth?.new_users_7d),
-            new_paid_7d: numberOrZero(data.growth?.new_paid_7d),
-            growth_rate: numberOrZero(data.growthRate?.rate),
-          },
-          time_saved: { total_hours: numberOrZero(data.timeSaved?.total_hours) },
+    storeResponse(AdminStore.loadAnalytics(env.DB), 'Failed to load analytics', data =>
+      jsonResponse({
+        request_id: context.requestId,
+        commands_by_type: data.commandsByType,
+        errors_by_type: data.errorsByType,
+        growth: {
+          new_users_7d: numberOrZero(data.growth?.new_users_7d),
+          new_paid_7d: numberOrZero(data.growth?.new_paid_7d),
+          growth_rate: numberOrZero(data.growthRate?.rate),
+        },
+        time_saved: { total_hours: numberOrZero(data.timeSaved?.total_hours) },
+        funnel: {
+          installs: numberOrZero(data.funnel?.installs),
+          activated: numberOrZero(data.funnel?.activated),
+          power_users: numberOrZero(data.funnel?.power_users),
+        },
+        churn_risk: { at_risk_users: numberOrZero(data.churnRisk?.at_risk_users) },
+        retention_rate: numberOrZero(data.retentionRate?.rate),
+        performance: {
+          avg_latency_ms: numberOrZero(data.performance?.avg_ms),
+          min_ms: numberOrZero(data.performance?.min_ms),
+          max_ms: numberOrZero(data.performance?.max_ms),
+          query_count: numberOrZero(data.performance?.count),
+        },
+        sessions: {
+          total_30d: numberOrZero(data.sessions?.total_sessions),
+          sessions_started: numberOrZero(data.sessions?.sessions_started),
+          heartbeats_sent: numberOrZero(data.sessions?.heartbeats_sent),
+          avg_duration_seconds: numberOrZero(data.sessions?.avg_duration_seconds),
+          max_duration_seconds: numberOrZero(data.sessions?.max_duration_seconds),
+        },
+        user_journey: {
           funnel: {
-            installs: numberOrZero(data.funnel?.installs),
-            activated: numberOrZero(data.funnel?.activated),
-            power_users: numberOrZero(data.funnel?.power_users),
+            installed: numberOrZero(data.userJourney?.installed),
+            activated: numberOrZero(data.userJourney?.activated),
+            first_command: numberOrZero(data.userJourney?.first_command),
+            exploring: numberOrZero(data.userJourney?.exploring),
+            engaged: numberOrZero(data.userJourney?.engaged),
+            power_user: numberOrZero(data.userJourney?.power_user),
           },
-          churn_risk: { at_risk_users: numberOrZero(data.churnRisk?.at_risk_users) },
-          retention_rate: numberOrZero(data.retentionRate?.rate),
-          performance: {
-            avg_latency_ms: numberOrZero(data.performance?.avg_ms),
-            min_ms: numberOrZero(data.performance?.min_ms),
-            max_ms: numberOrZero(data.performance?.max_ms),
-            query_count: numberOrZero(data.performance?.count),
-          },
-          sessions: {
-            total_30d: numberOrZero(data.sessions?.total_sessions),
-            sessions_started: numberOrZero(data.sessions?.sessions_started),
-            heartbeats_sent: numberOrZero(data.sessions?.heartbeats_sent),
-            avg_duration_seconds: numberOrZero(data.sessions?.avg_duration_seconds),
-            max_duration_seconds: numberOrZero(data.sessions?.max_duration_seconds),
-          },
-          user_journey: {
-            funnel: {
-              installed: numberOrZero(data.userJourney?.installed),
-              activated: numberOrZero(data.userJourney?.activated),
-              first_command: numberOrZero(data.userJourney?.first_command),
-              exploring: numberOrZero(data.userJourney?.exploring),
-              engaged: numberOrZero(data.userJourney?.engaged),
-              power_user: numberOrZero(data.userJourney?.power_user),
-            },
-          },
-          runtime_usage: data.runtimeUsage,
-        })
+        },
+        runtime_usage: data.runtimeUsage,
+      })
     )
   );
 }
@@ -618,8 +590,8 @@ export async function handleAdminAnalytics(request: Request, env: Env): Promise<
  */
 export async function handleAdminCohorts(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(AdminStore.listCohorts(env.DB), storeFailure('Failed to load cohorts'), cohorts =>
-      secureJsonResponse({ request_id: context.requestId, cohorts })
+    storeResponse(AdminStore.listCohorts(env.DB), 'Failed to load cohorts', cohorts =>
+      jsonResponse({ request_id: context.requestId, cohorts })
     )
   );
 }
@@ -633,9 +605,9 @@ export async function handleAdminCohorts(request: Request, env: Env): Promise<Re
  */
 export async function handleAdminRevenue(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(AdminStore.loadRevenue(env.DB), storeFailure('Failed to load revenue'), data => {
+    storeResponse(AdminStore.loadRevenue(env.DB), 'Failed to load revenue', data => {
       const mrr = computeMrr(data.mrrTiers);
-      return secureJsonResponse({
+      return jsonResponse({
         request_id: context.requestId,
         mrr,
         arr: mrr * 12,
@@ -658,7 +630,7 @@ export async function handleAdminRevenue(request: Request, env: Env): Promise<Re
  */
 export async function handleAdminExportUsers(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, context =>
-    storeResponse(AdminStore.exportUsers(env.DB), storeFailure('Failed to export users'), users => {
+    storeResponse(AdminStore.exportUsers(env.DB), 'Failed to export users', users => {
       const response = csvResponse(
         'omg-users.csv',
         [
@@ -710,9 +682,9 @@ export async function handleAdminAuditLog(request: Request, env: Env): Promise<R
     }
     return storeResponse(
       AdminStore.listAuditLog(env.DB, limit, (page - 1) * limit, action),
-      storeFailure('Failed to load audit log'),
+      'Failed to load audit log',
       ({ logs, total }) =>
-        secureJsonResponse({
+        jsonResponse({
           request_id: context.requestId,
           logs,
           pagination: { page, limit, total, pages: Math.ceil(total / limit) },
@@ -732,11 +704,11 @@ export async function handleAdminAdvancedMetrics(request: Request, env: Env): Pr
   return withAdminContext(request, env, context =>
     storeResponse(
       AdminStore.loadAdvancedMetrics(env.DB),
-      storeFailure('Failed to load advanced metrics'),
+      'Failed to load advanced metrics',
       data => {
         const denominator = data.mau.count === 0 ? 1 : data.mau.count;
         const currentMrr = data.revenue.current_mrr;
-        return secureJsonResponse({
+        return jsonResponse({
           request_id: context.requestId,
           engagement: {
             dau: data.dau.count,
@@ -779,10 +751,8 @@ export async function handleAdminGetNotes(request: Request, env: Env): Promise<R
     if (customerId === null || customerId.length === 0) {
       return errorResponse('Customer ID required', 400);
     }
-    return storeResponse(
-      listNotes(env.DB, customerId),
-      storeFailure('Failed to load notes'),
-      notes => secureJsonResponse({ request_id: context.requestId, notes })
+    return storeResponse(listNotes(env.DB, customerId), 'Failed to load notes', notes =>
+      jsonResponse({ request_id: context.requestId, notes })
     );
   });
 }
@@ -804,7 +774,7 @@ export async function handleAdminCreateNote(request: Request, env: Env): Promise
         noteType,
         authorId: context.user.id,
       }),
-      storeFailure('Failed to create note'),
+      'Failed to create note',
       async noteId => {
         await logAdminAudit(env.DB, {
           action: 'admin.note_created',
@@ -814,7 +784,7 @@ export async function handleAdminCreateNote(request: Request, env: Env): Promise
           resourceId: noteId,
           metadata: { customer_id: body.customerId, note_type: noteType },
         });
-        return secureJsonResponse({
+        return jsonResponse({
           request_id: context.requestId,
           success: true,
           note_id: noteId,
@@ -839,7 +809,7 @@ export async function handleAdminUpdateNote(request: Request, env: Env): Promise
         ...(body.content !== undefined && { content: body.content }),
         ...(body.isPinned !== undefined && { isPinned: body.isPinned }),
       }),
-      storeFailure('Failed to update note'),
+      'Failed to update note',
       async () => {
         await logAdminAudit(env.DB, {
           action: 'admin.note_updated',
@@ -849,7 +819,7 @@ export async function handleAdminUpdateNote(request: Request, env: Env): Promise
           resourceId: body.noteId,
           metadata: { updated_fields: Object.keys(body).filter(key => key !== 'noteId') },
         });
-        return secureJsonResponse({ request_id: context.requestId, success: true });
+        return jsonResponse({ request_id: context.requestId, success: true });
       }
     );
   });
@@ -868,20 +838,16 @@ export async function handleAdminDeleteNote(request: Request, env: Env): Promise
     if (noteId === null || noteId.length === 0) {
       return errorResponse('Note ID required', 400);
     }
-    return storeResponse(
-      deleteNote(env.DB, noteId),
-      storeFailure('Failed to delete note'),
-      async () => {
-        await logAdminAudit(env.DB, {
-          action: 'admin.note_deleted',
-          userId: context.user.id,
-          request,
-          resourceType: 'customer_note',
-          resourceId: noteId,
-        });
-        return secureJsonResponse({ request_id: context.requestId, success: true });
-      }
-    );
+    return storeResponse(deleteNote(env.DB, noteId), 'Failed to delete note', async () => {
+      await logAdminAudit(env.DB, {
+        action: 'admin.note_deleted',
+        userId: context.user.id,
+        request,
+        resourceType: 'customer_note',
+        resourceId: noteId,
+      });
+      return jsonResponse({ request_id: context.requestId, success: true });
+    });
   });
 }
 
@@ -894,8 +860,8 @@ export async function handleAdminDeleteNote(request: Request, env: Env): Promise
  */
 export async function handleAdminGetTags(request: Request, env: Env): Promise<Response> {
   return withAdminContext(request, env, async context => {
-    return storeResponse(listTagCatalog(env.DB), storeFailure('Failed to load tags'), tags =>
-      secureJsonResponse({ request_id: context.requestId, tags })
+    return storeResponse(listTagCatalog(env.DB), 'Failed to load tags', tags =>
+      jsonResponse({ request_id: context.requestId, tags })
     );
   });
 }
@@ -915,8 +881,8 @@ export async function handleAdminGetCustomerTags(request: Request, env: Env): Pr
     }
     return storeResponse(
       listCustomerTags(env.DB, customerId),
-      storeFailure('Failed to load customer tags'),
-      tags => secureJsonResponse({ request_id: context.requestId, tags })
+      'Failed to load customer tags',
+      tags => jsonResponse({ request_id: context.requestId, tags })
     );
   });
 }
@@ -936,7 +902,7 @@ export async function handleAdminCreateTag(request: Request, env: Env): Promise<
         ...(body.color !== undefined && { color: body.color }),
         ...(body.description !== undefined && { description: body.description }),
       }),
-      storeFailure('Failed to create tag'),
+      'Failed to create tag',
       async tagId => {
         await logAdminAudit(env.DB, {
           action: 'admin.tag_created',
@@ -946,7 +912,7 @@ export async function handleAdminCreateTag(request: Request, env: Env): Promise<
           resourceId: tagId,
           metadata: { name: body.name, color: body.color ?? '#6366f1' },
         });
-        return secureJsonResponse({ request_id: context.requestId, success: true, tag_id: tagId });
+        return jsonResponse({ request_id: context.requestId, success: true, tag_id: tagId });
       }
     );
   });
@@ -970,10 +936,10 @@ export async function handleAdminAssignTag(request: Request, env: Env): Promise<
         tagId: body.tagId,
         assignedBy: context.user.id,
       }),
-      storeFailure('Failed to assign tag'),
+      'Failed to assign tag',
       async assignment => {
         if (assignment === 'already-assigned') {
-          return secureJsonResponse({
+          return jsonResponse({
             request_id: context.requestId,
             success: true,
             message: 'Tag already assigned',
@@ -986,7 +952,7 @@ export async function handleAdminAssignTag(request: Request, env: Env): Promise<
           resourceType: 'customer_tag_assignment',
           metadata: { customer_id: body.customerId, tag_id: body.tagId },
         });
-        return secureJsonResponse({ request_id: context.requestId, success: true });
+        return jsonResponse({ request_id: context.requestId, success: true });
       }
     );
   });
@@ -1006,20 +972,16 @@ export async function handleAdminRemoveTag(request: Request, env: Env): Promise<
     if (customerId === null || customerId.length === 0 || tagId === null || tagId.length === 0) {
       return errorResponse('Customer ID and Tag ID required', 400);
     }
-    return storeResponse(
-      removeTag(env.DB, customerId, tagId),
-      storeFailure('Failed to remove tag'),
-      async () => {
-        await logAdminAudit(env.DB, {
-          action: 'admin.tag_removed',
-          userId: context.user.id,
-          request,
-          resourceType: 'customer_tag_assignment',
-          metadata: { customer_id: customerId, tag_id: tagId },
-        });
-        return secureJsonResponse({ request_id: context.requestId, success: true });
-      }
-    );
+    return storeResponse(removeTag(env.DB, customerId, tagId), 'Failed to remove tag', async () => {
+      await logAdminAudit(env.DB, {
+        action: 'admin.tag_removed',
+        userId: context.user.id,
+        request,
+        resourceType: 'customer_tag_assignment',
+        metadata: { customer_id: customerId, tag_id: tagId },
+      });
+      return jsonResponse({ request_id: context.requestId, success: true });
+    });
   });
 }
 
@@ -1038,11 +1000,11 @@ export async function handleAdminGetCustomerHealth(request: Request, env: Env): 
     }
     return storeResponse(
       AdminStore.getCustomerHealth(env.DB, customerId),
-      storeFailure('Failed to load customer health'),
+      'Failed to load customer health',
       health =>
         health === undefined
           ? errorResponse('Customer health not found', 404)
-          : secureJsonResponse({ request_id: context.requestId, health })
+          : jsonResponse({ request_id: context.requestId, health })
     );
   });
 }

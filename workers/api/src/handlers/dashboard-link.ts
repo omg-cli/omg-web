@@ -4,13 +4,13 @@ import {
   DashboardLinkResponseSchema,
   type DashboardLinkResponse,
 } from '../../../../shared/dashboard-link';
-import { type Env, errorResponse, respondFromEffect } from '../api';
+import { type Env, errorResponse, respondFromEffect, TIER_FEATURES } from '../api';
 import { requireSession, SessionUnauthorizedError } from '../admin-auth';
 
 /** The CLI pastes only ASCII alphanumeric and "-", at most 128 characters. */
 const LINK_KEY_BYTES = 32;
 const PROVISIONED_TIER = 'free' as const;
-const PROVISIONED_MAX_MACHINES = 5;
+const PROVISIONED_FREE_LIMIT = TIER_FEATURES.free.max_machines;
 
 class DashboardLinkUnavailable extends Error {
   readonly _tag = 'DashboardLinkUnavailable';
@@ -84,15 +84,16 @@ function createDashboardLinkCredential(
         try: () =>
           db
             .prepare(
-              `INSERT OR IGNORE INTO licenses (id, customer_id, license_key, tier, status, max_machines)
-               VALUES (?, ?, ?, ?, 'active', ?)`
+              `INSERT OR IGNORE INTO licenses (id, customer_id, license_key, tier, status, max_seats, max_machines)
+               VALUES (?, ?, ?, ?, 'active', ?, ?)`
             )
             .bind(
               crypto.randomUUID(),
               customerId,
               linkKey(),
               PROVISIONED_TIER,
-              PROVISIONED_MAX_MACHINES
+              PROVISIONED_FREE_LIMIT,
+              PROVISIONED_FREE_LIMIT
             )
             .first<unknown>(),
         catch: cause => new DashboardLinkUnavailable('provisionLicense', cause),

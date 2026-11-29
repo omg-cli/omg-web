@@ -169,10 +169,20 @@ export async function fetchPackagePage(feedKind: PackageKind, window: PackageWin
     redirect: 'manual',
     signal: AbortSignal.timeout(8_000),
   });
-  if (!response.ok) throw new GitHubAdvisoryError(response.status, rateLimitRetry(response));
-  const cursor = githubCursor(response.headers.get('Link'), url);
-  if (cursor !== null && cursor === window.cursor) {
-    throw new Error('GitHub advisory cursor did not advance');
+  if (!response.ok) {
+    const retryAt = rateLimitRetry(response);
+    await response.body?.cancel();
+    throw new GitHubAdvisoryError(response.status, retryAt);
+  }
+  let cursor: string | null;
+  try {
+    cursor = githubCursor(response.headers.get('Link'), url);
+    if (cursor !== null && cursor === window.cursor) {
+      throw new Error('GitHub advisory cursor did not advance');
+    }
+  } catch (error) {
+    await response.body?.cancel();
+    throw error;
   }
   const json = await readLimitedText(response, 4 * 1024 * 1024);
   return { advisories: parsePackagePage(json, feedKind), cursor };

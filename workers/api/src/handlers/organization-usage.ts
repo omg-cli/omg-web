@@ -1,51 +1,37 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import type { OrganizationUsageResponse } from '../../../../shared/organization-usage';
-import { requireInternalSecret } from '../admin-secret';
-import { type Env, errorResponse, rateLimitClientIp, respondFromEffect } from '../api';
+import { type Env, errorResponse, respondFromEffect } from '../api';
 import { decodeJsonBody, InvalidJsonBodyError } from '../body';
 import {
-  enforceInternalRateLimit,
   enforceInternalPrincipalRateLimit,
   InternalRateLimitError,
+  requireInternalRequest,
 } from '../internal-rate-limit';
-import { isTeamOrEnterpriseTier } from '../contracts/d1-extras';
 import {
   decodeOrganizationUsageRow,
   decodeOrganizationUsageRows,
   OrganizationFleetRowSchema,
   OrganizationUnattributedRowSchema,
-  OrganizationUsageContextRowSchema,
   OrganizationUsageRequestSchema,
   OrganizationUsageResponseSchema,
   OrganizationUsageMemberRowSchema,
   OrganizationUsageParseError,
   OrganizationVersionRowSchema,
 } from '../contracts/organization-usage';
+import {
+  loadOrganizationMemberContext,
+  ORGANIZATION_FLEET_QUERY,
+  ORGANIZATION_VERSION_QUERY,
+  OrganizationContextStoreUnavailable,
+  OrganizationNotFound,
+  resolveOrganizationEntitlement,
+} from '../organization-context';
 import { casesHandled } from '../prelude';
 
 const PRIVATE_BODY_LIMIT = 8 * 1024;
 const MAX_MEMBER_ROWS = 100;
 const MAX_VERSION_ROWS = 50;
-const ORGANIZATION_CONTEXT_QUERY = `SELECT
-  organization.id AS organizationId,
-  organization.name,
-  actor.role,
-  license.id AS licenseId,
-  license.tier,
-  license.status AS licenseStatus,
-  license.max_seats AS maxSeats,
-  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS usedSeats
-FROM auth_member AS actor
-JOIN auth_user AS identity
-  ON identity.id = actor.user_id
-  AND identity.email_verified = 1
-JOIN auth_organization AS organization
-  ON organization.id = actor.organization_id
-JOIN licenses AS license
-  ON license.customer_id = organization.billing_customer_id
-WHERE actor.user_id = ? AND organization.id = ?
-LIMIT 2`;
 const ORGANIZATION_MEMBER_USAGE_QUERY = `SELECT
   member_user.name,
   lower(member_user.email) AS email,
@@ -90,30 +76,6 @@ LEFT JOIN auth_member AS attributed_member
 WHERE member_usage.license_id = ?
   AND member_usage.date >= date('now', '-29 days')
   AND attributed_member.id IS NULL`;
-const ORGANIZATION_FLEET_QUERY = `SELECT
-  COUNT(*) AS activeMachines,
-  COALESCE(SUM(CASE WHEN last_seen_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0)
-    AS seenWithinSevenDays,
-  COALESCE(SUM(CASE WHEN last_seen_at < datetime('now', '-7 days') THEN 1 ELSE 0 END), 0)
-    AS notSeenWithinSevenDays
-FROM machines
-WHERE license_id = ? AND is_active = 1`;
-const ORGANIZATION_VERSION_QUERY = `SELECT
-  NULLIF(trim(omg_version), '') AS version,
-  COUNT(*) AS machines
-FROM machines
-WHERE license_id = ? AND is_active = 1
-GROUP BY NULLIF(trim(omg_version), '')
-ORDER BY version IS NOT NULL, version
-LIMIT 51`;
-
-class OrganizationUsageNotFound extends Error {
-  readonly _tag = 'OrganizationUsageNotFound';
-
-  constructor() {
-    super('Organization not found');
-  }
-}
 
 class OrganizationUsageStoreUnavailable extends Error {
   readonly _tag = 'OrganizationUsageStoreUnavailable';
@@ -129,14 +91,15 @@ class OrganizationUsageStoreUnavailable extends Error {
 type OrganizationUsageError =
   | InternalRateLimitError
   | InvalidJsonBodyError
-  | OrganizationUsageNotFound
+  | OrganizationNotFound
+  | OrganizationContextStoreUnavailable
   | OrganizationUsageParseError
   | OrganizationUsageStoreUnavailable;
 
 function queryAll(
   database: D1Database,
   sql: string,
-  params: ReadonlyArray<string>,
+  params: ReadonlyArray<string | number>,
   operation: string
 ) {
   return Effect.tryPromise({
@@ -181,27 +144,11 @@ function loadOrganizationUsage(
       JSON.stringify([input.organizationId, input.userId])
     );
 
-    const contextResult = yield* queryAll(
+    const context = yield* loadOrganizationMemberContext(
       env.DB,
-      ORGANIZATION_CONTEXT_QUERY,
-      [input.userId, input.organizationId],
-      'context'
+      input.userId,
+      input.organizationId
     );
-    const contexts = yield* decodeOrganizationUsageRows(
-      OrganizationUsageContextRowSchema,
-      'Organization context row has an invalid shape',
-      contextResult.results
-    );
-    if (contexts.length === 0) {
-      return yield* Effect.fail(new OrganizationUsageNotFound());
-    }
-    if (contexts.length !== 1) {
-      return yield* Effect.fail(new OrganizationUsageStoreUnavailable('contextCardinality'));
-    }
-    const context = contexts[0];
-    if (context === undefined) {
-      return yield* Effect.fail(new OrganizationUsageStoreUnavailable('contextCardinality'));
-    }
 
     const [memberResult, unattributedValue, fleetValue, versionResult] = yield* Effect.all([
       queryAll(
@@ -217,7 +164,12 @@ function loadOrganizationUsage(
         'unattributed'
       ),
       queryFirst(env.DB, ORGANIZATION_FLEET_QUERY, [context.licenseId], 'fleet'),
-      queryAll(env.DB, ORGANIZATION_VERSION_QUERY, [context.licenseId], 'versions'),
+      queryAll(
+        env.DB,
+        ORGANIZATION_VERSION_QUERY,
+        [context.licenseId, MAX_VERSION_ROWS + 1],
+        'versions'
+      ),
     ]);
 
     const memberRows = yield* decodeOrganizationUsageRows(
@@ -241,18 +193,7 @@ function loadOrganizationUsage(
       versionResult.results
     );
 
-    const maxSeats =
-      context.maxSeats !== null && Number.isInteger(context.maxSeats) && context.maxSeats >= 1
-        ? context.maxSeats
-        : null;
-    const isPaidTier = isTeamOrEnterpriseTier(context.tier);
-    const status =
-      context.licenseStatus === 'active' &&
-      isPaidTier &&
-      maxSeats !== null &&
-      context.usedSeats <= maxSeats
-        ? 'active'
-        : 'restricted';
+    const { seatLimit: maxSeats, status } = resolveOrganizationEntitlement(context);
     const payload = {
       organization: {
         name: context.name.trim(),
@@ -302,18 +243,13 @@ function loadOrganizationUsage(
 
 /** Return one bounded organization usage projection through the private service binding. */
 export async function handleOrganizationUsage(request: Request, env: Env): Promise<Response> {
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
-  const authorization = Effect.runSyncExit(
-    requireInternalSecret(request.headers.get('X-Admin-Secret'), [env.SVELTE_BFF_SECRET])
-  );
-  if (authorization._tag === 'Failure') {
-    const limited = await enforceInternalRateLimit(
-      env,
-      `internal_organization_usage:${rateLimitClientIp(request)}`
-    );
-    return limited ?? errorResponse('Not found', 404);
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_organization_usage',
+    mode: 'secret-first',
+    secrets: () => [env.SVELTE_BFF_SECRET],
+  });
+  if (denied !== null) {
+    return denied;
   }
 
   return respondFromEffect(loadOrganizationUsage(request, env), error => {
@@ -322,8 +258,9 @@ export async function handleOrganizationUsage(request: Request, env: Env): Promi
         return error.response;
       case 'InvalidJsonBodyError':
         return errorResponse('Organization usage request is invalid', 400);
-      case 'OrganizationUsageNotFound':
+      case 'OrganizationNotFound':
         return errorResponse(error.message, 404);
+      case 'OrganizationContextStoreUnavailable':
       case 'OrganizationUsageParseError':
       case 'OrganizationUsageStoreUnavailable':
         return errorResponse('Organization usage unavailable', 503);

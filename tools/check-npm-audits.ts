@@ -229,7 +229,10 @@ function queryOsvBatch(
         }),
         signal: AbortSignal.timeout(60_000),
       });
-      if (!response.ok) throw new Error(`OSV query failed with HTTP ${response.status}`);
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new Error(`OSV query failed with HTTP ${response.status}`);
+      }
       const responseText = await response.text();
       if (responseText.length > OSV_MAX_RESPONSE_CHARS) {
         throw new Error('OSV response is too large');

@@ -3,6 +3,8 @@ import * as Schema from 'effect/Schema';
 import { NormalizedEmail, OrganizationSlug } from './shared-schemas.server';
 import { BoundedFormRejected, readBoundedUrlEncodedForm } from './bounded-form.server';
 import type { AuthEnvironment } from './auth.server';
+import { sendInternalWorkerPayload } from './licensing-service.server';
+import { reportEffectFailure } from './observability.server';
 
 const MEMBERSHIP_QUERY = `SELECT
   organization.billing_customer_id AS "billingCustomerId",
@@ -445,6 +447,64 @@ export async function loadOrganizationWorkspaceState(
   }
 }
 
+export async function queryActiveOrganizationId(
+  identity: OrganizationWorkspaceIdentity,
+  database: AuthEnvironment['DB']
+): Promise<string | null> {
+  const row = await database
+    .prepare(ACTIVE_ORGANIZATION_QUERY)
+    .bind(identity.id, identity.sessionToken, identity.id)
+    .first();
+  const decoded = Schema.decodeUnknownExit(Schema.NullOr(OrganizationIdRowSchema))(row);
+  if (Exit.isFailure(decoded)) {
+    throw new Error('Active organization lookup returned an invalid row');
+  }
+  return decoded.value?.organizationId ?? null;
+}
+
+export async function loadOrganizationInternalState<
+  S extends Schema.Top & { readonly DecodingServices: never },
+  R,
+>(
+  identity: OrganizationWorkspaceIdentity,
+  env: Pick<AuthEnvironment, 'DB' | 'LICENSING_API' | 'SVELTE_BFF_SECRET'>,
+  path: `/${string}`,
+  operation: 'organization-audit' | 'organization-usage',
+  limit: number,
+  schema: S,
+  buildBody: (organizationId: string) => OrganizationBoundaryInput,
+  failureEvent: string,
+  onSuccess: (value: S['Type']) => R
+): Promise<R | { readonly status: 'verification-required' | 'no-organization' | 'unavailable' }> {
+  if (!identity.emailVerified) {
+    return { status: 'verification-required' };
+  }
+  const exit = await Effect.runPromiseExit(
+    Effect.gen(function* () {
+      const organizationId = yield* Effect.tryPromise({
+        try: () => queryActiveOrganizationId(identity, env.DB),
+        catch: cause => new OrganizationBootstrapUnavailable(cause),
+      });
+      if (organizationId === null) {
+        return null;
+      }
+      return yield* sendInternalWorkerPayload(
+        env,
+        path,
+        operation,
+        limit,
+        schema,
+        buildBody(organizationId)
+      );
+    })
+  );
+  if (Exit.isSuccess(exit)) {
+    return exit.value === null ? { status: 'no-organization' } : onSuccess(exit.value);
+  }
+  reportEffectFailure(failureEvent, exit.cause);
+  return { status: 'unavailable' };
+}
+
 export async function loadOrganizationMembersState(
   identity: OrganizationWorkspaceIdentity,
   database: AuthEnvironment['DB'],
@@ -457,25 +517,15 @@ export async function loadOrganizationMembersState(
     return { status: 'unavailable' };
   }
 
-  let organizationIdRow: OrganizationBoundaryInput;
+  let activeOrganizationId: string | null;
   try {
-    organizationIdRow = await database
-      .prepare(ACTIVE_ORGANIZATION_QUERY)
-      .bind(identity.id, identity.sessionToken, identity.id)
-      .first();
+    activeOrganizationId = await queryActiveOrganizationId(identity, database);
   } catch {
     return { status: 'unavailable' };
   }
-  const organizationId = Schema.decodeUnknownExit(Schema.NullOr(OrganizationIdRowSchema))(
-    organizationIdRow
-  );
-  if (Exit.isFailure(organizationId)) {
-    return { status: 'unavailable' };
-  }
-  if (organizationId.value === null || organizationId.value.organizationId === null) {
+  if (activeOrganizationId === null) {
     return { status: 'no-organization' };
   }
-  const activeOrganizationId = organizationId.value.organizationId;
 
   try {
     const [summary, members, invitations] = await Promise.all([

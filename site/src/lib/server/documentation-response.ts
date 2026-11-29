@@ -60,6 +60,9 @@ export async function documentationResponse(
   }
   if (!response.ok) {
     if (response.status >= 400) headers.set('Cache-Control', 'private, no-store');
+    if (request.method === 'HEAD') {
+      await response.body?.cancel().catch(() => undefined);
+    }
     return new Response(request.method === 'HEAD' ? null : response.body, {
       status: response.status,
       statusText: response.statusText,
@@ -76,6 +79,9 @@ export async function documentationResponse(
     if (path === '/docs/') headers.set('Content-Type', 'text/markdown; charset=utf-8');
   } else {
     headers.append('Link', `<${alternate}>; rel="alternate"; type="text/markdown"`);
+  }
+  if (request.method === 'HEAD') {
+    await response.body?.cancel().catch(() => undefined);
   }
   return new Response(request.method === 'HEAD' ? null : response.body, {
     status: response.status,

@@ -1,6 +1,6 @@
 import { Effect, Exit } from 'effect';
 import * as Schema from 'effect/Schema';
-import { NormalizedEmail } from './shared-schemas.server';
+import { NormalizedEmail, normalizedOptionalText } from './shared-schemas.server';
 import { ADMIN_CUSTOMER_STATUSES, ADMIN_CUSTOMER_TIERS } from '../../../../shared/admin-customers';
 import type {
   AdminCustomerDetail,
@@ -21,7 +21,6 @@ import {
   type LicensingServiceSession,
   type LicensingSummaryIdentity,
 } from './licensing-service.server';
-import { normalizedOptionalText } from './optional-text.server';
 
 const CUSTOMER_PAGE_LIMIT = 25;
 const CUSTOMER_DIRECTORY_BODY_LIMIT = 512 * 1024;

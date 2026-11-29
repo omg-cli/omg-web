@@ -4,10 +4,10 @@ import type { OrganizationInvitationEmailResponse } from '../../../../shared/org
 import { ACCOUNT_ORIGIN } from '../../../../shared/public-site';
 import { deploymentAccountOrigin } from '../deployment';
 import { EMAIL_PATTERN } from '../../../../shared/email';
-import { AdminUnauthorizedError, requireInternalSecret } from '../admin-secret';
 import { decodeJsonBody, InvalidJsonBodyError } from '../body';
 import type { Env } from '../api';
-import { enforceRateLimit, errorResponse, jsonResponse, rateLimitClientIp } from '../api';
+import { errorResponse, jsonResponse } from '../api';
+import { requireInternalRequest } from '../internal-rate-limit';
 import { reportError } from '../observability';
 
 const PRIVATE_BODY_LIMIT = 8 * 1024;
@@ -81,10 +81,7 @@ class InvitationEmailDeliveryFailed extends Error {
 }
 
 type InvitationEmailError =
-  | AdminUnauthorizedError
-  | InvalidJsonBodyError
-  | InvitationEmailPayloadInvalid
-  | InvitationEmailDeliveryFailed;
+  InvalidJsonBodyError | InvitationEmailPayloadInvalid | InvitationEmailDeliveryFailed;
 
 function escapeHtml(value: string): string {
   return value.replace(
@@ -183,17 +180,12 @@ function sendInvitationEmail(
   sender: OrganizationInvitationEmailSender
 ): Effect.Effect<{ readonly sent: true }, InvitationEmailError> {
   return Effect.gen(function* () {
-    yield* requireInternalSecret(request.headers.get('X-Admin-Secret'), [env.SVELTE_BFF_SECRET]);
     const body = yield* decodeJsonBody(
       request,
       OrganizationInvitationEmailRequestSchema,
       PRIVATE_BODY_LIMIT
-    ).pipe(Effect.mapError(error => error));
+    );
     const url = yield* invitationUrl(body.invitationUrl, env);
-    const reference = Schema.decodeUnknownEither(OpaqueReference)(url.searchParams.get('token'));
-    if (reference._tag === 'Left') {
-      return yield* Effect.fail(new InvitationEmailPayloadInvalid());
-    }
     yield* Effect.tryPromise({
       try: () => sender(renderEmail(body, url)),
       catch: cause =>
@@ -217,15 +209,13 @@ export async function handleOrganizationInvitationEmail(
   env: Env,
   sender: OrganizationInvitationEmailSender = cloudflareEmailSender(env)
 ): Promise<Response> {
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
-  const limited = await enforceRateLimit(
-    env.API_RATE_LIMITER,
-    `internal_organization_invitation_email:${rateLimitClientIp(request)}`
-  );
-  if (limited !== null) {
-    return limited;
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_organization_invitation_email',
+    mode: 'rate-limit-first',
+    secrets: () => [env.SVELTE_BFF_SECRET],
+  });
+  if (denied !== null) {
+    return denied;
   }
 
   const exit = await Effect.runPromiseExit(sendInvitationEmail(request, env, sender));
@@ -238,8 +228,6 @@ export async function handleOrganizationInvitationEmail(
         return errorResponse('Invitation email unavailable', 503);
       }
       switch (failure.value._tag) {
-        case 'AdminUnauthorizedError':
-          return errorResponse('Not found', 404);
         case 'InvalidJsonBodyError':
         case 'InvitationEmailPayloadInvalid':
           return errorResponse('Invitation email request is invalid', 400);

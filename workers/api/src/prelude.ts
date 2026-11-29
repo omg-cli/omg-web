@@ -1,3 +1,8 @@
+/** Escape SQLite LIKE metacharacters so user input matches literally. */
+export function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, char => `\\${char}`);
+}
+
 /**
  * Exhaustiveness helper for tagged unions. Passing a remaining value is a
  * compile-time error; reaching this at runtime is a defect.

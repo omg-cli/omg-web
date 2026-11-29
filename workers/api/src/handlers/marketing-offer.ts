@@ -1,7 +1,7 @@
 import { Cause, Effect, Exit, Option } from 'effect';
 import * as Schema from 'effect/Schema';
-import { type Env, enforceRateLimit, errorResponse, jsonResponse, rateLimitClientIp } from '../api';
-import { AdminUnauthorizedError, requireInternalSecret } from '../admin-secret';
+import { type Env, errorResponse, jsonResponse } from '../api';
+import { requireInternalRequest } from '../internal-rate-limit';
 import { decodeBoundedJsonResponse, decodeJsonBody, type InvalidJsonBodyError } from '../body';
 import { reportError, reportInfo } from '../observability';
 import { USAGE_RETENTION_MONTHS } from '../retention';
@@ -78,7 +78,6 @@ class StripeOfferUnavailable extends Error {
 }
 
 type MarketingOfferError =
-  | AdminUnauthorizedError
   | InvalidJsonBodyError
   | OfferConfigurationUnavailable
   | OfferRateLimited
@@ -182,13 +181,6 @@ function claimOffer(
   stripeFetch: typeof fetch
 ): Effect.Effect<MarketingOfferResponse, MarketingOfferError> {
   return Effect.gen(function* () {
-    yield* requireInternalSecret(request.headers.get('X-Admin-Secret'), [
-      env.ADMIN_API_SECRET,
-      env.SVELTE_BFF_SECRET,
-    ]);
-    if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-      return yield* Effect.fail(new AdminUnauthorizedError());
-    }
     const couponId = env.STRIPE_INTRO_COUPON_ID;
     const rateLimiter = env.OFFER_RATE_LIMITER;
     if (
@@ -346,15 +338,13 @@ export async function handleMarketingOffer(
   env: Env,
   stripeFetch: typeof fetch = fetch
 ): Promise<Response> {
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
-  const limited = await enforceRateLimit(
-    env.API_RATE_LIMITER,
-    `internal_marketing_offer:${rateLimitClientIp(request)}`
-  );
-  if (limited !== null) {
-    return limited;
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_marketing_offer',
+    mode: 'rate-limit-first',
+    secrets: () => [env.ADMIN_API_SECRET, env.SVELTE_BFF_SECRET],
+  });
+  if (denied !== null) {
+    return denied;
   }
   const exit = await Effect.runPromiseExit(claimOffer(request, env, stripeFetch));
   return Exit.match(exit, {
@@ -367,8 +357,6 @@ export async function handleMarketingOffer(
       }
       const error = failure.value;
       switch (error._tag) {
-        case 'AdminUnauthorizedError':
-          return errorResponse('Not found', 404);
         case 'InvalidJsonBodyError':
           return errorResponse('Enter a valid email address', 400);
         case 'OfferRateLimited':

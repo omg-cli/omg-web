@@ -1,4 +1,5 @@
 import postgres from 'postgres';
+import { reportWarning } from '../../../shared/observability.ts';
 import {
   fetchPackagePage,
   GitHubAdvisoryError,
@@ -138,7 +139,7 @@ async function collectKind(sql: postgres.Sql, kind: PackageKind) {
           : error instanceof Error
             ? error.name
             : 'unknown');
-      console.warn('package_advisory_check_failed', kind, stage, reason);
+      reportWarning('package_advisory_check_failed', `${kind}:${stage}:${String(reason)}`);
       await recordFailure(sql, kind, before, upstream);
       return;
     }

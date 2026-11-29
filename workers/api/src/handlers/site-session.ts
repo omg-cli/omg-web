@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { type Env, errorResponse, logAudit, rateLimitClientIp, respondFromEffect } from '../api';
+import { type Env, errorResponse, logAudit, respondFromEffect } from '../api';
 import { decodeJsonBody, type InvalidJsonBodyError } from '../body';
 import * as Schema from 'effect/Schema';
 import {
@@ -8,13 +8,12 @@ import {
   SiteSessionRequestSchema,
   type SiteSessionWorkerResponse,
 } from '../../../../shared/site-session';
-import { requireInternalSecret } from '../admin-secret';
 import { casesHandled } from '../prelude';
 import { deriveSiteSessionToken, hashSessionToken } from '../session-token';
 import {
-  enforceInternalRateLimit,
   enforceInternalPrincipalRateLimit,
   InternalRateLimitError,
+  requireInternalRequest,
 } from '../internal-rate-limit';
 
 /** D1 was unavailable or returned an unreadable row during site-session minting. */
@@ -164,21 +163,15 @@ function mintSiteSession(
 export async function handleCreateSiteSession(request: Request, env: Env): Promise<Response> {
   // Defense-in-depth: this route is publicly reachable; only the BFF service
   // binding should ever call it.
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
-  const authorization = Effect.runSyncExit(
-    requireInternalSecret(request.headers.get('X-Admin-Secret'), [
-      env.ADMIN_API_SECRET,
-      env.SVELTE_BFF_SECRET,
-    ])
-  );
-  if (authorization._tag === 'Failure') {
-    const limited = await enforceInternalRateLimit(
-      env,
-      `internal_site_session:${rateLimitClientIp(request)}`
-    );
-    return limited ?? errorResponse('Unauthorized', 401);
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_site_session',
+    mode: 'secret-first',
+    secrets: () => [env.ADMIN_API_SECRET, env.SVELTE_BFF_SECRET],
+    unauthorizedStatus: 401,
+    unauthorizedMessage: 'Unauthorized',
+  });
+  if (denied !== null) {
+    return denied;
   }
   return respondFromEffect(mintSiteSession(request, env), error => {
     switch (error._tag) {

@@ -61,7 +61,7 @@ const machine: MachinePayload['machines'][number] = {
 };
 
 const payload: MachinePayload = {
-  license: { max_machines: 5, license_key: 'raw-license-key' },
+  license: { max_machines: 3, license_key: 'raw-license-key' },
   machines: [machine],
 };
 
@@ -75,7 +75,7 @@ describe('account machines service', () => {
       status: 'available',
       machines: {
         active: 1,
-        allowance: 5,
+        allowance: 3,
         machines: [
           {
             hostname: 'workstation',

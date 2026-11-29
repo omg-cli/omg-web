@@ -85,13 +85,12 @@ for scenario in missing rejected wrong_tag accepted loader_error wrong_version m
       fi
     }
     calculate_sha256() { printf '%064d\n' 0; }
-    command() {
-      if [[ "$scenario" == missing && "$*" == '-v gh' ]]; then return 1; fi
-      builtin command "$@"
-    }
-    gh() {
-      printf '%s\n' "$@" > "$scenario_dir/gh-args"
-      [[ "$scenario" != rejected ]]
+    printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/gh-args"\n[[ "%s" != rejected ]]\n' \
+      "$scenario_dir" "$scenario" > "$scenario_dir/gh"
+    chmod +x "$scenario_dir/gh"
+    trusted_gh() {
+      [[ "$scenario" != missing ]] || return 1
+      printf '%s\n' "$scenario_dir/gh"
     }
     tar() {
       touch "$scenario_dir/extracted"

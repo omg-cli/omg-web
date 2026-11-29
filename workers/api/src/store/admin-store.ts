@@ -55,6 +55,7 @@ import {
   UsageCsvRowSchema,
 } from '../contracts/d1-extras';
 import { isAdminCustomer } from '../admin-auth';
+import { escapeLikePattern } from '../prelude';
 
 const ACTIVE_TIER_COUNTS_SQL =
   "SELECT l.tier, COUNT(*) as count FROM licenses l JOIN subscriptions s ON l.customer_id = s.customer_id WHERE s.status = 'active' AND l.tier != 'free' GROUP BY l.tier";
@@ -145,11 +146,6 @@ const requiredRow = <S extends import('effect/Schema').Schema.AnyNoContext>(
     try: () => db.prepare(sql).first(),
     catch: fail('requiredRow'),
   }).pipe(Effect.flatMap(value => decodeExtraRow(schema, reason, value)));
-
-/** Escape SQLite LIKE metacharacters so user input matches literally. */
-function escapeLikePattern(search: string): string {
-  return search.replace(/[\\%_]/g, char => `\\${char}`);
-}
 
 /** Return whether the customer currently has admin access. */
 export const isAdmin = (db: D1Database, customerId: string) =>
@@ -783,21 +779,37 @@ export const loadAdvancedMetrics = (db: D1Database) =>
         db,
         AdminChurnRiskSegmentRowSchema,
         'Admin churn-risk row has an invalid shape',
-        `SELECT l.tier, COUNT(*) as user_count,
-        CASE WHEN MAX(u.date) < date('now', '-14 days') THEN 'critical' WHEN MAX(u.date) < date('now', '-7 days') THEN 'high' ELSE 'healthy' END as risk_segment
-        FROM licenses l LEFT JOIN usage_daily u ON l.id = u.license_id WHERE l.status = 'active' GROUP BY l.id`
+        `SELECT tier, COUNT(*) as user_count, risk_segment
+        FROM (
+          SELECT l.tier,
+          CASE
+            WHEN MAX(u.date) IS NULL THEN 'inactive'
+            WHEN MAX(u.date) < date('now', '-14 days') THEN 'critical'
+            WHEN MAX(u.date) < date('now', '-7 days') THEN 'high'
+            ELSE 'healthy'
+          END as risk_segment
+          FROM licenses l LEFT JOIN usage_daily u ON l.id = u.license_id
+          WHERE l.status = 'active' GROUP BY l.id
+        )
+        GROUP BY tier, risk_segment
+        ORDER BY tier, risk_segment`
       ),
       expansion: rows(
         db,
         AdminExpansionOpportunityRowSchema,
         'Admin expansion opportunity row has an invalid shape',
-        `SELECT c.email, l.tier, COUNT(DISTINCT m.id) as active_machines, SUM(u.commands_run) as total_commands_30d,
-        CASE WHEN l.tier = 'free' AND SUM(u.commands_run) > 500 THEN 'upsell_to_pro' WHEN l.tier = 'pro' AND COUNT(DISTINCT m.id) >= 3 THEN 'upsell_to_team' ELSE NULL END as opportunity_type,
+        `SELECT email, tier, active_machines, total_commands_30d,
+        CASE WHEN tier = 'free' AND total_commands_30d > 500 THEN 'upsell_to_pro' WHEN tier = 'pro' AND active_machines >= 3 THEN 'upsell_to_team' ELSE NULL END as opportunity_type,
         'medium' as priority
-        FROM licenses l JOIN customers c ON l.customer_id = c.id
-        LEFT JOIN machines m ON l.id = m.license_id AND m.is_active = 1
-        LEFT JOIN usage_daily u ON l.id = u.license_id AND u.date >= date('now', '-30 days')
-        WHERE l.status = 'active' GROUP BY l.customer_id HAVING opportunity_type IS NOT NULL LIMIT 50`
+        FROM (
+          SELECT c.email, l.tier,
+            (SELECT COUNT(*) FROM machines m WHERE m.license_id = l.id AND m.is_active = 1) as active_machines,
+            COALESCE((SELECT SUM(u.commands_run) FROM usage_daily u WHERE u.license_id = l.id AND u.date >= date('now', '-30 days')), 0) as total_commands_30d
+          FROM licenses l JOIN customers c ON l.customer_id = c.id
+          WHERE l.status = 'active' GROUP BY l.customer_id
+        )
+        WHERE (tier = 'free' AND total_commands_30d > 500) OR (tier = 'pro' AND active_machines >= 3)
+        LIMIT 50`
       ),
       timeToValue: requiredRow(
         db,

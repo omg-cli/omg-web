@@ -3,7 +3,7 @@ import type postgres from 'postgres';
 import { cveId } from './advisories.ts';
 import { readLimitedText } from './sources.ts';
 
-export const euvdProvider = 'ENISA EUVD';
+const euvdProvider = 'ENISA EUVD';
 const pageSize = 100;
 const feedUrl = 'https://euvdservices.enisa.europa.eu/api/search?exploited=true&page=0&size=100';
 const evidenceUrl = 'https://euvd.enisa.europa.eu/vulnerability/';
@@ -74,6 +74,7 @@ export async function collectEuvd(sql: postgres.Sql): Promise<void> {
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
+      await response.body?.cancel();
       throw new Error('EUVD source unavailable');
     }
     const records = parseEuvd(JSON.parse(await readLimitedText(response, 1024 * 1024)));
