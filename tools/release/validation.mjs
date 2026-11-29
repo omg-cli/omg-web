@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 export const accountId = 'f1e95b3e1b502cf366dfc81a863695fa';
 export const repository = 'omg-cli/omg-web';
+export const requiredCiJobs = ['check', 'e2e-anonymous', 'postgres-integration'];
 export const stagingDatabaseId = '0f059202-7042-4588-a89f-ce0ae3f6deba';
 export const targets = [
   {
@@ -34,7 +35,7 @@ export function assertCi(run, jobs, revision) {
   assert.equal(run.head_sha, revision, 'CI source revision differs');
   assert.equal(run.status, 'completed', 'CI is not complete');
   assert.equal(run.conclusion, 'success', 'CI did not pass');
-  for (const name of ['check', 'e2e-anonymous']) {
+  for (const name of requiredCiJobs) {
     const matches = jobs.filter(job => job.name === name);
     assert.equal(matches.length, 1, `Expected one ${name} job`);
     assert.equal(matches[0].conclusion, 'success', `${name} did not pass`);

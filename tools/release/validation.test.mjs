@@ -19,13 +19,13 @@ const run = {
   status: 'completed',
   conclusion: 'success',
 };
-const jobs = ['check', 'e2e-anonymous'].map(name => ({
+const jobs = ['check', 'e2e-anonymous', 'postgres-integration'].map(name => ({
   name,
   conclusion: 'success',
   steps: [{ name: 'Verify tested source', conclusion: 'success' }],
 }));
 
-test('requires both successful jobs from the exact source and repository', () => {
+test('requires all successful jobs from the exact source and repository', () => {
   assert.doesNotThrow(() => assertCi(run, jobs, sha));
   assert.throws(() => assertCi(run, jobs, 'b'.repeat(40)), /source revision/);
   assert.throws(() => assertCi({ ...run, conclusion: 'failure' }, jobs, sha), /did not pass/);
@@ -52,6 +52,16 @@ test('requires both successful jobs from the exact source and repository', () =>
       ),
     /source verification/
   );
+});
+
+test('refuses a release without a successful PostgreSQL integration job on the exact source', () => {
+  assert.throws(() => assertCi(run, jobs.slice(0, 2), sha), /Expected one postgres-integration/);
+  for (const pgJob of [
+    { ...jobs[2], conclusion: 'skipped' },
+    { ...jobs[2], steps: [] },
+  ]) {
+    assert.throws(() => assertCi(run, [...jobs.slice(0, 2), pgJob], sha), /postgres-integration/);
+  }
 });
 
 test('selects the newest deployment independently of CLI ordering', () => {
