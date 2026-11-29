@@ -28,11 +28,14 @@ FROM auth_invitation AS invitation
 JOIN auth_session AS session
   ON session.user_id = ?
   AND session.token = ?
-  AND session.active_organization_id = invitation.organization_id
 JOIN auth_member AS actor
   ON actor.organization_id = invitation.organization_id
   AND actor.user_id = ?
-WHERE invitation.status = 'pending'
+WHERE invitation.organization_id = IFNULL(
+  session.active_organization_id,
+  (SELECT organization_id FROM auth_member WHERE user_id = ? ORDER BY created_at, id LIMIT 1)
+)
+  AND invitation.status = 'pending'
   AND lower(invitation.email) = ?
 ORDER BY invitation.created_at DESC, invitation.id DESC
 LIMIT 2`;
@@ -276,7 +279,7 @@ export async function findPendingOrganizationInvitation(
   try {
     const row = await database
       .prepare(PENDING_INVITATION_QUERY)
-      .bind(identity.id, identity.sessionToken, identity.id, email)
+      .bind(identity.id, identity.sessionToken, identity.id, identity.id, email)
       .first();
     const decoded = Schema.decodeUnknownExit(Schema.NullOr(PendingInvitationRowSchema))(row);
     if (Exit.isFailure(decoded)) {

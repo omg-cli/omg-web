@@ -132,8 +132,11 @@ function auditFilterClause(filter: OrganizationAuditFilter): string {
   }
 }
 
+const SQLITE_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d+)?$/;
+
 function parseOccurredAt(value: string): Effect.Effect<string, OrganizationAuditInvalidRow> {
-  const date = new Date(value);
+  const normalized = SQLITE_TIMESTAMP_PATTERN.test(value) ? `${value.replace(' ', 'T')}Z` : value;
+  const date = new Date(normalized);
   return Number.isNaN(date.getTime())
     ? Effect.fail(new OrganizationAuditInvalidRow('Organization audit timestamp is invalid'))
     : Effect.succeed(date.toISOString());
