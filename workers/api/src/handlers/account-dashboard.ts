@@ -385,10 +385,10 @@ function getAccountDashboard(
     const rankRow = yield* queryFirst(
       env.DB,
       `SELECT COUNT(*) as better_users FROM (
-         SELECT SUM(commands_run) as total FROM usage_daily
+         SELECT license_id FROM usage_daily
          WHERE date >= date('now', '-30 days')
-         GROUP BY license_id HAVING total > ?
-       )`,
+         GROUP BY license_id HAVING SUM(commands_run) > ?
+       ) AS ranked_licenses`,
       [usageStats.total_commands],
       'percentileRank'
     );

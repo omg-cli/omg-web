@@ -44,7 +44,11 @@ export async function failScheduledTaskHealth(db: D1Database, task: string): Pro
   await db
     .prepare(
       `UPDATE scheduled_task_health
-       SET last_failure_at = MAX(last_failure_at, round(unixepoch('subsec') * 1000)),
+       SET last_failure_at = CASE
+             WHEN last_failure_at < round(unixepoch('subsec') * 1000)
+               THEN round(unixepoch('subsec') * 1000)
+             ELSE last_failure_at
+           END,
            last_attempt_succeeded = CASE
              WHEN last_success_at > round(unixepoch('subsec') * 1000) THEN last_attempt_succeeded
              ELSE 0

@@ -143,13 +143,14 @@ export async function handleTrackEvent(request: Request, env: Env): Promise<Resp
     // One batched round-trip establishes or reads the single salt for the UTC day.
     // D1 serializes writes, so concurrent cold starts either create the row or
     // observe the winner instead of fragmenting visitor identity.
+    const proposedSalt = crypto.getRandomValues(new Uint8Array(16)).buffer;
     const [insertedSaltRes, selectedSaltRes] = await env.DB.batch([
       env.DB.prepare(
         `INSERT INTO analytics_salts (salt, inserted_at)
-         SELECT randomblob(16), ?
+         SELECT ?, ?
          WHERE NOT EXISTS (SELECT 1 FROM analytics_salts WHERE inserted_at >= ?)
          RETURNING salt`
-      ).bind(now, dayStart),
+      ).bind(proposedSalt, now, dayStart),
       env.DB.prepare(
         `SELECT salt FROM analytics_salts WHERE inserted_at >= ? ORDER BY inserted_at ASC LIMIT 1`
       ).bind(dayStart),
