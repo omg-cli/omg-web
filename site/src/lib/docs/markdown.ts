@@ -67,7 +67,7 @@ export function topicMarkdown(topic: DocsTopic): string {
   return [
     `# ${topic.title}`,
     topic.summary,
-    `Canonical: ${SITE_ORIGIN}${docsTopicHref(topic.slug)}\nRelease baseline: v0.1.224\nReviewed: ${topic.source.reviewedAt}`,
+    `Canonical: ${SITE_ORIGIN}${docsTopicHref(topic.slug)}\nRelease baseline: ${sourceReview.release.version}\nReviewed: ${topic.source.reviewedAt}`,
     ...topic.sections.map(
       section => `## ${section.heading}\n\n${section.blocks.map(blockMarkdown).join('\n\n')}`
     ),

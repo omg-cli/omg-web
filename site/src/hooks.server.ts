@@ -5,7 +5,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { createShadowAuth, enforceAuthMutationRateLimit } from './lib/server/auth.server';
 import { withPublicHtmlCache, withSiteHeaders } from './lib/server/public-files';
 import { documentationResponse } from './lib/server/documentation-response';
-import { headSafeFetch } from './lib/server/head-safe-fetch';
+import { headSafeFetch } from './lib/server/website-response';
 
 const AUTH_PATH_PREFIX = '/api/auth/';
 const ORGANIZATION_PLUGIN_PATH_PREFIX = '/api/auth/organization/';

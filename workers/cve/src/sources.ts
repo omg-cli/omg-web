@@ -18,7 +18,10 @@ export async function advisoryJson<A, I>(path: string, schema: Schema.Schema<A, 
     redirect: 'manual',
     signal: AbortSignal.timeout(5_000),
   });
-  if (!response.ok) throw new UpstreamError(response.status);
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new UpstreamError(response.status);
+  }
   return Schema.decodeUnknownSync(schema)(await response.json());
 }
 

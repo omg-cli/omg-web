@@ -342,4 +342,94 @@ describe('GET /api/dashboard', () => {
     expect(response.status).toBe(500);
     expect(await decodeError(response)).toEqual({ error: 'Machine rows have an invalid shape' });
   });
+
+  it('excludes usage older than 30 days from both percentileRank and percentileTotal', async () => {
+    const account = await seedAccount();
+    const other = await createTestCustomer(env.DB, OTHER_EMAIL, 'free');
+    const thirdEmail = 'third-dashboard@example.com';
+    const third = await createTestCustomer(env.DB, thirdEmail, 'free');
+    try {
+      await env.DB.batch([
+        // Current account: 10 commands in 30d window, 1000 older than 30d (must be ignored).
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('p-acc-30d', ?, date('now'), 10)"
+        ).bind(account.licenseId),
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('p-acc-old', ?, date('now', '-60 days'), 1000)"
+        ).bind(account.licenseId),
+        // Second license: 25 commands in 30d window, 500 older than 30d.
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('p-other-30d', ?, date('now'), 25)"
+        ).bind(other.licenseId),
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('p-other-old', ?, date('now', '-60 days'), 500)"
+        ).bind(other.licenseId),
+        // Third license: ONLY >30d usage (must be excluded from both totalUsers and betterUsers).
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('p-third-old', ?, date('now', '-60 days'), 500)"
+        ).bind(third.licenseId),
+      ]);
+
+      const response = await fetchWorker(getDashboard(TEST_TOKEN));
+      expect(response.status).toBe(200);
+      const payload = Schema.decodeUnknownSync(DashboardStatsPayloadSchema)(await response.json());
+      // 30-day cohort has 2 active licenses (account=10, other=25); betterUsers=1, totalUsers=2 -> 50.
+      expect(payload.global_stats.percentile).toBe(50);
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM usage_daily WHERE license_id IN (?, ?, ?)').bind(
+          account.licenseId,
+          other.licenseId,
+          third.licenseId
+        ),
+        env.DB.prepare('DELETE FROM licenses WHERE customer_id IN (?, ?)').bind(
+          other.customerId,
+          third.customerId
+        ),
+        env.DB.prepare('DELETE FROM customers WHERE id IN (?, ?)').bind(
+          other.customerId,
+          third.customerId
+        ),
+      ]);
+    }
+  });
+
+  it('handles tied and zero-command 30-day rows in percentile calculation', async () => {
+    const account = await seedAccount();
+    const other = await createTestCustomer(env.DB, OTHER_EMAIL, 'free');
+    try {
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('tie-acc', ?, date('now'), 10)"
+        ).bind(account.licenseId),
+        env.DB.prepare(
+          "INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES ('tie-other', ?, date('now'), 10)"
+        ).bind(other.licenseId),
+      ]);
+
+      const tiedResponse = await fetchWorker(getDashboard(TEST_TOKEN));
+      expect(tiedResponse.status).toBe(200);
+      const tiedPayload = Schema.decodeUnknownSync(DashboardStatsPayloadSchema)(
+        await tiedResponse.json()
+      );
+      expect(tiedPayload.global_stats.percentile).toBe(100);
+
+      await env.DB.prepare("UPDATE usage_daily SET commands_run = 0 WHERE id = 'tie-acc'").run();
+      const zeroResponse = await fetchWorker(getDashboard(TEST_TOKEN));
+      expect(zeroResponse.status).toBe(200);
+      const zeroPayload = Schema.decodeUnknownSync(DashboardStatsPayloadSchema)(
+        await zeroResponse.json()
+      );
+      expect(zeroPayload.global_stats.percentile).toBe(50);
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM usage_daily WHERE license_id IN (?, ?)').bind(
+          account.licenseId,
+          other.licenseId
+        ),
+        env.DB.prepare('DELETE FROM licenses WHERE customer_id = ?').bind(other.customerId),
+        env.DB.prepare('DELETE FROM customers WHERE id = ?').bind(other.customerId),
+      ]);
+    }
+  });
 });

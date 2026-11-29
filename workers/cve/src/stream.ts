@@ -16,7 +16,7 @@ const key = 'dashboard-v4';
 const evidenceGenerationKey = 'evidence-generation';
 const emptyZeroDays = { entries: [], checkedAt: null, current: false };
 export const archiveOrigin = 'https://enrichment.internal';
-export const evidenceUpdate = Schema.Struct({
+const evidenceUpdate = Schema.Struct({
   generation: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
   zeroDays: zeroDayView,
 });
@@ -184,6 +184,12 @@ export class AdvisoryStream {
       const next = { ...fields, ...patch };
       if (patch.recent === null && previous?.recent)
         next.recent = { ...previous.recent, complete: false };
+      if (patch.status === null && previous?.status) {
+        next.status = {
+          ...previous.status,
+          feeds: previous.status.feeds.map(feed => ({ ...feed, fresh: false })),
+        };
+      }
       if (previous && JSON.stringify(fields) === JSON.stringify(next)) return null;
       const revision = crypto.randomUUID();
       await transaction.put(key, { version: revision, ...next });

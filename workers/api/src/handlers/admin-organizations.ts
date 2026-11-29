@@ -4,10 +4,28 @@ import type {
   AdminOrganizationSupport,
 } from '../../../../shared/admin-organizations';
 import { D1Number } from '../../../../shared/d1-rows';
-import type { Env } from '../api';
+import { type Env, errorResponse, jsonResponse } from '../api';
+import {
+  OrganizationFleetRowSchema,
+  OrganizationVersionRowSchema,
+} from '../contracts/organization-usage';
+import {
+  DisplayText,
+  NormalizedEmail,
+  PrivateReference,
+  Role,
+  Tier,
+} from '../contracts/primitives';
 import { reportError } from '../observability';
-import { secureJsonResponse, withAdminQuery } from './admin';
-import { isTeamOrEnterpriseTier } from '../contracts/d1-extras';
+import {
+  normalizeSeatLimit,
+  ORGANIZATION_AUDIT_BASE_QUERY,
+  ORGANIZATION_FLEET_QUERY,
+  ORGANIZATION_VERSION_QUERY,
+  resolveOrganizationEntitlement,
+} from '../organization-context';
+import { escapeLikePattern } from '../prelude';
+import { withAdminQuery } from './admin';
 
 const PAGE_SIZE = 25;
 const MAX_MEMBER_ROWS = 100;
@@ -19,17 +37,7 @@ const OrganizationSlug = Schema.String.pipe(
   Schema.maxLength(48),
   Schema.pattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
 );
-const DisplayText = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256));
-const PrivateReference = Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256));
-const NormalizedEmail = Schema.String.pipe(
-  Schema.minLength(3),
-  Schema.maxLength(320),
-  Schema.pattern(/^[^@\s]+@[^@\s]+\.[^@\s]+$/u),
-  Schema.filter(value => value === value.trim() && value === value.toLowerCase())
-);
-const Role = Schema.Literal('owner', 'admin', 'member');
 const InvitationRole = Schema.Literal('admin', 'member');
-const Tier = Schema.NullOr(Schema.Literal('free', 'pro', 'team', 'enterprise'));
 const AuditAction = Schema.Literal(
   'organization.invitation.accepted',
   'organization.invitation.created',
@@ -95,15 +103,6 @@ const SupportUsageRowSchema = Schema.Struct({
   sbomsGenerated: D1Number,
   vulnerabilitiesFound: D1Number,
   timeSavedMs: D1Number,
-});
-const SupportFleetRowSchema = Schema.Struct({
-  activeMachines: D1Number,
-  seenWithinSevenDays: D1Number,
-  notSeenWithinSevenDays: D1Number,
-});
-const SupportVersionRowSchema = Schema.Struct({
-  version: Schema.NullOr(Schema.String.pipe(Schema.maxLength(256))),
-  machines: D1Number,
 });
 const SupportAuditRowSchema = Schema.Struct({
   action: AuditAction,
@@ -174,10 +173,6 @@ function oneParameter(url: URL, name: string): string | null {
   return values.length <= 1 ? (values[0] ?? null) : null;
 }
 
-function escapeLike(value: string): string {
-  return value.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_');
-}
-
 function timestampToIso(value: number | string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {
@@ -198,14 +193,14 @@ export async function handleAdminOrganizations(request: Request, env: Env): Prom
     const rawPage = oneParameter(url, 'page') ?? '1';
     const rawSearch = oneParameter(url, 'search') ?? '';
     if (!/^\d{1,2}$/u.test(rawPage) || rawSearch.length > 100) {
-      return secureJsonResponse({ error: 'Invalid organization directory query' }, 400);
+      return errorResponse('Invalid organization directory query', 400);
     }
     const page = Number(rawPage);
     if (!Number.isSafeInteger(page) || page < 1 || page > 40) {
-      return secureJsonResponse({ error: 'Invalid organization directory query' }, 400);
+      return errorResponse('Invalid organization directory query', 400);
     }
     const search = rawSearch.trim().toLowerCase();
-    const pattern = `%${escapeLike(search)}%`;
+    const pattern = `%${escapeLikePattern(search)}%`;
     const where =
       search.length === 0
         ? ''
@@ -259,10 +254,7 @@ export async function handleAdminOrganizations(request: Request, env: Env): Prom
           tier: row.tier ?? 'unavailable',
           status: row.status ?? 'unavailable',
           seatsUsed: row.seatsUsed,
-          seatLimit:
-            row.seatLimit !== null && Number.isSafeInteger(row.seatLimit) && row.seatLimit >= 1
-              ? row.seatLimit
-              : null,
+          seatLimit: normalizeSeatLimit(row.seatLimit),
           pendingInvitations: row.pendingInvitations,
           activeMachines: row.activeMachines,
           lastAuditAt: row.lastAuditAt,
@@ -274,10 +266,10 @@ export async function handleAdminOrganizations(request: Request, env: Env): Prom
           pages: Math.ceil(count.total / PAGE_SIZE),
         },
       };
-      return secureJsonResponse(directory);
+      return jsonResponse(directory);
     } catch (error: unknown) {
       reportError('admin.organization_directory_failed', error);
-      return secureJsonResponse({ error: 'Organization directory unavailable' }, 503);
+      return errorResponse('Organization directory unavailable', 503);
     }
   });
 }
@@ -291,14 +283,14 @@ export async function handleAdminOrganizationSupport(
     const keys = [...url.searchParams.keys()];
     const rawSlug = oneParameter(url, 'slug');
     if (keys.some(key => key !== 'slug') || rawSlug === null) {
-      return secureJsonResponse({ error: 'Invalid organization support query' }, 400);
+      return errorResponse('Invalid organization support query', 400);
     }
 
     let slug: string;
     try {
       slug = Schema.decodeUnknownSync(SupportQuerySchema)({ slug: rawSlug }).slug;
     } catch {
-      return secureJsonResponse({ error: 'Invalid organization support query' }, 400);
+      return errorResponse('Invalid organization support query', 400);
     }
 
     try {
@@ -325,7 +317,7 @@ export async function handleAdminOrganizationSupport(
         contextResult.results
       );
       if (contexts.length === 0) {
-        return secureJsonResponse({ error: 'Organization not found' }, 404);
+        return errorResponse('Organization not found', 404);
       }
       if (contexts.length !== 1) {
         throw new Error('Organization support context is not unique');
@@ -377,34 +369,12 @@ export async function handleAdminOrganizationSupport(
           )
             .bind(context.licenseId)
             .first(),
-          env.DB.prepare(
-            `SELECT
-              COUNT(*) AS activeMachines,
-              COALESCE(SUM(CASE WHEN last_seen_at >= datetime('now', '-7 days') THEN 1 ELSE 0 END), 0)
-                AS seenWithinSevenDays,
-              COALESCE(SUM(CASE WHEN last_seen_at < datetime('now', '-7 days') THEN 1 ELSE 0 END), 0)
-                AS notSeenWithinSevenDays
-            FROM machines
-            WHERE license_id = ? AND is_active = 1`
-          )
-            .bind(context.licenseId)
-            .first(),
-          env.DB.prepare(
-            `SELECT NULLIF(trim(omg_version), '') AS version, COUNT(*) AS machines
-            FROM machines
-            WHERE license_id = ? AND is_active = 1
-            GROUP BY NULLIF(trim(omg_version), '')
-            ORDER BY version IS NOT NULL, version
-            LIMIT ?`
-          )
+          env.DB.prepare(ORGANIZATION_FLEET_QUERY).bind(context.licenseId).first(),
+          env.DB.prepare(ORGANIZATION_VERSION_QUERY)
             .bind(context.licenseId, MAX_VERSION_ROWS + 1)
             .all(),
           env.DB.prepare(
-            `SELECT action, metadata, created_at AS occurredAt
-            FROM audit_log
-            WHERE customer_id = ?
-              AND resource_type = 'organization'
-              AND action LIKE 'organization.%'
+            `${ORGANIZATION_AUDIT_BASE_QUERY}
             ORDER BY created_at DESC, id DESC
             LIMIT ?`
           )
@@ -419,25 +389,14 @@ export async function handleAdminOrganizationSupport(
         invitationResult.results
       );
       const usage = Schema.decodeUnknownSync(SupportUsageRowSchema)(usageValue);
-      const fleet = Schema.decodeUnknownSync(SupportFleetRowSchema)(fleetValue);
-      const versionRows = Schema.decodeUnknownSync(Schema.Array(SupportVersionRowSchema))(
+      const fleet = Schema.decodeUnknownSync(OrganizationFleetRowSchema)(fleetValue);
+      const versionRows = Schema.decodeUnknownSync(Schema.Array(OrganizationVersionRowSchema))(
         versionResult.results
       );
       const auditRows = Schema.decodeUnknownSync(Schema.Array(SupportAuditRowSchema))(
         auditResult.results
       );
-      const seatLimit =
-        context.maxSeats !== null && Number.isSafeInteger(context.maxSeats) && context.maxSeats >= 1
-          ? context.maxSeats
-          : null;
-      const paidTier = isTeamOrEnterpriseTier(context.tier);
-      const access =
-        context.licenseStatus === 'active' &&
-        paidTier &&
-        seatLimit !== null &&
-        context.usedSeats <= seatLimit
-          ? 'active'
-          : 'restricted';
+      const { seatLimit, status: access } = resolveOrganizationEntitlement(context);
       const payload: AdminOrganizationSupport = {
         organization: { name: context.name.trim(), slug: context.slug },
         entitlement: {
@@ -492,10 +451,10 @@ export async function handleAdminOrganizationSupport(
           hasMoreEvents: auditRows.length > MAX_AUDIT_ROWS,
         },
       };
-      return secureJsonResponse(Schema.decodeUnknownSync(SupportResponseSchema)(payload));
+      return jsonResponse(Schema.decodeUnknownSync(SupportResponseSchema)(payload));
     } catch (error: unknown) {
       reportError('admin.organization_support_failed', error);
-      return secureJsonResponse({ error: 'Organization support unavailable' }, 503);
+      return errorResponse('Organization support unavailable', 503);
     }
   });
 }

@@ -7,10 +7,10 @@ import {
   readSingleFormParameter as oneParameter,
 } from './bounded-form.server';
 import {
-  OrganizationInvitationEmailSchema,
   OrganizationInvitationFormInvalid,
   type OrganizationInvitationRole,
 } from './organization-invitation.server';
+import { NormalizedEmail } from './shared-schemas.server';
 import type { OrganizationWorkspaceIdentity } from './organization-workspace.server';
 
 const TARGET_MEMBER_QUERY = `SELECT
@@ -80,7 +80,7 @@ const CurrentSessionSchema = Schema.Struct({
 const OwnershipTransferConfirmationSchema = Schema.Literal('TRANSFER OWNERSHIP');
 const OwnershipTransferFormSchema = Schema.Struct({
   confirmation: OwnershipTransferConfirmationSchema,
-  email: OrganizationInvitationEmailSchema,
+  email: NormalizedEmail,
 });
 type MemberBoundaryInput = Schema.Top['Encoded'];
 const OWNER_TRANSFER_FORM_LIMIT = 8 * 1024;
@@ -174,12 +174,47 @@ export function readOrganizationOwnershipTransferForm(
         confirmation: Schema.decodeUnknownEffect(OwnershipTransferConfirmationSchema)(
           confirmation
         ).pipe(Effect.mapError(() => new OrganizationInvitationFormInvalid(400))),
-        email: Schema.decodeUnknownEffect(OrganizationInvitationEmailSchema)(
-          email.trim().toLowerCase()
-        ).pipe(Effect.mapError(() => new OrganizationInvitationFormInvalid(400))),
+        email: Schema.decodeUnknownEffect(NormalizedEmail)(email.trim().toLowerCase()).pipe(
+          Effect.mapError(() => new OrganizationInvitationFormInvalid(400))
+        ),
       });
     })
   );
+}
+
+async function readMemberRow<S extends Schema.Top & { readonly DecodingServices: never }>(
+  database: AuthEnvironment['DB'],
+  query: string,
+  bindings: ReadonlyArray<string | number>,
+  schema: S
+): Promise<S['Type']> {
+  try {
+    const row = await database
+      .prepare(query)
+      .bind(...bindings)
+      .first();
+    const decoded = Schema.decodeUnknownExit(schema)(row);
+    if (Exit.isFailure(decoded)) {
+      throw new OrganizationMemberStoreUnavailable();
+    }
+    return decoded.value;
+  } catch (cause) {
+    if (cause instanceof OrganizationMemberStoreUnavailable) {
+      throw cause;
+    }
+    throw new OrganizationMemberStoreUnavailable(cause);
+  }
+}
+
+function decodeMemberResult<S extends Schema.Top & { readonly DecodingServices: never }>(
+  schema: S,
+  value: MemberBoundaryInput
+): S['Type'] {
+  const decoded = Schema.decodeUnknownExit(schema)(value);
+  if (Exit.isFailure(decoded)) {
+    throw new OrganizationMemberResponseInvalid();
+  }
+  return decoded.value;
 }
 
 /** Return whether the current Better Auth session was created recently enough for transfer. */
@@ -191,30 +226,21 @@ export async function hasRecentOrganizationAuthentication(
   if (Number.isNaN(now.getTime())) {
     throw new OrganizationMemberStoreUnavailable();
   }
-  try {
-    const row = await database
-      .prepare(CURRENT_SESSION_QUERY)
-      .bind(identity.id, identity.sessionToken, now.getTime())
-      .first();
-    const decoded = Schema.decodeUnknownExit(Schema.NullOr(CurrentSessionSchema))(row);
-    if (Exit.isFailure(decoded)) {
-      throw new OrganizationMemberStoreUnavailable();
-    }
-    if (decoded.value === null) {
-      return false;
-    }
-    const createdAt = new Date(decoded.value.createdAt);
-    if (Number.isNaN(createdAt.getTime())) {
-      throw new OrganizationMemberStoreUnavailable();
-    }
-    const age = now.getTime() - createdAt.getTime();
-    return age >= 0 && age <= RECENT_AUTH_MAX_AGE_MS;
-  } catch (cause) {
-    if (cause instanceof OrganizationMemberStoreUnavailable) {
-      throw cause;
-    }
-    throw new OrganizationMemberStoreUnavailable(cause);
+  const row = await readMemberRow(
+    database,
+    CURRENT_SESSION_QUERY,
+    [identity.id, identity.sessionToken, now.getTime()],
+    Schema.NullOr(CurrentSessionSchema)
+  );
+  if (row === null) {
+    return false;
   }
+  const createdAt = new Date(row.createdAt);
+  if (Number.isNaN(createdAt.getTime())) {
+    throw new OrganizationMemberStoreUnavailable();
+  }
+  const age = now.getTime() - createdAt.getTime();
+  return age >= 0 && age <= RECENT_AUTH_MAX_AGE_MS;
 }
 
 /** Atomically promote the target and demote the current Owner in Better Auth storage. */
@@ -258,49 +284,31 @@ export async function transferOrganizationOwnership(
 }
 
 /** Resolve one member by email within the actor's active organization. */
-export async function findOrganizationMemberTarget(
+export function findOrganizationMemberTarget(
   identity: OrganizationWorkspaceIdentity,
   email: string,
   database: AuthEnvironment['DB']
 ): Promise<OrganizationMemberTarget | null> {
-  try {
-    const row = await database
-      .prepare(TARGET_MEMBER_QUERY)
-      .bind(identity.id, identity.sessionToken, identity.id, email)
-      .first();
-    const decoded = Schema.decodeUnknownExit(Schema.NullOr(TargetMemberRowSchema))(row);
-    if (Exit.isFailure(decoded)) {
-      throw new OrganizationMemberStoreUnavailable();
-    }
-    return decoded.value;
-  } catch (cause) {
-    if (cause instanceof OrganizationMemberStoreUnavailable) {
-      throw cause;
-    }
-    throw new OrganizationMemberStoreUnavailable(cause);
-  }
+  return readMemberRow(
+    database,
+    TARGET_MEMBER_QUERY,
+    [identity.id, identity.sessionToken, identity.id, email],
+    Schema.NullOr(TargetMemberRowSchema)
+  );
 }
 
 /** Parse a Better Auth role update response at the server boundary. */
 export function parseUpdatedMemberResult(
   value: MemberBoundaryInput
 ): Schema.Schema.Type<typeof UpdatedMemberResponseSchema> {
-  const decoded = Schema.decodeUnknownExit(UpdatedMemberResponseSchema)(value);
-  if (Exit.isFailure(decoded)) {
-    throw new OrganizationMemberResponseInvalid();
-  }
-  return decoded.value;
+  return decodeMemberResult(UpdatedMemberResponseSchema, value);
 }
 
 /** Parse a Better Auth removal response at the server boundary. */
 export function parseRemovedMemberResult(
   value: MemberBoundaryInput
 ): Schema.Schema.Type<typeof RemovedMemberResponseSchema> {
-  const decoded = Schema.decodeUnknownExit(RemovedMemberResponseSchema)(value);
-  if (Exit.isFailure(decoded)) {
-    throw new OrganizationMemberResponseInvalid();
-  }
-  return decoded.value;
+  return decodeMemberResult(RemovedMemberResponseSchema, value);
 }
 
 /** Better Auth member operations used by server-only organization actions. */

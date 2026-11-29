@@ -26,26 +26,29 @@ const NoteContentSchema = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(4000)
 );
-const NoteCreateFormSchema = Schema.Struct({
+export const NoteCreateSchema = Schema.Struct({
   email: NormalizedEmail,
   content: NoteContentSchema,
   noteType: Schema.Literals(ADMIN_CUSTOMER_NOTE_TYPES),
 });
-const NoteDeleteFormSchema = Schema.Struct({
+export const NoteDeleteSchema = Schema.Struct({
   email: NormalizedEmail,
   content: NoteContentSchema,
   createdAt: Schema.String.check(
     Schema.isMaxLength(64),
     Schema.makeFilter(value => Number.isFinite(Date.parse(value)))
   ),
+});
+const NoteDeleteFormSchema = Schema.Struct({
+  ...NoteDeleteSchema.fields,
   confirmation: Schema.Literal('delete-note'),
 });
-const TagAssignmentFormSchema = Schema.Struct({
+export const TagAssignmentSchema = Schema.Struct({
   email: NormalizedEmail,
   tagName: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(64)),
   intent: Schema.Literals(['assign', 'remove']),
 });
-const TagCreateFormSchema = Schema.Struct({
+export const TagCreateSchema = Schema.Struct({
   email: NormalizedEmail,
   name: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(64)),
   color: TagColor,
@@ -141,7 +144,7 @@ export function readAdminCustomerLicenseUpdate(
 export function readAdminCustomerNoteCreate(
   request: Request
 ): Effect.Effect<AdminCustomerNoteCreateInput, AdminCustomerFormError> {
-  return readForm(request, NoteCreateFormSchema, form => ({
+  return readForm(request, NoteCreateSchema, form => ({
     email: form.get('email'),
     content: form.get('content')?.trim(),
     noteType: form.get('noteType'),
@@ -164,7 +167,7 @@ export function readAdminCustomerNoteDelete(
 export function readAdminCustomerTagAssignment(
   request: Request
 ): Effect.Effect<AdminCustomerTagAssignmentInput, AdminCustomerFormError> {
-  return readForm(request, TagAssignmentFormSchema, form => ({
+  return readForm(request, TagAssignmentSchema, form => ({
     email: form.get('email'),
     tagName: form.get('tagName')?.trim(),
     intent: form.get('intent'),
@@ -175,7 +178,7 @@ export function readAdminCustomerTagAssignment(
 export function readAdminCustomerTagCreate(
   request: Request
 ): Effect.Effect<AdminCustomerTagCreateInput, AdminCustomerFormError> {
-  return readForm(request, TagCreateFormSchema, form => {
+  return readForm(request, TagCreateSchema, form => {
     const rawDescription = form.get('description')?.trim();
     return {
       email: form.get('email'),

@@ -34,8 +34,13 @@ const timestampColumns = new Set([
 
 /** Older D1 rows store Unix milliseconds as PostgreSQL text. Better Auth expects date strings. */
 export function normalizePostgresTimestamp<Value>(value: Value, column: string): Value | string {
-  if (timestampColumns.has(column) && isString(value) && /^\d{13}$/.test(value)) {
-    return new Date(Number(value)).toISOString();
+  if (timestampColumns.has(column)) {
+    if (value instanceof Date) {
+      return Number.isNaN(value.getTime()) ? value : value.toISOString();
+    }
+    if (isString(value) && /^\d{13}$/.test(value)) {
+      return new Date(Number(value)).toISOString();
+    }
   }
   return value;
 }
@@ -45,7 +50,8 @@ interface PreparedQuery {
   readonly params: SqlParam[];
 }
 
-const tableInfo = /^\s*PRAGMA\s+table_info\s*\(\s*"((?:[^"]|"")*)"\s*\)\s*;?\s*$/i;
+const tableInfo =
+  /^\s*PRAGMA\s+table_info\s*\(\s*(?:"((?:[^"]|"")*)"|'((?:[^']|'')*)'|([A-Za-z_][A-Za-z0-9_]*))\s*\)\s*;?\s*$/i;
 const postgresTableInfo = `
   SELECT a.attnum - 1 AS cid,
          a.attname AS name,
@@ -61,6 +67,31 @@ const postgresTableInfo = `
   ORDER BY a.attnum
 `;
 
+const RE_INSERT_OR_IGNORE = /INSERT\s+OR\s+IGNORE\s+INTO(?![A-Za-z0-9_$])/iuy;
+const RE_UNIXEPOCH_SUBSEC = /unixepoch\s*\(\s*'subsec'\s*\)/iuy;
+const RE_UNIXEPOCH = /unixepoch\s*\(\s*\)/iuy;
+const RE_DATE_CALL = /date\s*\(/iuy;
+const RE_AS_REAL = /AS\s+REAL(?![A-Za-z0-9_$])/iuy;
+const RE_ON_CONFLICT = /ON\s+CONFLICT(?![A-Za-z0-9_$])/iuy;
+const RE_RETURNING = /RETURNING(?![A-Za-z0-9_$])/iuy;
+
+function matchSticky(pattern: RegExp, input: string, index: number): RegExpExecArray | null {
+  pattern.lastIndex = index;
+  return pattern.exec(input);
+}
+
+function finalizeStatement(
+  stmt: string,
+  insertOrIgnore: boolean,
+  hasOnConflict: boolean,
+  lastCodeEnd: number,
+  returningCodeEnd: number | null
+): string {
+  if (!insertOrIgnore || hasOnConflict) return stmt;
+  const insertAt = returningCodeEnd ?? lastCodeEnd;
+  return `${stmt.slice(0, insertAt)} ON CONFLICT DO NOTHING${stmt.slice(insertAt)}`;
+}
+
 /**
  * Translates the SQLite/D1 SQL syntax used by omg-web into PostgreSQL SQL
  * compatible with the sqlite_date/datetime/julianday/json_extract/strftime
@@ -68,47 +99,205 @@ const postgresTableInfo = `
  */
 export function translateD1SqlToPostgres(input: string, params: SqlParam[] = []): PreparedQuery {
   // Better Auth falls back to this D1 query to validate the real auth tables.
-  const table = tableInfo.exec(input)?.[1];
-  if (table !== undefined) {
-    return { sql: postgresTableInfo, params: [table.replaceAll('""', '"')] };
+  const tableMatch = tableInfo.exec(input);
+  if (tableMatch !== null) {
+    const table =
+      tableMatch[1] !== undefined
+        ? tableMatch[1].replaceAll('""', '"')
+        : tableMatch[2] !== undefined
+          ? tableMatch[2].replaceAll("''", "'")
+          : (tableMatch[3] ?? '');
+    return { sql: postgresTableInfo, params: [table] };
   }
 
-  let idx = 0;
-  let out = '';
-  let inSingle = false;
+  let paramIdx = 0;
+  let result = '';
+  let stmt = '';
+  let parenDepth = 0;
+  let stmtStarted = false;
+  let insertOrIgnore = false;
+  let hasOnConflict = false;
+  let lastCodeEnd = 0;
+  let returningCodeEnd: number | null = null;
 
-  for (let i = 0; i < input.length; i++) {
+  for (let i = 0; i < input.length;) {
     const ch = input[i] ?? '';
-    if (ch === "'") {
-      out += ch;
-      if (inSingle && input[i + 1] === "'") {
-        out += "'";
-        i++;
-      } else {
-        inSingle = !inSingle;
+
+    if (ch === "'" || ch === '"') {
+      let end = i + 1;
+      while (end < input.length) {
+        if (input[end] === ch) {
+          if (input[end + 1] === ch) {
+            end += 2;
+            continue;
+          }
+          end += 1;
+          break;
+        }
+        end += 1;
       }
+      stmt += input.slice(i, end);
+      lastCodeEnd = stmt.length;
+      stmtStarted = true;
+      i = end;
       continue;
     }
-    if (!inSingle && ch === '?') {
-      out += `$${++idx}`;
+
+    if (ch === '-' && input[i + 1] === '-') {
+      const nl = input.indexOf('\n', i + 2);
+      const end = nl === -1 ? input.length : nl + 1;
+      stmt += input.slice(i, end);
+      i = end;
       continue;
     }
-    out += ch;
-  }
 
-  out = out.replace(/\bdate\s*\(/gi, 'sqlite_date(');
-  out = out.replace(/\bAS\s+REAL\b/gi, 'AS DOUBLE PRECISION');
-  out = out.replace(/\bunixepoch\('subsec'\)/gi, 'EXTRACT(EPOCH FROM statement_timestamp())');
-  out = out.replace(/\bunixepoch\(\)/gi, 'FLOOR(EXTRACT(EPOCH FROM statement_timestamp()))');
-
-  if (/^\s*INSERT\s+OR\s+IGNORE\s+INTO\b/i.test(out)) {
-    out = out.replace(/^\s*INSERT\s+OR\s+IGNORE\s+INTO\b/i, 'INSERT INTO');
-    if (!/\bON\s+CONFLICT\b/i.test(out)) {
-      out = out.replace(/;?\s*$/, ' ON CONFLICT DO NOTHING');
+    if (ch === '/' && input[i + 1] === '*') {
+      let depth = 1;
+      let end = i + 2;
+      while (end < input.length && depth > 0) {
+        if (input[end] === '/' && input[end + 1] === '*') {
+          depth += 1;
+          end += 2;
+        } else if (input[end] === '*' && input[end + 1] === '/') {
+          depth -= 1;
+          end += 2;
+        } else {
+          end += 1;
+        }
+      }
+      stmt += input.slice(i, end);
+      i = end;
+      continue;
     }
+
+    if (/\s/u.test(ch)) {
+      stmt += ch;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ';' && parenDepth === 0) {
+      result += finalizeStatement(
+        stmt,
+        insertOrIgnore,
+        hasOnConflict,
+        lastCodeEnd,
+        returningCodeEnd
+      );
+      result += ';';
+      stmt = '';
+      stmtStarted = false;
+      insertOrIgnore = false;
+      hasOnConflict = false;
+      lastCodeEnd = 0;
+      returningCodeEnd = null;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '(') {
+      parenDepth += 1;
+      stmt += ch;
+      lastCodeEnd = stmt.length;
+      stmtStarted = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ')') {
+      parenDepth = Math.max(0, parenDepth - 1);
+      stmt += ch;
+      lastCodeEnd = stmt.length;
+      stmtStarted = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '?') {
+      stmt += `$${++paramIdx}`;
+      lastCodeEnd = stmt.length;
+      stmtStarted = true;
+      i += 1;
+      continue;
+    }
+
+    const prev = i > 0 ? (input[i - 1] ?? '') : '';
+    if (!/[A-Za-z0-9_$]/u.test(prev) && /[A-Za-z_$]/u.test(ch)) {
+      if (!stmtStarted && parenDepth === 0) {
+        const ignoreMatch = matchSticky(RE_INSERT_OR_IGNORE, input, i);
+        if (ignoreMatch !== null) {
+          stmt += 'INSERT INTO';
+          lastCodeEnd = stmt.length;
+          stmtStarted = true;
+          insertOrIgnore = true;
+          i += ignoreMatch[0].length;
+          continue;
+        }
+      }
+
+      const subsecMatch = matchSticky(RE_UNIXEPOCH_SUBSEC, input, i);
+      if (subsecMatch !== null) {
+        stmt += 'EXTRACT(EPOCH FROM statement_timestamp())';
+        lastCodeEnd = stmt.length;
+        stmtStarted = true;
+        i += subsecMatch[0].length;
+        continue;
+      }
+
+      const unixMatch = matchSticky(RE_UNIXEPOCH, input, i);
+      if (unixMatch !== null) {
+        stmt += 'FLOOR(EXTRACT(EPOCH FROM statement_timestamp()))';
+        lastCodeEnd = stmt.length;
+        stmtStarted = true;
+        i += unixMatch[0].length;
+        continue;
+      }
+
+      const dateMatch = matchSticky(RE_DATE_CALL, input, i);
+      if (dateMatch !== null) {
+        stmt += 'sqlite_date(';
+        parenDepth += 1;
+        lastCodeEnd = stmt.length;
+        stmtStarted = true;
+        i += dateMatch[0].length;
+        continue;
+      }
+
+      const realMatch = matchSticky(RE_AS_REAL, input, i);
+      if (realMatch !== null) {
+        stmt += 'AS DOUBLE PRECISION';
+        lastCodeEnd = stmt.length;
+        stmtStarted = true;
+        i += realMatch[0].length;
+        continue;
+      }
+
+      if (parenDepth === 0 && insertOrIgnore) {
+        const conflictMatch = matchSticky(RE_ON_CONFLICT, input, i);
+        if (conflictMatch !== null) {
+          hasOnConflict = true;
+          stmt += conflictMatch[0];
+          lastCodeEnd = stmt.length;
+          stmtStarted = true;
+          i += conflictMatch[0].length;
+          continue;
+        }
+
+        const returningMatch = matchSticky(RE_RETURNING, input, i);
+        if (returningMatch !== null && returningCodeEnd === null) {
+          returningCodeEnd = lastCodeEnd;
+        }
+      }
+    }
+
+    stmt += ch;
+    lastCodeEnd = stmt.length;
+    stmtStarted = true;
+    i += 1;
   }
 
-  return { sql: out, params };
+  result += finalizeStatement(stmt, insertOrIgnore, hasOnConflict, lastCodeEnd, returningCodeEnd);
+  return { sql: result, params };
 }
 
 function buildD1Meta(changes: number, rowsRead: number): D1Meta & Record<string, number | boolean> {
@@ -127,8 +316,16 @@ function normalizeParams(values: readonly unknown[]): SqlParam[] {
   return values.map(v => {
     if (v === undefined || v === null) return null;
     if (isBoolean(v)) return v ? 1 : 0;
+    if (v instanceof Date) {
+      if (Number.isNaN(v.getTime())) throw new RangeError('Invalid Date SQL parameter');
+      return v.toISOString();
+    }
     if (v instanceof ArrayBuffer) return new Uint8Array(v);
-    if (isString(v) || isNumber(v) || v instanceof Uint8Array) return v;
+    if (isString(v) || v instanceof Uint8Array) return v;
+    if (isNumber(v)) {
+      if (!Number.isFinite(v)) throw new RangeError('Non-finite number SQL parameter');
+      return v;
+    }
     return String(v);
   });
 }
@@ -287,7 +484,7 @@ export function createPgD1(connectionString: string, tags?: PgQueryTags): PgD1Ha
     batch: session.batch,
     async exec(query: string): Promise<D1ExecResult> {
       const translated = translateD1SqlToPostgres(query);
-      await client.unsafe(translated.sql, translated.params);
+      await client.unsafe(translated.sql + commentSuffix, translated.params);
       return { count: 1, duration: 0 };
     },
     withSession(): D1DatabaseSession {

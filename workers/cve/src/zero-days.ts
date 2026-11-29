@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { cveId, recordDetails } from './advisories.ts';
-import { advisoryJson, UpstreamError } from './sources.ts';
+import { advisoryJson, readLimitedText, UpstreamError } from './sources.ts';
 import { packageFeedSchema } from './package-advisories.ts';
 import { publisherFeedStatus, vendorFeedStatus, vendorSignal } from './vendor-signals.ts';
 
@@ -8,7 +8,7 @@ export const projectZero = 'https://projectzero.google/0day.html';
 
 const cveIdentity = Schema.String.pipe(Schema.pattern(cveId));
 const observation = Schema.NullOr(Schema.String);
-export const zeroDay = Schema.Struct({
+const zeroDay = Schema.Struct({
   id: cveIdentity,
   product: Schema.String,
   patched: observation,
@@ -79,7 +79,7 @@ const vendorDisclosures: readonly ZeroDay[] = [
   },
 ];
 
-export interface Candidate extends ZeroDay {
+interface Candidate extends ZeroDay {
   order: string;
   year?: number;
 }
@@ -167,29 +167,11 @@ async function rowsFor(year: number) {
     tq: 'select A,B,C,F,G,H',
   }).toString();
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(4_000) });
-  if (
-    !response.ok ||
-    !response.headers.get('content-type')?.startsWith('text/csv') ||
-    !response.body
-  ) {
+  if (!response.ok || !response.headers.get('content-type')?.startsWith('text/csv')) {
+    await response.body?.cancel();
     throw new Error('Project Zero export unavailable');
   }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let csv = '';
-  let bytes = 0;
-  try {
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) return readTracker(csv + decoder.decode()).map(entry => ({ ...entry, year }));
-      bytes += value.byteLength;
-      if (bytes > maxBytes) throw new Error('Project Zero export too large');
-      csv += decoder.decode(value, { stream: true });
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-    reader.releaseLock();
-  }
+  return readTracker(await readLimitedText(response, maxBytes)).map(entry => ({ ...entry, year }));
 }
 
 export async function loadEvidence(now: Date): Promise<readonly EvidenceFeed[]> {
