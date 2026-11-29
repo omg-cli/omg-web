@@ -77,7 +77,7 @@ async function loadFirehoseResponse(request: Request, env: Env): Promise<Respons
         duration_ms,
         created_at
       FROM analytics_events
-      ${since ? 'WHERE created_at > ?' : ''}
+      ${since ? 'WHERE created_at >= ?' : ''}
       ORDER BY created_at DESC LIMIT ?`);
     const { results } = since
       ? await statement.bind(since, limit).all()

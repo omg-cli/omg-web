@@ -22,7 +22,7 @@ const Count = Schema.Number.check(Schema.makeFilter(value => Number.isFinite(val
 const Text = Schema.String.check(Schema.isMaxLength(256));
 const NonEmptyText = Text.check(Schema.isMinLength(1));
 const OptionalText = Schema.NullOr(Text);
-const FIREHOSE_SINCE_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/u;
+const FIREHOSE_SINCE_PATTERN = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}$/u;
 const PAGE_SIZE = 25;
 
 const AuditSchema = Schema.Struct({
