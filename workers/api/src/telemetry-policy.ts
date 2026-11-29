@@ -56,7 +56,9 @@ export function resolveTelemetryIngestion(
           `SELECT l.id, l.customer_id, c.telemetry_opt_out
            FROM licenses l
            JOIN customers c ON c.id = l.customer_id
-           WHERE l.license_key = ? AND l.status = 'active'`
+           WHERE l.license_key = ?
+             AND l.status = 'active'
+             AND (l.expires_at IS NULL OR julianday(l.expires_at) > julianday('now'))`
         )
         .bind(licenseKey)
         .first(),
