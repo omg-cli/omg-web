@@ -186,7 +186,11 @@ export function readAdminCustomerTagCreate(
           description: rawDescription,
         }),
     };
-  });
+  }).pipe(
+    Effect.map(({ email, name, color, description }) =>
+      description === undefined ? { email, name, color } : { email, name, color, description }
+    )
+  );
 }
 
 /** Decode an explicitly confirmed delegated Billing Portal request. */
