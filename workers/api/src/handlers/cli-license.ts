@@ -84,129 +84,105 @@ async function loadCliLicense(
   }
 }
 
-/** Return the bounded machine roster consumed by `omg team members` and `omg fleet status`. */
-export async function handleCliTeamMembers(request: Request, env: Env): Promise<Response> {
-  const license = await loadCliLicense(request, env, TEAM_TIERS);
+async function handleCliList<S extends Schema.Schema.AnyNoContext, R>(
+  request: Request,
+  env: Env,
+  options: {
+    readonly allowedTiers: ReadonlySet<string>;
+    readonly sql: string;
+    readonly bindId: (license: CliLicenseContext) => string;
+    readonly schema: S;
+    readonly invalidMessage: string;
+    readonly project: (row: Schema.Schema.Type<S>) => R;
+  }
+): Promise<Response> {
+  const license = await loadCliLicense(request, env, options.allowedTiers);
   if (license instanceof Response) {
     return license;
   }
 
   try {
-    const result = await env.DB.prepare(
-      `SELECT
+    const result = await env.DB.prepare(options.sql)
+      .bind(options.bindId(license), CLI_RESULT_LIMIT)
+      .all();
+    const decoded = await Effect.runPromiseExit(
+      decodeExtraRowArray(options.schema, options.invalidMessage, result.results)
+    );
+    if (Exit.isFailure(decoded)) {
+      return errorResponse('License service unavailable', 500);
+    }
+
+    return jsonResponse(decoded.value.map(options.project));
+  } catch (cause: unknown) {
+    reportError('CLI license service failure', cause);
+    return errorResponse('License service unavailable', 503);
+  }
+}
+
+/** Return the bounded machine roster consumed by `omg team members` and `omg fleet status`. */
+export function handleCliTeamMembers(request: Request, env: Env): Promise<Response> {
+  return handleCliList(request, env, {
+    allowedTiers: TEAM_TIERS,
+    sql: `SELECT
          id, machine_id, hostname, os, arch, omg_version,
          user_name, user_email, is_active, first_seen_at, last_seen_at
        FROM machines
        WHERE license_id = ?
        ORDER BY last_seen_at DESC
-       LIMIT ?`
-    )
-      .bind(license.licenseId, CLI_RESULT_LIMIT)
-      .all();
-    const decoded = await Effect.runPromiseExit(
-      decodeExtraRowArray(
-        TeamMemberMachineRowSchema,
-        'CLI team member rows have an invalid shape',
-        result.results
-      )
-    );
-    if (Exit.isFailure(decoded)) {
-      return errorResponse('License service unavailable', 500);
-    }
-
-    return jsonResponse(
-      decoded.value.map(member => ({
-        machine_id: member.machine_id,
-        hostname: member.hostname,
-        os: member.os,
-        arch: member.arch,
-        omg_version: member.omg_version,
-        last_seen_at: member.last_seen_at,
-        is_active: member.is_active === 1,
-      }))
-    );
-  } catch (cause: unknown) {
-    reportError('CLI license service failure', cause);
-    return errorResponse('License service unavailable', 503);
-  }
+       LIMIT ?`,
+    bindId: license => license.licenseId,
+    schema: TeamMemberMachineRowSchema,
+    invalidMessage: 'CLI team member rows have an invalid shape',
+    project: member => ({
+      machine_id: member.machine_id,
+      hostname: member.hostname,
+      os: member.os,
+      arch: member.arch,
+      omg_version: member.omg_version,
+      last_seen_at: member.last_seen_at,
+      is_active: member.is_active === 1,
+    }),
+  });
 }
 
 /** Return enterprise policy rules without internal identifiers or stored values. */
-export async function handleCliPolicies(request: Request, env: Env): Promise<Response> {
-  const license = await loadCliLicense(request, env, ENTERPRISE_TIERS);
-  if (license instanceof Response) {
-    return license;
-  }
-
-  try {
-    const result = await env.DB.prepare(
-      `SELECT id, scope, rule, value, enforced, created_at
+export function handleCliPolicies(request: Request, env: Env): Promise<Response> {
+  return handleCliList(request, env, {
+    allowedTiers: ENTERPRISE_TIERS,
+    sql: `SELECT id, scope, rule, value, enforced, created_at
        FROM policies
        WHERE license_id = ?
        ORDER BY scope, rule
-       LIMIT ?`
-    )
-      .bind(license.licenseId, CLI_RESULT_LIMIT)
-      .all();
-    const decoded = await Effect.runPromiseExit(
-      decodeExtraRowArray(PolicyRowSchema, 'CLI policy rows have an invalid shape', result.results)
-    );
-    if (Exit.isFailure(decoded)) {
-      return errorResponse('License service unavailable', 500);
-    }
-
-    return jsonResponse(
-      decoded.value.map(policy => ({
-        scope: policy.scope,
-        rule: policy.rule,
-        enforced: policy.enforced === 1,
-      }))
-    );
-  } catch (cause: unknown) {
-    reportError('CLI license service failure', cause);
-    return errorResponse('License service unavailable', 503);
-  }
+       LIMIT ?`,
+    bindId: license => license.licenseId,
+    schema: PolicyRowSchema,
+    invalidMessage: 'CLI policy rows have an invalid shape',
+    project: policy => ({
+      scope: policy.scope,
+      rule: policy.rule,
+      enforced: policy.enforced === 1,
+    }),
+  });
 }
 
 /** Return the bounded audit trail owned by the active license customer. */
-export async function handleCliAuditLog(request: Request, env: Env): Promise<Response> {
-  const license = await loadCliLicense(request, env, TEAM_TIERS);
-  if (license instanceof Response) {
-    return license;
-  }
-
-  try {
-    const result = await env.DB.prepare(
-      `SELECT id, action, resource_type, resource_id, ip_address, created_at
+export function handleCliAuditLog(request: Request, env: Env): Promise<Response> {
+  return handleCliList(request, env, {
+    allowedTiers: TEAM_TIERS,
+    sql: `SELECT id, action, resource_type, resource_id, ip_address, created_at
        FROM audit_log
        WHERE customer_id = ?
        ORDER BY created_at DESC
-       LIMIT ?`
-    )
-      .bind(license.customerId, CLI_RESULT_LIMIT)
-      .all();
-    const decoded = await Effect.runPromiseExit(
-      decodeExtraRowArray(
-        DashboardAuditLogRowSchema,
-        'CLI audit rows have an invalid shape',
-        result.results
-      )
-    );
-    if (Exit.isFailure(decoded)) {
-      return errorResponse('License service unavailable', 500);
-    }
-
-    return jsonResponse(
-      decoded.value.map(entry => ({
-        action: entry.action,
-        resource_type: entry.resource_type ?? null,
-        resource_id: entry.resource_id ?? null,
-        ip_address: entry.ip_address ?? null,
-        created_at: entry.created_at,
-      }))
-    );
-  } catch (cause: unknown) {
-    reportError('CLI license service failure', cause);
-    return errorResponse('License service unavailable', 503);
-  }
+       LIMIT ?`,
+    bindId: license => license.customerId,
+    schema: DashboardAuditLogRowSchema,
+    invalidMessage: 'CLI audit rows have an invalid shape',
+    project: entry => ({
+      action: entry.action,
+      resource_type: entry.resource_type ?? null,
+      resource_id: entry.resource_id ?? null,
+      ip_address: entry.ip_address ?? null,
+      created_at: entry.created_at,
+    }),
+  });
 }

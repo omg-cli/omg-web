@@ -2,6 +2,7 @@
 
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
+import { createRowDecoders } from './primitives';
 
 /** A failure decoding a Stripe API payload. */
 export class StripeParseError extends Error {
@@ -12,10 +13,6 @@ export class StripeParseError extends Error {
   ) {
     super(reason);
   }
-}
-
-function mapParseError(reason: string) {
-  return (cause: unknown): StripeParseError => new StripeParseError(reason, cause);
 }
 
 const StripeErrorDiagnosticSchema = Schema.String.pipe(Schema.maxLength(128));
@@ -179,21 +176,8 @@ const StripeWebhookEventSchema = Schema.Struct({
 });
 export type StripeWebhookEvent = Schema.Schema.Type<typeof StripeWebhookEventSchema>;
 
-/**
- * Decode an untrusted Stripe JSON payload.
- *
- * @param schema - Item schema.
- * @param reason - Parse error reason.
- * @param value - Untrusted payload from the bounded provider-response reader.
- * @returns The typed payload, or `StripeParseError`.
- */
-export function decodeStripeJson<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string,
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-): Effect.Effect<Schema.Schema.Type<S>, StripeParseError> {
-  return Schema.decodeUnknown(schema)(value).pipe(Effect.mapError(mapParseError(reason)));
-}
+/** Decode an untrusted Stripe JSON payload, or fail with `StripeParseError`. */
+export const { decodeRow: decodeStripeJson } = createRowDecoders(StripeParseError);
 
 /**
  * Decode a signed Stripe webhook body.
