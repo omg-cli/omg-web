@@ -102,7 +102,7 @@ Do not add `omg.latham.cloud` yet. Its Custom Domain still belongs to `omg-site`
 After approval, deploy the production Website resource:
 
 ```bash
-npm run release:production -- --target site --ci-run RUN_ID --deploy
+gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=site -f ci_run=RUN_ID -f publish=true
 ```
 
 Verify these requests before changing the API Worker:
@@ -122,7 +122,7 @@ The API commit changes Stripe return URLs, CORS, invitation URL validation, and 
 After approval, deploy `omg-saas` through the production release gate.
 
 ```bash
-npm run release:production -- --target api --ci-run RUN_ID --deploy
+gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=api -f ci_run=RUN_ID -f publish=true
 ```
 
 Verify GitHub statistics, checkout creation, the billing portal return URL, organization invitation delivery, and the Service Binding paths from the new domain.

@@ -69,6 +69,24 @@ export function assertProductionCi(run, jobs, revision) {
   assert.equal(steps[0].conclusion, 'success', 'PostgreSQL test step did not pass');
 }
 
+export function assertProductionWorkflow(env, revision) {
+  assert.equal(
+    env.GITHUB_ACTIONS,
+    'true',
+    'Start the Production release workflow in GitHub Actions'
+  );
+  assert.equal(env.GITHUB_REPOSITORY, repository, 'Unexpected production release repository');
+  assert.equal(env.GITHUB_REF, 'refs/heads/main', 'Production must run from main');
+  assert.equal(
+    env.GITHUB_WORKFLOW_REF,
+    `${repository}/.github/workflows/production.yml@refs/heads/main`,
+    'Unexpected production release workflow'
+  );
+  assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch', 'Production requires a manual dispatch');
+  assert.equal(env.GITHUB_SHA, revision, 'Workflow SHA differs from the checkout');
+  assert.ok(env.CLOUDFLARE_API_TOKEN?.trim(), 'Missing the production environment token');
+}
+
 export function activeVersion(deployments) {
   assert.ok(Array.isArray(deployments) && deployments.length > 0, 'No deployment receipt');
   for (const deployment of deployments) {

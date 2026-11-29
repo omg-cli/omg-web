@@ -57,6 +57,7 @@ const repositoryConfigFiles = [
   '.gitattributes',
   '.github/CODEOWNERS',
   '.github/workflows/ci.yml',
+  '.github/workflows/production.yml',
   '.gitignore',
   'CONTRIBUTING.md',
   'README.md',

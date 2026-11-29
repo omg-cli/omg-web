@@ -65,26 +65,41 @@ responsible for the release window.
 
 ## Production promotion
 
-After staging acceptance, check out the commit to release and use the run ID of its
-successful main-branch CI. The production command verifies the candidate SHA,
-the current CI attempt, and successful execution of the PostgreSQL integration
-step before upload and promotion. A release builds from a temporary export of
-the verified Git commit.
+After staging acceptance, use the CI run ID for the commit at the tip of `main`
+when dispatching [Production release](https://github.com/omg-cli/omg-web/actions/workflows/production.yml).
+The workflow verifies the checkout SHA, current CI attempt, and successful
+PostgreSQL integration step before starting the job with access to the
+`production` environment. The release builds from a temporary export of that commit
+and checks CI again before upload and promotion.
 
 ```bash
 # Verify CI only, or add --dry-run to build and package the verified source.
 npm run release:production -- --target api --ci-run RUN_ID
 npm run release:production -- --target site --ci-run RUN_ID --dry-run
 
+# Check the production credential and Worker bindings without promoting a version.
+gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=api -f ci_run=RUN_ID
+
 # Promote a single Worker after the production release is approved.
-npm run release:production -- --target api --ci-run RUN_ID --deploy
-npm run release:production -- --target site --ci-run RUN_ID --deploy
+gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=api -f ci_run=RUN_ID -f publish=true
+gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=site -f ci_run=RUN_ID -f publish=true
 ```
 
-The API and site packages' `npm run deploy` commands use this gate and take
-`-- --ci-run RUN_ID`. The production command tags the uploaded Worker version
-with the full Git SHA, verifies its PostgreSQL bindings, and routes traffic to
-that version ID. Keep the output containing the new and previous version IDs.
+Keep the account-owned Cloudflare Editor token in the GitHub `production`
+environment as `CLOUDFLARE_API_TOKEN`, scoped to the two existing production Workers.
+The environment admits only the `main` branch. The release command tags the uploaded
+Worker version with the full Git SHA, verifies its PostgreSQL bindings, and routes
+traffic to that version ID. Keep the run output with the new and previous version IDs.
+
+### Emergency rollback
+
+The Cloudflare account owner uses direct access for incidents. In the affected
+Worker's Deployments page, select the previously healthy version from the
+release output and roll it back. Verify that `/health` reports that version ID,
+check `/health/scheduled` for the API, and record the incident, reason, operator,
+versions, and verification result. Cloudflare grants rollback and deploy through
+the same Editor role, so owner access remains an emergency privilege. Worker
+rollback restores the version and its bindings. Data recovery is a separate procedure.
 
 Production promotion requires GitHub sign-in, authenticated account behavior,
 session isolation and operational acceptance in staging. Paid purchase/webhook
@@ -98,5 +113,6 @@ through their separate release procedure. See the
 
 References: [GitHub checkout behavior for pull requests](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request),
 [GitHub CI attempt jobs](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt),
+[Cloudflare Workers roles](https://developers.cloudflare.com/workers/authorization/workers/),
 [Cloudflare versions and deployments](https://developers.cloudflare.com/workers/versions-and-deployments/),
 and [rollback limitations](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
