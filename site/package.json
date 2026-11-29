@@ -18,7 +18,7 @@
     "check:docs": "node tools/check-docs-freshness.mjs && npm run check:docs:source",
     "check:docs:source": "node tools/check-upstream-review.mjs",
     "seo:indexnow": "node tools/indexnow.mjs",
-    "deploy": "npm run build:check && wrangler deploy --config wrangler.production.jsonc --keep-vars",
+    "deploy": "node ../tools/release/production.mjs --target site --deploy",
     "destroy": "node alchemy.environment.mjs destroy",
     "dev": "node alchemy.environment.mjs dev",
     "dev:e2e": "vite dev --host 127.0.0.1 --port 4173",

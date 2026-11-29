@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "node ../../tools/release/production.mjs --target api --deploy",
     "check:migrations": "node tools/check-migrations.mjs",
     "db:create": "wrangler d1 create omg-platform",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",

@@ -48,6 +48,27 @@ export function assertCi(run, jobs, revision) {
   }
 }
 
+export function assertProductionCi(run, jobs, revision) {
+  assert.equal(run.head_branch, 'main', 'Production requires CI from main');
+  assert.ok(
+    run.event === 'push' || run.event === 'workflow_dispatch',
+    'Production requires a main push or dispatch CI run'
+  );
+  assertCi(run, jobs, revision);
+  const postgres = jobs.find(job => job.name === 'postgres-integration');
+  assert.equal(postgres.run_id, run.id, 'PostgreSQL job belongs to a different CI run');
+  assert.equal(
+    postgres.run_attempt,
+    run.run_attempt,
+    'PostgreSQL job belongs to a different CI attempt'
+  );
+  assert.equal(postgres.head_sha, revision, 'PostgreSQL job source revision differs');
+  assert.equal(postgres.status, 'completed', 'PostgreSQL job is not complete');
+  const steps = postgres.steps.filter(step => step.name === 'Run npm run test:postgres');
+  assert.equal(steps.length, 1, 'Expected one PostgreSQL test step');
+  assert.equal(steps[0].conclusion, 'success', 'PostgreSQL test step did not pass');
+}
+
 export function activeVersion(deployments) {
   assert.ok(Array.isArray(deployments) && deployments.length > 0, 'No deployment receipt');
   for (const deployment of deployments) {
