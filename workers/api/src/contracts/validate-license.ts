@@ -1,9 +1,9 @@
 // Boundary parser internals decode untrusted license-validation JSON and D1 rows.
 
-import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import { D1Number, NullableStringSchema } from '../../../../shared/d1-rows';
 import { LicenseKey } from './license-key';
+import { createRowDecoders } from './primitives';
 
 /** A failure decoding a validate-license payload or D1 row. */
 export class ValidateLicenseParseError extends Error {
@@ -87,11 +87,6 @@ export const LicenseUsageRowSchema = Schema.Struct({
 });
 export type LicenseUsageRow = Schema.Schema.Type<typeof LicenseUsageRowSchema>;
 
-function mapParseError(reason: string) {
-  return (cause: unknown): ValidateLicenseParseError =>
-    new ValidateLicenseParseError(reason, cause);
-}
-
 function nonempty(value: string | null | undefined): string | null {
   if (value === undefined || value === null || value.length === 0) {
     return null;
@@ -124,40 +119,5 @@ export function toValidateLicenseRequest(
   };
 }
 
-/**
- * Decode a D1 row against a schema.
- *
- * @param schema - Row schema.
- * @param reason - Parse error reason.
- * @param value - The D1 result.
- * @returns The typed row, or `ValidateLicenseParseError`.
- */
-export function decodeRow<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string,
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-): Effect.Effect<Schema.Schema.Type<S>, ValidateLicenseParseError> {
-  return Schema.decodeUnknown(schema)(value).pipe(Effect.mapError(mapParseError(reason)));
-}
-
-/**
- * Decode a D1 `.all().results` array against an item schema.
- *
- * @param schema - Item schema.
- * @param reason - Parse error reason.
- * @param value - The `results` array, which may be missing.
- * @returns Typed items, or `ValidateLicenseParseError`.
- */
-export function decodeRowArray<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string,
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-): Effect.Effect<ReadonlyArray<Schema.Schema.Type<S>>, ValidateLicenseParseError> {
-  if (value === undefined || value === null) {
-    return Effect.succeed([]);
-  }
-  if (!Array.isArray(value)) {
-    return Effect.fail(new ValidateLicenseParseError(reason));
-  }
-  return Effect.forEach(value, row => decodeRow(schema, reason, row));
-}
+/** Decode a single D1 row or `.all().results` array into typed values, or fail with `ValidateLicenseParseError`. */
+export const { decodeRow, decodeRowArray } = createRowDecoders(ValidateLicenseParseError);

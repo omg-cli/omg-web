@@ -579,6 +579,11 @@ export async function bootstrapOrganization(
         .bind(organizationId, createdAt, identity.id, identity.sessionToken),
     ]);
   } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    const postgresConflict = cause instanceof Error && 'code' in cause && cause.code === '23505';
+    if (postgresConflict || message.includes('UNIQUE constraint failed')) {
+      throw new OrganizationBootstrapConflict();
+    }
     throw new OrganizationBootstrapUnavailable(cause);
   }
 }

@@ -101,45 +101,25 @@ import {
 } from './handlers/privacy';
 import { normalizeLicensingPath, resolveLicensingRoute } from '../../../shared/licensing-routes';
 
-function badgeResponse(message: string): Response {
-  return new Response(
-    JSON.stringify({
-      schemaVersion: 1,
-      label: 'installs',
-      message,
-      color: 'blue',
-    }),
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        // Install totals change slowly and tolerate brief staleness; SWR lets
-        // caches serve the previous count while revalidating instead of
-        // blocking on the D1 COUNT(DISTINCT) behind every expired entry.
-        'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
-        ...corsHeaders,
-      },
-    }
-  );
-}
+// Install totals change slowly and tolerate brief staleness; SWR lets
+// caches serve the previous count while revalidating instead of
+// blocking on the D1 COUNT(DISTINCT) behind every expired entry.
+const BADGE_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
 
-function unavailableBadgeResponse(): Response {
-  return new Response(
-    JSON.stringify({
-      schemaVersion: 1,
-      label: 'installs',
-      message: 'unavailable',
-      color: 'lightgrey',
-    }),
-    {
-      status: 503,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-        ...corsHeaders,
-      },
-    }
-  );
+function badgeResponse(
+  message: string,
+  color: 'blue' | 'lightgrey' = 'blue',
+  status = 200,
+  cacheControl = BADGE_CACHE_CONTROL
+): Response {
+  return new Response(JSON.stringify({ schemaVersion: 1, label: 'installs', message, color }), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': cacheControl,
+      ...corsHeaders,
+    },
+  });
 }
 
 async function handleInstallsBadge(env: Env): Promise<Response> {
@@ -154,12 +134,12 @@ async function handleInstallsBadge(env: Env): Promise<Response> {
     );
     if (badgeLookup._tag !== 'present') {
       Sentry.captureMessage('Installs badge row is unavailable or has an invalid shape');
-      return unavailableBadgeResponse();
+      return badgeResponse('unavailable', 'lightgrey', 503, 'no-store');
     }
     return badgeResponse(badgeLookup.value.total.toLocaleString());
   } catch (error: unknown) {
     Sentry.captureException(error);
-    return unavailableBadgeResponse();
+    return badgeResponse('unavailable', 'lightgrey', 503, 'no-store');
   }
 }
 
@@ -199,13 +179,6 @@ function handleAdminCustomerTagsRoute(
   }
 }
 
-/**
- * Deny non-admin sessions, otherwise delegate to `handler`.
- *
- * Denied attempts are logged (path only — query strings can carry PII such as
- * search terms) so repeated probing of admin surfaces is detectable in Worker
- * logs even when Sentry is unconfigured.
- */
 async function rateLimitTokenKey(request: Request): Promise<string> {
   const token = getAuthToken(request);
   return token === null || token.length === 0 || token.length > 256
@@ -226,6 +199,13 @@ async function enforceSessionRouteRateLimit(request: Request, env: Env): Promise
   return enforceRateLimit(env.API_RATE_LIMITER, `session_token:${tokenKey}`);
 }
 
+/**
+ * Deny non-admin sessions, otherwise delegate to `handler`.
+ *
+ * Denied attempts are logged (path only — query strings can carry PII such as
+ * search terms) so repeated probing of admin surfaces is detectable in Worker
+ * logs even when Sentry is unconfigured.
+ */
 async function adminGated(
   request: Request,
   env: Env,

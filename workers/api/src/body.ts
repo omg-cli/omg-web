@@ -44,6 +44,7 @@ async function readBoundedUtf8Body(
 ): Promise<string> {
   const declaredLength = Number(headers.get('Content-Length') ?? '0');
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
+    await body?.cancel().catch(() => undefined);
     throw new BoundedBodyReadError('Body exceeds the maximum allowed size');
   }
 

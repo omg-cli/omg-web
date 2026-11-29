@@ -450,6 +450,7 @@ export function verifyTurnstile(
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formData,
+          signal: AbortSignal.timeout(8_000),
         }),
       catch: cause => new TurnstileVerificationUnavailable(cause),
     });

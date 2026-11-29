@@ -118,17 +118,33 @@ export class AdminLiveFeed {
     this.#timer = setTimeout(() => void this.#refresh(), delay);
   }
 
+  #nextDelayMs = POLL_INTERVAL_MS;
+
   async #refresh(): Promise<void> {
     this.state = 'refreshing';
     const controller = new AbortController();
     this.#controller = controller;
     const url = new URL('/admin/live/events/', window.location.origin);
+    const newestCreatedAt = this.events[0]?.createdAt.replace(' ', 'T');
+    if (newestCreatedAt) {
+      url.searchParams.set('since', newestCreatedAt);
+    }
+    let shouldContinue = true;
+    let rateLimited = false;
     try {
       const response = await fetch(url, {
         credentials: 'same-origin',
         headers: { Accept: 'application/json' },
         signal: controller.signal,
       });
+      if (response.status === 401 || response.status === 403) {
+        shouldContinue = false;
+        throw new Error('Live feed session unauthorized');
+      }
+      if (response.status === 429) {
+        rateLimited = true;
+        throw new Error('Live feed rate limited');
+      }
       if (!response.ok) throw new Error('Live feed request rejected');
       const decoded = await Effect.runPromiseExit(decodeLivePayloadResponse(response));
       if (Exit.isFailure(decoded)) throw new LiveResponseInvalid();
@@ -146,13 +162,20 @@ export class AdminLiveFeed {
         .slice(0, EVENT_LIMIT);
       this.refreshedAt = decoded.value.refreshedAt;
       this.state = 'current';
+      this.#nextDelayMs = POLL_INTERVAL_MS;
     } catch {
-      if (!controller.signal.aborted && !this.#stopped && this.#controller === controller)
+      if (!controller.signal.aborted && !this.#stopped && this.#controller === controller) {
         this.state = 'unavailable';
+        this.#nextDelayMs = rateLimited
+          ? Math.min(this.#nextDelayMs * 2, 60_000)
+          : POLL_INTERVAL_MS;
+      }
     } finally {
       if (this.#controller === controller) {
         this.#controller = null;
-        this.#schedule(POLL_INTERVAL_MS);
+        if (shouldContinue) {
+          this.#schedule(this.#nextDelayMs);
+        }
       }
     }
   }

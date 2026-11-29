@@ -11,6 +11,7 @@ export class SignupView {
   pending = $state(false);
 
   async github(): Promise<void> {
+    if (this.pending) return;
     this.pending = true;
     this.error = '';
     this.error = await githubSignInError(

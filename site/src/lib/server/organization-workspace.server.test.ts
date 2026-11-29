@@ -321,6 +321,7 @@ describe('resolveOrganizationMembersState', () => {
 describe('organization D1 boundary', () => {
   function database(options: {
     readonly activeOrganizationRow?: object | null;
+    readonly batchError?: Error;
     readonly entitlementRows: ReadonlyArray<object>;
     readonly fail?: boolean;
     readonly invitationRows?: ReadonlyArray<object>;
@@ -335,6 +336,7 @@ describe('organization D1 boundary', () => {
     const db: OrganizationDatabase = {
       batch: async (statements: Array<OrganizationStatement>) => {
         if (options.fail === true) throw new Error('database unavailable');
+        if (options.batchError !== undefined) throw options.batchError;
         batchSize = statements.length;
         return [];
       },
@@ -460,6 +462,24 @@ describe('organization D1 boundary', () => {
         slug: 'acme-engineering',
       })
     ).rejects.toMatchObject({ _tag: 'OrganizationBootstrapUnavailable' });
+  });
+
+  it('reports a PostgreSQL uniqueness violation during bootstrap as a conflict', async () => {
+    const fixture = database({
+      entitlementRows: [
+        { customerId: 'private-customer-id', maxSeats: 8, status: 'active', tier: 'team' },
+      ],
+      batchError: Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+      }),
+    });
+
+    await expect(
+      bootstrapOrganization(VERIFIED_IDENTITY, fixture.db, {
+        name: 'Acme Engineering',
+        slug: 'acme-engineering',
+      })
+    ).rejects.toBeInstanceOf(OrganizationBootstrapConflict);
   });
 
   it('loads a browser-safe workspace state from parameterized D1 rows', async () => {

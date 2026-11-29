@@ -153,7 +153,12 @@ export function forwardSiteAnalytics(
 ): Effect.Effect<number, SiteAnalyticsRejected> {
   return Effect.tryPromise({
     try: async () => {
-      if (!request.headers.get('Content-Type')?.startsWith('application/json')) {
+      const contentType = request.headers
+        .get('Content-Type')
+        ?.split(';', 1)[0]
+        ?.trim()
+        .toLowerCase();
+      if (contentType !== 'application/json') {
         throw new SiteAnalyticsRejected(400);
       }
       const text = await readBoundedText(request, REQUEST_LIMIT, 413, 400);
@@ -173,7 +178,10 @@ export function forwardSiteAnalytics(
           body: JSON.stringify(payload),
         })
       );
-      if (!response.ok) throw new SiteAnalyticsRejected(503);
+      if (!response.ok) {
+        await response.body?.cancel();
+        throw new SiteAnalyticsRejected(503);
+      }
       const responseText = await readBoundedText(response, RESPONSE_LIMIT, 503, 503);
       let responseJson: unknown;
       try {

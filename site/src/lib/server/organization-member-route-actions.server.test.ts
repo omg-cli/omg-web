@@ -80,7 +80,7 @@ function database(options: MemberDatabaseOptions = {}): AuthEnvironment['DB'] {
           if (sql.includes('created_at AS "createdAt"')) {
             return { createdAt: options.recentSessionAt ?? TRANSFER_NOW.getTime() };
           }
-          if (sql.includes('COALESCE')) {
+          if (sql.startsWith('SELECT COALESCE(')) {
             return { organizationId: 'organization-1' };
           }
           if (sql.includes('billing_customer_id')) {

@@ -151,6 +151,7 @@ function createStripePromotion(
           'Stripe-Version': '2026-07-29.dahlia',
         },
         body,
+        signal: AbortSignal.timeout(10_000),
       });
       return Effect.runPromise(
         decodeBoundedJsonResponse(response, MAX_STRIPE_PROMOTION_RESPONSE_BYTES)

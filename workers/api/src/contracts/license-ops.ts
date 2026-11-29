@@ -1,8 +1,7 @@
 // Boundary parser internals decode license lookup, usage reports, and analytics batches.
 
-import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
-import { OptionalCount, OptionalDurationMs } from './primitives';
+import { OptionalCount, OptionalDurationMs, createRowDecoders } from './primitives';
 import { LicenseKey } from './license-key';
 
 /** A failure decoding a license-ops payload or D1 row. */
@@ -104,22 +103,5 @@ export const PublicLicenseRowSchema = Schema.Struct({
   used_machines: Schema.Number,
 });
 
-function mapParseError(reason: string) {
-  return (cause: unknown): LicenseOpsParseError => new LicenseOpsParseError(reason, cause);
-}
-
-/**
- * Decode a D1 row against a schema.
- *
- * @param schema - Row schema.
- * @param reason - Parse error reason.
- * @param value - The D1 result.
- * @returns The typed row, or `LicenseOpsParseError`.
- */
-export function decodeLicenseOpsRow<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string,
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-): Effect.Effect<Schema.Schema.Type<S>, LicenseOpsParseError> {
-  return Schema.decodeUnknown(schema)(value).pipe(Effect.mapError(mapParseError(reason)));
-}
+/** Decode a D1 row against a schema, or fail with `LicenseOpsParseError`. */
+export const { decodeRow: decodeLicenseOpsRow } = createRowDecoders(LicenseOpsParseError);

@@ -76,21 +76,28 @@
     }).format(new Date(date));
   }
   onMount(() => {
-    const refresh = () => {
+    let active = true;
+    let lastRefreshAt = Date.now();
+    const refresh = (force: boolean) => {
       if (document.visibilityState !== 'visible') return;
+      const now = Date.now();
+      if (!force && now - lastRefreshAt < 60_000) return;
+      lastRefreshAt = now;
       void invalidate('omg:security-updates')
         .then(() => {
-          refreshFailed = false;
+          if (active) refreshFailed = false;
         })
         .catch(() => {
-          refreshFailed = true;
+          if (active) refreshFailed = true;
         });
     };
-    const timer = window.setInterval(refresh, 300_000);
-    document.addEventListener('visibilitychange', refresh);
+    const onVisibilityChange = () => refresh(false);
+    const timer = window.setInterval(() => refresh(true), 300_000);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      active = false;
       window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   });
 </script>
