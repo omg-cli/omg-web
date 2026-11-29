@@ -125,7 +125,7 @@ export class AdminLiveFeed {
     const controller = new AbortController();
     this.#controller = controller;
     const url = new URL('/admin/live/events/', window.location.origin);
-    const newestCreatedAt = this.events[0]?.createdAt;
+    const newestCreatedAt = this.events[0]?.createdAt.replace(' ', 'T');
     if (newestCreatedAt) {
       url.searchParams.set('since', newestCreatedAt);
     }

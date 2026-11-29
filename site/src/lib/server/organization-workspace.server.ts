@@ -580,7 +580,8 @@ export async function bootstrapOrganization(
     ]);
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : String(cause);
-    if (message.includes('UNIQUE') || message.includes('23505')) {
+    const postgresConflict = cause instanceof Error && 'code' in cause && cause.code === '23505';
+    if (postgresConflict || message.includes('UNIQUE constraint failed')) {
       throw new OrganizationBootstrapConflict();
     }
     throw new OrganizationBootstrapUnavailable(cause);
