@@ -77,7 +77,7 @@ Record unavailable live credentials as unverified evidence. A skipped test is no
 Deploy the reviewed commit:
 
 ```bash
-npm run deploy --prefix site -- --stage shadow --yes
+npm run release:staging -- --ci-run RUN_ID --output /absolute/path/to/new-release --deploy
 ```
 
 Run the external public suite against the emitted URL. Run the authenticated suites when credentials exist.
@@ -102,7 +102,7 @@ Do not add `omg.latham.cloud` yet. Its Custom Domain still belongs to `omg-site`
 After approval, deploy the production Website resource:
 
 ```bash
-npm run deploy --prefix site -- --stage prod --yes
+npm run release:production -- --target site --ci-run RUN_ID --deploy
 ```
 
 Verify these requests before changing the API Worker:
@@ -119,7 +119,11 @@ Verify these requests before changing the API Worker:
 
 The API commit changes Stripe return URLs, CORS, invitation URL validation, and the analytics hash domain to `getomg.xyz`.
 
-After approval, deploy `omg-saas` with its existing Wrangler workflow. Do not run D1 migrations.
+After approval, deploy `omg-saas` through the production release gate.
+
+```bash
+npm run release:production -- --target api --ci-run RUN_ID --deploy
+```
 
 Verify GitHub statistics, checkout creation, the billing portal return URL, organization invitation delivery, and the Service Binding paths from the new domain.
 

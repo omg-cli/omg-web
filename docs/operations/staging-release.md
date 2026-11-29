@@ -63,17 +63,40 @@ Worker rollback does not restore database writes. Remote-state checks detect
 observed drift but are not a distributed deployment lock. Keep one operator
 responsible for the release window.
 
-This command only publishes staging. Production promotion still requires the
-actual GitHub sign-in, authenticated account behavior, session isolation and
-operational acceptance for the candidate, followed by a reviewed production
-deployment. Paid purchase/webhook and CLI license activation are deferred to the
-future paid-tier launch; their code and tests remain intact. That launch requires
+## Production promotion
+
+After staging acceptance, check out the commit to release and use the run ID of its
+successful main-branch CI. The production command verifies the candidate SHA,
+the current CI attempt, and successful execution of the PostgreSQL integration
+step before upload and promotion. A release builds from a temporary export of
+the verified Git commit.
+
+```bash
+# Verify CI only, or add --dry-run to build and package the verified source.
+npm run release:production -- --target api --ci-run RUN_ID
+npm run release:production -- --target site --ci-run RUN_ID --dry-run
+
+# Promote a single Worker after the production release is approved.
+npm run release:production -- --target api --ci-run RUN_ID --deploy
+npm run release:production -- --target site --ci-run RUN_ID --deploy
+```
+
+The API and site packages' `npm run deploy` commands use this gate and take
+`-- --ci-run RUN_ID`. The production command tags the uploaded Worker version
+with the full Git SHA, verifies its PostgreSQL bindings, and routes traffic to
+that version ID. Keep the output containing the new and previous version IDs.
+
+Production promotion requires GitHub sign-in, authenticated account behavior,
+session isolation and operational acceptance in staging. Paid purchase/webhook
+and CLI license activation are deferred to the future paid-tier launch.
+That launch requires
 explicitly enabling billing, verified Stripe test configuration, and separate
-purchase/webhook/license acceptance before promotion. This command does not apply
-database migrations or publish production. See the
+purchase/webhook/license acceptance before promotion. Run database migrations
+through their separate release procedure. See the
 [current staging state](./cloudflare-staging.md) and
 [D1 recovery drill](./d1-recovery-drill.md).
 
 References: [GitHub checkout behavior for pull requests](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request),
+[GitHub CI attempt jobs](https://docs.github.com/en/rest/actions/workflow-jobs#list-jobs-for-a-workflow-run-attempt),
 [Cloudflare versions and deployments](https://developers.cloudflare.com/workers/versions-and-deployments/),
 and [rollback limitations](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/).
