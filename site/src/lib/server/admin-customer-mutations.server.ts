@@ -153,8 +153,10 @@ export function createAdminCustomerNote(
 ): Effect.Effect<void, AdminCustomerMutationError> {
   return Effect.gen(function* () {
     const safeInput = yield* parseLicensingInput(NoteCreateSchema, input, 'CRM note is invalid');
-    const session = yield* loadAdminServiceSession(identity, env);
-    const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
+    const [session, customerId] = yield* Effect.all(
+      [loadAdminServiceSession(identity, env), resolveAdminCustomerId(safeInput.email, env)],
+      { concurrency: 'unbounded' }
+    );
     yield* sendPrivateWorkerPayload(
       env,
       session,
@@ -175,8 +177,10 @@ export function deleteAdminCustomerNote(
 ): Effect.Effect<void, AdminCustomerMutationError> {
   return Effect.gen(function* () {
     const safeInput = yield* parseLicensingInput(NoteDeleteSchema, input, 'CRM note is invalid');
-    const session = yield* loadAdminServiceSession(identity, env);
-    const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
+    const [session, customerId] = yield* Effect.all(
+      [loadAdminServiceSession(identity, env), resolveAdminCustomerId(safeInput.email, env)],
+      { concurrency: 'unbounded' }
+    );
     const noteId = yield* resolveNoteId(env, customerId, safeInput.content, safeInput.createdAt);
     const query = new URLSearchParams({ noteId }).toString();
     yield* requestPrivateWorkerPayload(
@@ -203,9 +207,14 @@ export function changeAdminCustomerTag(
       input,
       'CRM tag assignment is invalid'
     );
-    const session = yield* loadAdminServiceSession(identity, env);
-    const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
-    const tagId = yield* resolveTagId(env, safeInput.tagName);
+    const [session, customerId, tagId] = yield* Effect.all(
+      [
+        loadAdminServiceSession(identity, env),
+        resolveAdminCustomerId(safeInput.email, env),
+        resolveTagId(env, safeInput.tagName),
+      ],
+      { concurrency: 'unbounded' }
+    );
     if (safeInput.intent === 'assign') {
       yield* sendPrivateWorkerPayload(
         env,
