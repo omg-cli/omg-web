@@ -248,7 +248,7 @@ export async function handleTrackEvent(request: Request, env: Env): Promise<Resp
              session_id = excluded.session_id,
              page_path = excluded.page_path,
              last_seen_at = excluded.last_seen_at,
-             page_count = page_count + excluded.page_count`
+             page_count = site_analytics_realtime.page_count + excluded.page_count`
         ).bind(
           visitorId,
           realtime.sessionId,

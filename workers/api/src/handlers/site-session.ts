@@ -16,7 +16,7 @@ import {
   requireInternalRequest,
 } from '../internal-rate-limit';
 
-/** D1 was unavailable or returned an unreadable row during site-session minting. */
+/** The database was unavailable or returned an unreadable row during site-session minting. */
 class CustomerStoreUnavailable extends Error {
   readonly _tag = 'CustomerStoreUnavailable';
   constructor(
@@ -144,7 +144,7 @@ function mintSiteSession(
       env.DB.prepare(
         `INSERT INTO sessions (id, customer_id, token, token_hash, expires_at)
          VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT DO UPDATE SET expires_at = excluded.expires_at`
+         ON CONFLICT (token) DO UPDATE SET expires_at = excluded.expires_at`
       )
         .bind(sessionId, customer.id, tokenHash, tokenHash, expiresAt)
         .run()
