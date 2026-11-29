@@ -31,7 +31,7 @@ JOIN auth_session AS session
 JOIN auth_member AS actor
   ON actor.organization_id = invitation.organization_id
   AND actor.user_id = ?
-WHERE invitation.organization_id = COALESCE(
+WHERE invitation.organization_id = IFNULL(
   session.active_organization_id,
   (SELECT organization_id FROM auth_member WHERE user_id = ? ORDER BY created_at, id LIMIT 1)
 )
