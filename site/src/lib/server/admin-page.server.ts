@@ -3,24 +3,33 @@ import { Cause, Exit, Option } from 'effect';
 import { loadAccountIdentity } from './account-dashboard.server';
 import { AdminOverviewForbidden } from './licensing-service.server';
 
-interface AdminPageEvent {
+interface AccountPageEvent {
   readonly platform: App.Platform | undefined;
   readonly request: Request;
   readonly url: URL;
-  readonly setHeaders: (headers: Record<string, string>) => void;
+  readonly setHeaders?: (headers: Record<string, string>) => void;
 }
 
-/** Establish one private verified operator context before loading a capability. */
-export async function requireAdminPageContext(event: AdminPageEvent) {
-  event.setHeaders({ 'Cache-Control': 'private, no-store' });
+/** Establish one private verified account context before loading a capability. */
+export async function requireAccountPageContext(
+  event: AccountPageEvent,
+  unavailableMessage: string
+) {
+  event.setHeaders?.({ 'Cache-Control': 'private, no-store' });
   if (event.platform === undefined) {
-    error(503, 'Admin service unavailable');
+    error(503, unavailableMessage);
   }
   const identity = await loadAccountIdentity(event);
   if (identity === null) {
     redirect(302, '/login/');
   }
-  return { env: event.platform.env, identity: identity.user };
+  return { env: event.platform.env, identity };
+}
+
+/** Establish one private verified operator context before loading a capability. */
+export async function requireAdminPageContext(event: AccountPageEvent) {
+  const { env, identity } = await requireAccountPageContext(event, 'Admin service unavailable');
+  return { env, identity: identity.user };
 }
 
 /** Map a typed admin service exit without exposing transport or persistence details. */

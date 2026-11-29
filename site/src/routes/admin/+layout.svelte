@@ -130,6 +130,96 @@
     min-width: 0;
   }
 
+  .admin-stage :global(:where(.workspace)) {
+    width: min(calc(100% - clamp(2rem, 4vw, 5rem)), 96rem);
+    margin-inline: auto;
+    padding-block: clamp(2rem, 4vw, 4rem) 6rem;
+  }
+
+  .admin-stage :global(:where(.page-header:has(> div))) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem;
+    align-items: end;
+    justify-content: space-between;
+  }
+
+  .admin-stage
+    :global(:where(.page-header p, .page-header span, .panel > header span, .table-scroll th)) {
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    text-transform: uppercase;
+  }
+
+  .admin-stage :global(:where(.page-header h1)) {
+    max-width: 12ch;
+    margin: 0.55rem 0 0.8rem;
+    font-family: var(--font-display);
+    font-size: clamp(2.6rem, 6vw, 5.5rem);
+    letter-spacing: -0.07em;
+    line-height: 0.9;
+  }
+
+  .admin-stage :global(:where(.panel-grid)) {
+    display: grid;
+    gap: 1rem;
+  }
+
+  .admin-stage :global(:where(.panel)) {
+    margin-top: 1rem;
+    border: 1px solid var(--rule-strong);
+    background: var(--paper-raised);
+  }
+
+  .admin-stage :global(:where(.panel > header)) {
+    display: flex;
+    gap: 1rem;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 1rem 1.2rem;
+    border-bottom: 1px solid var(--rule-strong);
+  }
+
+  .admin-stage :global(:where(.panel > header h2)) {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    letter-spacing: -0.04em;
+  }
+
+  .admin-stage :global(:where(.table-scroll)) {
+    overflow-x: auto;
+  }
+
+  .admin-stage :global(:where(.table-scroll table)) {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  .admin-stage :global(:where(.table-scroll th, .table-scroll td)) {
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .admin-stage :global(:where(.table-scroll td)) {
+    font-size: 0.76rem;
+  }
+
+  .admin-stage :global(:where(.empty)) {
+    margin: 0;
+    padding: 1.3rem 1.2rem;
+    color: var(--ink-muted);
+    font-size: 0.78rem;
+  }
+
+  @media (min-width: 52rem) {
+    .admin-stage :global(:where(.panel-grid)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
   @media (min-width: 64rem) {
     .admin-console {
       display: grid;
