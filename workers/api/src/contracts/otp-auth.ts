@@ -1,8 +1,8 @@
 // Boundary parser internals decode untrusted JSON and D1 rows into branded OTP auth types.
 
-import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import { CustomerId, EmailAddress, SessionToken } from '../../../../shared/site-session';
+import { createRowDecoders } from './primitives';
 
 export { CustomerId, EmailAddress, SessionToken };
 
@@ -75,36 +75,12 @@ const AuthCustomerRowSchema = Schema.Struct({
 });
 export type AuthCustomerRow = Schema.Schema.Type<typeof AuthCustomerRowSchema>;
 
-function mapParseError(reason: string) {
-  return (cause: unknown): AuthParseError => new AuthParseError(reason, cause);
-}
+const { decodeRow } = createRowDecoders(AuthParseError);
 
-/** Decode one D1 row against its schema into a typed value, or fail with `AuthParseError`. */
-function decodeRow<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string
-): (
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-) => Effect.Effect<Schema.Schema.Type<S>, AuthParseError> {
-  const decode = Schema.decodeUnknown(schema);
-  return value => Effect.mapError(decode(value), mapParseError(reason));
-}
+/** Decode a D1 OTP row selected for verification, or fail with `AuthParseError`. */
+export const decodeAuthCodeRow = (value: Schema.Schema.Encoded<Schema.Schema.Any>) =>
+  decodeRow(AuthCodeRowSchema, 'Auth code row has an invalid shape', value);
 
-/**
- * Decode a D1 OTP row selected for verification.
- *
- * @param value - The D1 `.first()` result.
- * @returns The typed OTP row, or `AuthParseError`.
- */
-export const decodeAuthCodeRow = decodeRow(AuthCodeRowSchema, 'Auth code row has an invalid shape');
-
-/**
- * Decode a D1 customer row used while creating a session.
- *
- * @param value - The D1 `.first()` result.
- * @returns The typed customer row, or `AuthParseError`.
- */
-export const decodeAuthCustomerRow = decodeRow(
-  AuthCustomerRowSchema,
-  'Customer row has an invalid shape'
-);
+/** Decode a D1 customer row used while creating a session, or fail with `AuthParseError`. */
+export const decodeAuthCustomerRow = (value: Schema.Schema.Encoded<Schema.Schema.Any>) =>
+  decodeRow(AuthCustomerRowSchema, 'Customer row has an invalid shape', value);

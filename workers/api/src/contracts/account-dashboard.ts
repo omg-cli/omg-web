@@ -1,8 +1,8 @@
 // Boundary parser internals decode D1 rows and the Worker account dashboard payload.
 
-import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import { D1Number } from '../../../../shared/d1-rows';
+import { createRowDecoders } from './primitives';
 
 /** A failure decoding a Worker account dashboard payload or D1 row. */
 export class AccountDashboardParseError extends Error {
@@ -124,45 +124,5 @@ export const DistinctCountRowSchema = Schema.Struct({
   count: D1Number,
 });
 
-function mapParseError(reason: string) {
-  return (cause: unknown): AccountDashboardParseError =>
-    new AccountDashboardParseError(reason, cause);
-}
-
-/**
- * Decode a D1 `.all().results` array against an item schema.
- *
- * @param schema - Item schema.
- * @param reason - Parse error reason.
- * @param value - The `results` array, which may be missing.
- * @returns Typed items, or `AccountDashboardParseError`.
- */
-export function decodeRowArray<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string,
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-): Effect.Effect<ReadonlyArray<Schema.Schema.Type<S>>, AccountDashboardParseError> {
-  if (value === undefined || value === null) {
-    return Effect.succeed([]);
-  }
-  if (!Array.isArray(value)) {
-    return Effect.fail(new AccountDashboardParseError(reason));
-  }
-  return Effect.forEach(value, row => decodeRow(schema, reason, row));
-}
-
-/**
- * Decode a single D1 row.
- *
- * @param schema - Row schema.
- * @param reason - Parse error reason.
- * @param value - The `.first()` result.
- * @returns The typed row, or `AccountDashboardParseError`.
- */
-export function decodeRow<S extends Schema.Schema.AnyNoContext>(
-  schema: S,
-  reason: string,
-  value: Schema.Schema.Encoded<Schema.Schema.Any>
-): Effect.Effect<Schema.Schema.Type<S>, AccountDashboardParseError> {
-  return Schema.decodeUnknown(schema)(value).pipe(Effect.mapError(mapParseError(reason)));
-}
+/** Decode a single D1 row or `.all().results` array into typed values, or fail with `AccountDashboardParseError`. */
+export const { decodeRow, decodeRowArray } = createRowDecoders(AccountDashboardParseError);
