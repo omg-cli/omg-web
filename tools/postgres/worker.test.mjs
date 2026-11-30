@@ -257,7 +257,7 @@ test('the adapter reads table metadata and rolls back a failed batch', async () 
 test('counts live publications and searches current stored advisory evidence', async () => {
   await pg`CREATE TABLE public.source_record (
     id text PRIMARY KEY, source text NOT NULL, state text NOT NULL, published_at text,
-    modified_at text NOT NULL DEFAULT '2026-11-30T16:15:00.000Z', payload_jsonb jsonb
+    modified_at text NOT NULL DEFAULT '2026-11-30T16:15:00.000Z', payload_jsonb jsonb, payload_raw text
   )`;
   await pg`
     INSERT INTO public.source_record (id, source, state, published_at)
@@ -285,10 +285,14 @@ test('counts live publications and searches current stored advisory evidence', a
     );
     await pg.unsafe(sql);
   }
-  await pg`INSERT INTO public.source_record (id, source, state, published_at, payload_jsonb)
-    VALUES ('CVE-2026-12345', 'cve', 'PUBLISHED', '2026-11-29T16:20:00.000Z', ${pg.json({
-      containers: { cna: { affected: [{ vendor: 'Example', product: 'vuln%_widget' }] } },
-    })})`;
+  const payload = JSON.stringify({
+    containers: { cna: { affected: [{ vendor: 'Example', product: 'vuln%_widget' }] } },
+  });
+  await pg`INSERT INTO public.source_record (id, source, state, published_at, payload_jsonb, payload_raw)
+    VALUES
+    ('CVE-2026-12345', 'cve', 'PUBLISHED', '2026-11-29T16:20:00.000Z', ${pg.json(payload)}, ${payload}),
+    ('CVE-2026-12346', 'cve', 'PUBLISHED', '2026-11-29T16:20:00.000Z', NULL, 'malformed fixture'),
+    ('CVE-2026-12347', 'cve', 'PUBLISHED', '2026-11-29T16:20:00.000Z', NULL, ${payload})`;
   await pg`INSERT INTO public.cve_package_advisory (
     id, cve_id, kind, advisory_url, published_at, updated_at, observed_at, packages
   ) VALUES (
@@ -303,6 +307,7 @@ test('counts live publications and searches current stored advisory evidence', a
     new Date('2026-11-30T16:25:00.000Z')
   );
   assert.deepEqual(matches.cves, [
+    { id: 'CVE-2026-12347', title: 'vuln%_widget', modifiedAt: '2026-11-30T16:15:00.000Z' },
     { id: 'CVE-2026-12345', title: 'vuln%_widget', modifiedAt: '2026-11-30T16:15:00.000Z' },
   ]);
   assert.deepEqual(

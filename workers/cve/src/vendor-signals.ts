@@ -38,6 +38,7 @@ export const publisherExploitation = Schema.Struct({
   advisoryUrl: Schema.String.pipe(Schema.startsWith('https://')),
   published: Schema.String,
   archived: Schema.Boolean,
+  originalExploitationReport: Schema.optional(Schema.Boolean),
   exploitedSince: Schema.optional(Schema.NullOr(Schema.String)),
 });
 

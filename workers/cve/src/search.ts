@@ -59,14 +59,18 @@ export async function searchCveInventory(
     // Apply the existing revision index before examining the CNA payload.
     const [cveSearch] = await transaction`
       WITH recent AS MATERIALIZED (
-        SELECT id, modified_at, payload_jsonb
+        SELECT id, modified_at, payload_jsonb, payload_raw
           FROM public.source_record
          WHERE source = 'cve' AND state = 'PUBLISHED'
            AND modified_at >= ${windowStart} AND modified_at <= ${asOf}
          ORDER BY modified_at DESC, id DESC
          LIMIT ${cveCandidateLimit + 1}
       ), candidates AS (
-        SELECT id, modified_at, payload_jsonb #> '{containers,cna}' AS cna
+        SELECT id, modified_at, coalesce(
+                 payload_jsonb #> '{containers,cna}',
+                 CASE WHEN payload_raw IS NOT NULL AND pg_input_is_valid(payload_raw, 'jsonb')
+                   THEN payload_raw::jsonb #> '{containers,cna}' END
+               ) AS cna
           FROM recent
          ORDER BY modified_at DESC, id DESC
          LIMIT ${cveCandidateLimit}

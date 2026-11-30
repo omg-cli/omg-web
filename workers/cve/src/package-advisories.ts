@@ -2,6 +2,8 @@ import { Schema } from 'effect';
 import { cveId } from './advisories.ts';
 import { discardResponseBody, readLimitedText } from './sources.ts';
 
+export const packageFeedLimit = 12;
+
 const githubApi = 'https://api.github.com/advisories';
 const githubAdvisory = 'https://github.com/advisories/';
 const ghsaId = Schema.String.pipe(Schema.pattern(/^GHSA-[a-z0-9]{4}(?:-[a-z0-9]{4}){2}$/u));
@@ -54,7 +56,7 @@ export function mergePackageFeeds(github: PackageFeed, osv: PackageFeed): Packag
   return {
     sources: [...github.sources, ...osv.sources],
     recent: (['malware', 'reviewed'] as const).flatMap(feedKind =>
-      ordered.filter(advisory => advisory.kind === feedKind).slice(0, 4)
+      ordered.filter(advisory => advisory.kind === feedKind)
     ),
   };
 }

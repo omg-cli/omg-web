@@ -98,7 +98,10 @@ export async function recentPublisherExploitation(sql: postgres.Sql) {
   return sql<(typeof publisherExploitation.Type & { provider: string })[]>`
     WITH latest AS (
       SELECT DISTINCT ON (provider, cve_id) provider, cve_id, advisory_url,
-             publisher_published_at, exploited_since
+             publisher_published_at, exploited_since,
+             coalesce(provider = ${chromeProvider} AND NOT baseline
+               AND first_exploitation_received_at = first_received_at
+               AND publisher_published_at = publisher_modified_at, false) AS initial
         FROM public.cve_vendor_signal
        WHERE reported_exploited
        ORDER BY provider, cve_id, publisher_published_at DESC, advisory_url
@@ -109,6 +112,7 @@ export async function recentPublisherExploitation(sql: postgres.Sql) {
     SELECT v.provider, v.cve_id AS id, v.advisory_url AS "advisoryUrl",
            to_char(v.publisher_published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS published,
            v.exploited_since::text AS "exploitedSince",
+           v.initial AS "originalExploitationReport",
            coalesce(r.state = 'PUBLISHED', false) AS archived
       FROM ranked v
       LEFT JOIN public.source_record r ON r.id=v.cve_id

@@ -1,14 +1,26 @@
 import { Schema } from 'effect';
-import { feedStatus, recentPage, recentPath } from './advisories.ts';
+import { cveId, feedStatus, recentPage, recentPath } from './advisories.ts';
 import { advisoryJson, discardResponseBody } from './sources.ts';
 import { cveInventory } from './inventory.ts';
-import { checkZeroDays, zeroDayView } from './zero-days.ts';
+import { checkZeroDays, watchedPublishers, zeroDayView } from './zero-days.ts';
+const clock = recentPage.fields.as_of;
+const indexObservation = Schema.Struct({
+  id: Schema.String.pipe(Schema.pattern(cveId)),
+  publishedAt: clock,
+  confirmedAt: clock,
+  source: Schema.optional(Schema.String),
+  sourceUrl: Schema.optional(Schema.String.pipe(Schema.startsWith('https://'))),
+});
+export type IndexObservation = typeof indexObservation.Type;
+
 export const dashboardSnapshot = Schema.Struct({
   version: Schema.String,
   status: Schema.NullOr(feedStatus),
   recent: Schema.NullOr(recentPage),
   inventory: Schema.optional(Schema.NullOr(cveInventory)),
   zeroDays: zeroDayView,
+  cveIndex: Schema.optional(Schema.NullOr(indexObservation)),
+  zeroDayIndex: Schema.optional(Schema.NullOr(indexObservation)),
 });
 export type DashboardSnapshot = typeof dashboardSnapshot.Type;
 
@@ -81,6 +93,23 @@ export function isIntakeEvent(trace: TailEvent) {
     event.response?.status === 200 &&
     publishingRoutes.has(new URL(event.request.url).pathname)
   );
+}
+
+function latestIndexObservation(
+  candidates: ReadonlyArray<Omit<IndexObservation, 'confirmedAt'>>,
+  previous: IndexObservation | null,
+  confirmedAt: string
+) {
+  let latest = previous;
+  for (const candidate of candidates) {
+    if (
+      candidate.publishedAt > confirmedAt ||
+      (latest && candidate.publishedAt <= latest.publishedAt)
+    )
+      continue;
+    latest = { ...candidate, confirmedAt };
+  }
+  return latest;
 }
 
 export class AdvisoryStream {
@@ -198,6 +227,8 @@ export class AdvisoryStream {
         recent: previous?.recent ?? null,
         inventory: previous?.inventory ?? null,
         zeroDays: previous?.zeroDays ?? emptyZeroDays,
+        cveIndex: previous?.cveIndex ?? null,
+        zeroDayIndex: previous?.zeroDayIndex ?? null,
       };
       const next = { ...fields, ...patch };
       if (patch.recent === null && previous?.recent)
@@ -207,6 +238,38 @@ export class AdvisoryStream {
           ...previous.status,
           feeds: previous.status.feeds.map(feed => ({ ...feed, fresh: false })),
         };
+      }
+      const confirmedAt = new Date().toISOString();
+      if (patch.recent) {
+        const observed = patch.recent.records.flatMap(record =>
+          record.state === 'PUBLISHED' &&
+          record.published_at === record.modified_at &&
+          record.fetched_at >= record.published_at &&
+          record.fetched_at <= confirmedAt
+            ? [{ id: record.id, publishedAt: record.published_at }]
+            : []
+        );
+        next.cveIndex = latestIndexObservation(observed, fields.cveIndex, confirmedAt);
+      }
+      if (patch.zeroDays?.current) {
+        const documented = new Set(patch.zeroDays.entries.map(entry => entry.id));
+        const observed = watchedPublishers(patch.zeroDays).flatMap(publisher =>
+          publisher.complete
+            ? (publisher.recentExploitation ?? []).flatMap(report =>
+                report.originalExploitationReport && documented.has(report.id)
+                  ? [
+                      {
+                        id: report.id,
+                        publishedAt: report.published,
+                        source: publisher.provider,
+                        sourceUrl: report.advisoryUrl,
+                      },
+                    ]
+                  : []
+              )
+            : []
+        );
+        next.zeroDayIndex = latestIndexObservation(observed, fields.zeroDayIndex, confirmedAt);
       }
       if (previous && JSON.stringify(fields) === JSON.stringify(next)) return null;
       const revision = crypto.randomUUID();

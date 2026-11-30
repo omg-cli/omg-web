@@ -2,6 +2,7 @@ import { Schema } from 'effect';
 import type postgres from 'postgres';
 import { reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
+import { packageFeedLimit } from './package-advisories.ts';
 import type { PackageFeed } from './package-advisories.ts';
 import { discardResponseBody, readLimitedText } from './sources.ts';
 
@@ -288,7 +289,7 @@ export async function osvPackageFeed(sql: postgres.Sql) {
              AND NOT EXISTS (SELECT 1 FROM public.cve_package_advisory ghsa
                               WHERE ghsa.id = osv.id AND ghsa.withdrawn_at IS NOT NULL)
            ORDER BY osv.published_at DESC, osv.id DESC
-           LIMIT 4
+           LIMIT ${packageFeedLimit}
         ) a
        ORDER BY a.published_at DESC, a.id DESC
     `,

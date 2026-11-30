@@ -2,6 +2,7 @@ import {
   advisoryOrigin,
   freshAt,
   lagMinutes,
+  publisherSummary,
   sampleMetrics,
   type EpssScore,
   type FeedStatus,
@@ -10,8 +11,8 @@ import {
   type Revision,
 } from './advisories.ts';
 import type { CveSearchResult } from './search.ts';
-import type { DashboardSnapshot } from './stream.ts';
-import type { PackageFeed } from './package-advisories.ts';
+import type { DashboardSnapshot, IndexObservation } from './stream.ts';
+import { packageFeedLimit, type PackageFeed } from './package-advisories.ts';
 import {
   projectZero,
   watchedPublishers,
@@ -324,6 +325,29 @@ function currentRevisions(snapshot: DashboardSnapshot | null, now: number) {
     : null;
 }
 
+function measuredDelay(sample: IndexObservation | null | undefined, now: number) {
+  if (!sample || !freshAt(sample.publishedAt, now, 24 * 60 * 60_000)) return '';
+  const seconds = Math.ceil(
+    (Date.parse(sample.confirmedAt) - Date.parse(sample.publishedAt)) / 1000
+  );
+  if (!Number.isFinite(seconds) || seconds < 0) return '';
+  const delay = seconds < 60 ? `${seconds} sec` : `${number.format(Math.ceil(seconds / 60))} min`;
+  const href = sample.sourceUrl ?? `/cves/${sample.id}`;
+  return `Within <strong>${delay}</strong> · <a class="text-link" href="${escape(href)}">${escape(sample.id)}</a>${sample.source ? ` · ${escape(sample.source)}` : ''} `;
+}
+
+function intakeDelay(snapshot: DashboardSnapshot | null, page: RecentPage | null, now: number) {
+  const cve = page ? measuredDelay(snapshot?.cveIndex, now) : '';
+  const zeroDays = snapshot?.zeroDays ?? null;
+  const zeroDay = currentZeroDays(zeroDays, now) ? measuredDelay(snapshot?.zeroDayIndex, now) : '';
+  return `<section class="intake-delay" id="intake-delay" aria-labelledby="intake-delay-title" data-live-region>
+<h2 id="intake-delay-title">Time to index</h2>
+<dl><div><dt>Latest measured CVE publication</dt><dd>${cve || 'No verified measurement in the last 24 hours'}</dd></div>
+<div><dt>Latest measured zero-day disclosure</dt><dd>${zeroDay || 'No comparable disclosure timestamp in the last 24 hours'}</dd></div></dl>
+<p>Each measurement ends when OMG confirms it can read the stored record. <a class="text-link" href="/sources#coverage">How install checks use advisories</a></p>
+</section>`;
+}
+
 function overview(snapshot: DashboardSnapshot | null, now: number) {
   const page = currentRevisions(snapshot, now);
   const reading = snapshot?.inventory;
@@ -333,6 +357,7 @@ function overview(snapshot: DashboardSnapshot | null, now: number) {
   return `<div class="overview-stats" id="intake-totals" data-live-region>
 ${inventory ? `<dl><div><dt>New CVEs in 24 hours</dt><dd>${number.format(inventory.published)}</dd></div><div><dt>Stored CVE records</dt><dd>${number.format(inventory.stored)}</dd></div></dl><p class="feed-time">Measured ${time(inventory.asOf, true)}</p>` : '<p class="notice">Live CVE counts are unavailable.</p>'}
 </div>
+${intakeDelay(snapshot, page, now)}
 <div class="advisory-columns">
 ${exploitation(feed, now)}
 <section class="advisory-group" id="recent">
@@ -455,11 +480,10 @@ ${
 }
 
 function packageAdvisories(feed: PackageFeed | undefined, now: number) {
-  const current =
+  const checked =
     feed?.sources.filter(
       source =>
-        checkState(source.checkedAt, source.complete, now, source.provider === 'OSV' ? 5 : 15) ===
-        'Current'
+        checkState(source.checkedAt, true, now, source.provider === 'OSV' ? 5 : 15) === 'Current'
     ) ?? [];
   const lists = [
     ['malware', 'Package malware'],
@@ -467,18 +491,21 @@ function packageAdvisories(feed: PackageFeed | undefined, now: number) {
   ] as const;
   return `<section class="section" id="package-advisories" data-live-region>
 <div class="section-heading"><div><h2>Package advisories</h2><p>Registry version ranges for recently reported vulnerabilities and malware, including reports without a CVE.</p></div></div>
+${checked.length < 4 || checked.some(source => !source.complete) ? '<p class="notice">Some package feeds are delayed or catching up. Results cover advisories received so far.</p>' : ''}
 <div class="package-advisory-grid">${lists
     .map(([kind, title]) => {
       const providers = new Set(
-        current.filter(source => source.kind === kind).map(source => source.provider ?? 'GitHub')
+        checked.filter(source => source.kind === kind).map(source => source.provider ?? 'GitHub')
       );
       const rows =
-        feed?.recent.filter(
-          row =>
-            row.kind === kind &&
-            providers.has(row.advisoryUrl.startsWith(githubAdvisories) ? 'GitHub' : 'OSV')
-        ) ?? [];
-      return `<div><h3>${title}</h3>${
+        feed?.recent
+          .filter(
+            row =>
+              row.kind === kind &&
+              providers.has(row.advisoryUrl.startsWith(githubAdvisories) ? 'GitHub' : 'OSV')
+          )
+          .slice(0, packageFeedLimit) ?? [];
+      return `<div><h3>${title}</h3>${rows.length ? `<p class="feed-time">Showing ${rows.length} newest advisories</p>` : ''}${
         rows.length
           ? `<ul class="evidence-list">${rows
               .map(({ id, cveId, advisoryUrl, publishedAt, packages }) => {
@@ -490,7 +517,7 @@ function packageAdvisories(feed: PackageFeed | undefined, now: number) {
       }</div>`;
     })
     .join('')}</div>
-<p class="section-note">This dashboard samples recent npm and PyPI records from <a href="https://google.github.io/osv.dev/data/">OSV</a> and tracks published <a href="https://github.com/github/advisory-database#license">GitHub advisories</a> from a seven-day starting window. See <a href="/sources#coverage">sources used during install reviews</a>.</p>
+<p class="section-note">Each list shows the newest received records. Search by package name for more results. This dashboard samples recent npm and PyPI records from <a href="https://google.github.io/osv.dev/data/">OSV</a> and tracks published <a href="https://github.com/github/advisory-database#license">GitHub advisories</a> from a seven-day starting window. See <a href="/sources#coverage">sources used during install reviews</a>.</p>
 </section>`;
 }
 
@@ -552,6 +579,7 @@ ${auditEvidence()}
 <h2>How intake is measured</h2>
 <p>Intake lag measures the time from a publisher’s revision timestamp to OMG’s receipt. The chart and lag statistics use the latest 100 stored revisions or fewer. The publication bar counts records whose publication and revision timestamps match.</p>
 <p>The live inventory counts records in the advisory store at the displayed time. The 24-hour total uses the publication date of records currently in the published state. The dashboard marks unavailable counts explicitly. Feed status shows when intake is catching up or a check failed.</p>
+<p>Time to index uses the first confirmed read of an initial CVE revision or a documented zero-day disclosure with an original publisher timestamp. It is an upper bound for that record. Install checks evaluate the affected version when a transaction is reviewed.</p>
 <p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. Recent records show the latest revision admitted for each CVE.</p>
 </section>`;
 }
@@ -636,6 +664,7 @@ export function detail(
 ) {
   const { provenance: record, kev, kev_complete: kevComplete, kev_checked_at: kevCheckedAt } = data;
   const kevCurrent = kevComplete && freshAt(kevCheckedAt ?? null, now);
+  const publisher = publisherSummary(data.payload_json, record.id);
   const state =
     record.state === 'PUBLISHED'
       ? 'Published'
@@ -649,7 +678,11 @@ export function detail(
     record.id,
     `/cves/${record.id}`,
     `<section class="subpage"><a class="text-link" href="/recent">← Recent CVE revisions</a>
-<h1>${record.id}</h1><p class="lede">Stored CVE Program record · ${state}</p>
+<h1>${record.id}</h1>
+<p class="feed-time">CVE Program · ${state}</p>
+${publisher?.title ? `<h2 class="record-title">${escape(publisher.title)}</h2>` : ''}
+${publisher?.description ? `<p class="record-description">${escape(publisher.description)}</p>` : ''}
+${publisher?.products.length ? `<p class="record-note">Publisher-listed products · ${publisher.products.map(escape).join(', ')}</p>` : ''}
 <dl class="metrics detail-metrics">${metricsCard('Publisher date', time(record.published_at), '')}${metricsCard('Publisher revision', time(record.modified_at), '')}
 ${metricsCard('Received by OMG', time(record.fetched_at), '')}${metricsCard('Intake lag', duration(lagMinutes(record)), '')}</dl>
 <div class="record-evidence">

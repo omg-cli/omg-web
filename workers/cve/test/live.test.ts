@@ -537,3 +537,50 @@ test('uses the stored inventory count without paginating the revision sample', a
   assert.match(expired, /Live CVE counts are unavailable/u);
   assert.doesNotMatch(expired, /429,403|1,542/u);
 });
+
+test('keeps the first confirmed CVE index time across repeated source reads', async t => {
+  const firstRead = new Date('2026-11-30T17:30:56.900Z');
+  t.mock.timers.enable({ apis: ['Date'], now: firstRead });
+  const { stream } = createMemoryStream({
+    EVIDENCE_ARCHIVE: { fetch: async () => new Response(null, { status: 404 }) },
+  });
+  const id = 'CVE-2026-137027';
+  const published = '2026-11-30T17:27:31.578Z';
+  const current = {
+    state: 'PUBLISHED',
+    published_at: published,
+    fetched_at: '2026-11-30T17:30:00.000Z',
+  };
+  t.mock.method(globalThis, 'fetch', async (url: URL) => {
+    if (url.pathname === '/v1/status') return new Response(null, { status: 503 });
+    return Response.json({
+      schema_version: 1,
+      as_of: new Date().toISOString(),
+      window_start: '2026-10-31T17:30:54.000Z',
+      checked_at: new Date().toISOString(),
+      complete: true,
+      next_cursor: null,
+      records: [
+        { ...current, id: 'CVE-2026-137028', modified_at: '2026-11-30T17:28:00.000Z' },
+        { ...current, id, modified_at: published },
+      ],
+    });
+  });
+  const request = new Request('https://dashboard-stream.internal/snapshot');
+  const snapshot = decodeSnapshot(await (await stream.fetch(request)).json());
+  assert.deepEqual(snapshot?.cveIndex, {
+    id,
+    publishedAt: published,
+    confirmedAt: firstRead.toISOString(),
+  });
+  const page = renderLive(snapshot, firstRead.getTime());
+  assert.match(page, /Within <strong>4 min<\/strong>/u);
+  assert.match(page, /No comparable disclosure timestamp/u);
+  t.mock.timers.tick(60_000);
+  await stream.alarm();
+  const rechecked = decodeSnapshot(await (await stream.fetch(request)).json());
+  assert.deepEqual(rechecked?.cveIndex, snapshot?.cveIndex);
+  const expired = renderLive(rechecked, firstRead.getTime() + 24 * 60 * 60_000);
+  assert.match(expired, /No verified measurement in the last 24 hours/u);
+  assert.doesNotMatch(expired, /Within <strong>/u);
+});
