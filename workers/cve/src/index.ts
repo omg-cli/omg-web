@@ -22,7 +22,16 @@ import {
   type EvidenceBinding,
   type TailEvent,
 } from './stream.ts';
-import { archive, detail, home, message, renderLive, searchPage, type LivePage } from './views.ts';
+import {
+  archive,
+  detail,
+  home,
+  matchingZeroDays,
+  message,
+  renderLive,
+  searchPage,
+  type LivePage,
+} from './views.ts';
 import { exploitationReport, type ExploitationReport } from './zero-days.ts';
 
 export { AdvisoryStream } from './stream.ts';
@@ -159,16 +168,20 @@ async function search(request: Request, url: URL, environment: DashboardEnvironm
         headers
       );
     }
-    const response = await environment.EVIDENCE_ARCHIVE?.fetch(
-      new Request(target, { signal: AbortSignal.timeout(6_000) })
-    );
+    const [response, snapshot] = await Promise.all([
+      environment.EVIDENCE_ARCHIVE?.fetch(
+        new Request(target, { signal: AbortSignal.timeout(6_000) })
+      ),
+      readSnapshot(environment),
+    ]);
     if (!response?.ok) {
       discardResponseBody(response);
       throw new Error('Search service unavailable');
     }
     const result = Schema.decodeUnknownSync(cveSearchResult)(await response.json());
     if (result.query !== query) throw new Error('Search query mismatch');
-    return html(searchPage(query, result));
+    const zeroDays = matchingZeroDays(snapshot?.zeroDays ?? null, query, Date.now());
+    return html(searchPage(query, { ...result, zeroDays }));
   } catch {
     return html(
       searchPage(query, undefined, 'Search is temporarily unavailable. Try again shortly.'),

@@ -245,6 +245,9 @@ button:hover {
 .search-results {
   margin-top: 0.65rem;
 }
+.search-zero-days {
+  grid-column: 1 / -1;
+}
 .group-link {
   display: inline-flex;
   align-items: center;

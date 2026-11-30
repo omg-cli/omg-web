@@ -71,7 +71,28 @@ test('routes keyword searches to fresh private evidence and CVE IDs to exact rec
     SEARCH_RATE_LIMIT: { limit: async () => ({ success: true }) },
     ASSETS: { fetch: async () => new Response(null) },
     ADVISORY_STREAM: {
-      getByName: () => ({ fetch: async () => Response.json(null) }),
+      getByName: () => ({
+        fetch: async () =>
+          Response.json({
+            version: 'current-evidence',
+            status: null,
+            recent: null,
+            zeroDays: {
+              checkedAt: new Date().toISOString(),
+              current: true,
+              entries: [
+                {
+                  id: 'CVE-2026-18765',
+                  product: 'Example WordPress plugin',
+                  source: 'Project Zero',
+                  patched: null,
+                  archived: false,
+                  evidence: 'https://projectzero.google/0day.html',
+                },
+              ],
+            },
+          }),
+      }),
     },
     EVIDENCE_ARCHIVE: {
       async fetch(request: Request) {
@@ -110,6 +131,9 @@ test('routes keyword searches to fresh private evidence and CVE IDs to exact rec
   assert.equal(keyword.headers.get('Cache-Control'), 'no-store');
   const html = await keyword.text();
   assert.match(html, /&lt;Example&gt; WordPress/u);
+  assert.match(html, /Documented zero-days<\/h2>/u);
+  assert.match(html, /Example WordPress plugin/u);
+  assert.doesNotMatch(html, /href="\/cves\/CVE-2026-18765"/u);
   assert.match(html, /limited set of recent records/u);
 
   const id = await worker.fetch(

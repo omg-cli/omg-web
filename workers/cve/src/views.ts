@@ -212,7 +212,7 @@ ${refresh ? '<script src="/dashboard.js" defer></script>' : ''}
 
 function lookup(query = '') {
   return `<form action="/search" class="lookup" role="search"><label for="cve-search">Search advisories</label>
-<div><input id="cve-search" name="q" type="search" minlength="2" maxlength="120" value="${escape(query)}" placeholder="CVE ID, vendor, product, or package" required spellcheck="false" autocomplete="off"><button type="submit">Search</button></div></form>`;
+<div><input id="cve-search" name="q" type="search" minlength="2" maxlength="120" value="${escape(query)}" placeholder="CVE, vendor, product, package" required spellcheck="false" autocomplete="off"><button type="submit">Search</button></div></form>`;
 }
 
 function sourceState(feed: FeedStatus['feeds'][number] | undefined, now: number) {
@@ -404,14 +404,27 @@ function zeroDayRows(entries: readonly ZeroDay[]) {
   return `<ul class="evidence-list">${entries
     .map(
       ({ id, product, patched, observedAt, evidence, source, archived }) =>
-        `<li><div><a href="${archived === false ? escape(evidence) : `/cves/${escape(id)}`}">${escape(id)}</a><span>${escape(product || 'Product in CVE record')}${archived === false ? ' · CVE record pending' : ''}</span></div><div><a class="text-link" href="${escape(evidence)}">${source}</a>${observedAt ? `<time datetime="${escape(observedAt)}">Added ${shortDate.format(Date.parse(observedAt))}</time>` : patched ? `<time datetime="${escape(patched)}">Patched ${shortDate.format(Date.parse(patched + 'T00:00:00Z'))}</time>` : ''}</div></li>`
+        `<li><div><a href="${archived === false ? escape(evidence) : `/cves/${escape(id)}`}">${escape(id)}</a><span>${escape(product || 'Product in CVE record')}${archived === false ? ' · CVE record pending' : ''}</span></div><div><a class="text-link" href="${escape(evidence)}">${source}</a>${observedAt ? `<time datetime="${escape(observedAt)}">Evidence added ${shortDate.format(Date.parse(observedAt))}</time>` : patched ? `<time datetime="${escape(patched)}">Patched ${shortDate.format(Date.parse(patched + 'T00:00:00Z'))}</time>` : ''}</div></li>`
     )
     .join('')}</ul>`;
 }
 
+function currentZeroDays(feed: ZeroDayView | null, now: number) {
+  return feed?.current && freshAt(feed.checkedAt, now, liveMaxAge) ? feed.entries : null;
+}
+
+export function matchingZeroDays(feed: ZeroDayView | null, query: string, now: number) {
+  const needle = query.toLowerCase();
+  return (
+    currentZeroDays(feed, now)?.filter(({ id, product, source }) =>
+      [id, product, source].some(value => value.toLowerCase().includes(needle))
+    ) ?? []
+  );
+}
+
 function exploitation(feed: ZeroDayView | null, now: number) {
-  const current = feed?.current && freshAt(feed.checkedAt, now, liveMaxAge);
-  const entries = current ? feed.entries : [];
+  const current = currentZeroDays(feed, now);
+  const entries = current ?? [];
   return `<section id="exploitation" class="advisory-group" data-live-region>
 <div class="section-heading"><div><h2>Documented zero-days</h2><p>Public evidence of exploitation before a fix.</p></div></div>
 ${entries.length ? zeroDayRows(entries.slice(0, 5)) : `<p class="notice">${current ? 'No documented zero-days in the current feed.' : 'Live zero-day evidence is unavailable.'}</p>`}
@@ -571,13 +584,18 @@ ${page === 'sources' ? '' : lookup()}
   return layout(title, path, body, true);
 }
 
-export function searchPage(query: string, data?: CveSearchResult, warning?: string) {
+export function searchPage(
+  query: string,
+  data?: CveSearchResult & { zeroDays: readonly ZeroDay[] },
+  warning?: string
+) {
   const cves = data?.cves ?? [];
   const packages = data?.packages ?? [];
   const bounded = data?.cveCandidatesLimited || data?.packageCandidatesLimited;
   const truncated = data?.cveResultsLimited || data?.packageResultsLimited;
   const results = data
     ? `<div class="advisory-columns search-results">
+${data.zeroDays.length ? `<section class="advisory-group search-zero-days"><div class="section-heading"><h2>Documented zero-days</h2></div>${zeroDayRows(data.zeroDays)}</section>` : ''}
 <section class="advisory-group"><div class="section-heading"><div><h2>CVEs</h2><p>Published records revised since ${time(data.windowStart)}.</p></div></div>
 ${cves.length ? `<ul class="evidence-list">${cves.map(({ id, title, modifiedAt }) => `<li><div><a href="/cves/${escape(id)}">${escape(id)}</a>${title ? `<span>${escape(title)}</span>` : ''}</div><div>${time(modifiedAt, true)}</div></li>`).join('')}</ul>` : '<p class="notice">No matching CVEs in the search window.</p>'}
 </section>
