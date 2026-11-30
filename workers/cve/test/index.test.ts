@@ -2,6 +2,46 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import worker from '../src/index.ts';
 
+test('the intelligence API returns current evidence and omits expired sections', async t => {
+  const now = new Date().toISOString();
+  t.mock.timers.enable({ apis: ['Date'], now: new Date(now) });
+  const environment = {
+    SEARCH_RATE_LIMIT: { limit: async () => ({ success: true }) },
+    ASSETS: { fetch: async () => new Response(null) },
+    ADVISORY_STREAM: {
+      getByName: () => ({
+        fetch: async () =>
+          Response.json({
+            version: 'verified',
+            status: null,
+            recent: null,
+            inventory: { asOf: now, windowStart: now, stored: 123, published: 7 },
+            zeroDays: { checkedAt: '2026-01-01T00:00:00.000Z', current: true, entries: [] },
+          }),
+      }),
+    },
+  };
+  const response = await worker.fetch(
+    new Request('https://cve.example/api/v1/intelligence'),
+    environment,
+    { waitUntil() {} }
+  );
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  assert.deepEqual(await response.json(), {
+    schema_version: 1,
+    snapshot_version: 'verified',
+    served_at: now,
+    cve_inventory: { asOf: now, windowStart: now, stored: 123, published: 7 },
+    cve_index_confirmation: null,
+    zero_day_index_confirmation: null,
+    recent_cves: null,
+    documented_zero_days: null,
+    package_advisories: null,
+    data_notices: '/sources#data-notices',
+  });
+});
+
 test(
   'dashboard and asset HEAD return before discarded bodies finish cleaning up',
   { timeout: 500 },

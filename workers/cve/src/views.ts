@@ -10,9 +10,16 @@ import {
   type RecordDetails,
   type Revision,
 } from './advisories.ts';
+import {
+  currentIndex,
+  currentInventory,
+  currentPackages,
+  currentRevisions,
+  currentZeroDays,
+} from './intelligence.ts';
 import type { CveSearchResult } from './search.ts';
 import type { DashboardSnapshot, IndexObservation } from './stream.ts';
-import { packageFeedLimit, type PackageFeed } from './package-advisories.ts';
+import type { PackageFeed } from './package-advisories.ts';
 import {
   projectZero,
   watchedPublishers,
@@ -47,7 +54,6 @@ const publisherDirectory = new Map([
 ]);
 const release = `${project}/releases/tag/v0.1.226`;
 const releaseSbom = `${project}/releases/download/v0.1.226/omg-v0.1.226.cdx.json`;
-const liveMaxAge = 5 * 60_000;
 const number = new Intl.NumberFormat('en-US');
 const probability = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 3 });
 const date = new Intl.DateTimeFormat('en-GB', {
@@ -318,15 +324,9 @@ function labels(record: Revision) {
   return 'Other';
 }
 
-function currentRevisions(snapshot: DashboardSnapshot | null, now: number) {
-  const page = snapshot?.recent;
-  return page && freshAt(page.as_of, now, liveMaxAge) && freshAt(page.checked_at, now, liveMaxAge)
-    ? page
-    : null;
-}
-
-function measuredDelay(sample: IndexObservation | null | undefined, now: number) {
-  if (!sample || !freshAt(sample.publishedAt, now, 24 * 60 * 60_000)) return '';
+function measuredDelay(observation: IndexObservation | null | undefined, now: number) {
+  const sample = currentIndex(observation, now);
+  if (!sample) return '';
   const seconds = Math.ceil(
     (Date.parse(sample.confirmedAt) - Date.parse(sample.publishedAt)) / 1000
   );
@@ -350,8 +350,7 @@ function intakeDelay(snapshot: DashboardSnapshot | null, page: RecentPage | null
 
 function overview(snapshot: DashboardSnapshot | null, now: number) {
   const page = currentRevisions(snapshot, now);
-  const reading = snapshot?.inventory;
-  const inventory = reading && freshAt(reading.asOf, now, liveMaxAge) ? reading : null;
+  const inventory = currentInventory(snapshot, now);
   const feed = snapshot?.zeroDays ?? null;
 
   return `<div class="overview-stats" id="intake-totals" data-live-region>
@@ -437,10 +436,6 @@ function zeroDayRows(entries: readonly ZeroDay[]) {
     .join('')}</ul>`;
 }
 
-function currentZeroDays(feed: ZeroDayView | null, now: number) {
-  return feed?.current && freshAt(feed.checkedAt, now, liveMaxAge) ? feed.entries : null;
-}
-
 export function matchingZeroDays(feed: ZeroDayView | null, query: string, now: number) {
   const needle = query.toLowerCase();
   return (
@@ -483,11 +478,7 @@ ${
 }
 
 function packageAdvisories(feed: PackageFeed | undefined, now: number) {
-  const checked =
-    feed?.sources.filter(
-      source =>
-        checkState(source.checkedAt, true, now, source.provider === 'OSV' ? 5 : 15) === 'Current'
-    ) ?? [];
+  const { sources: checked, recent } = currentPackages(feed, now);
   const lists = [
     ['malware', 'Package malware'],
     ['reviewed', 'Package vulnerabilities'],
@@ -497,17 +488,8 @@ function packageAdvisories(feed: PackageFeed | undefined, now: number) {
 ${checked.length < 4 || checked.some(source => !source.complete) ? '<p class="notice">Some package feeds are delayed or catching up. Results cover advisories received so far.</p>' : ''}
 <div class="package-advisory-grid">${lists
     .map(([kind, title]) => {
-      const providers = new Set(
-        checked.filter(source => source.kind === kind).map(source => source.provider ?? 'GitHub')
-      );
-      const rows =
-        feed?.recent
-          .filter(
-            row =>
-              row.kind === kind &&
-              providers.has(row.advisoryUrl.startsWith(githubAdvisories) ? 'GitHub' : 'OSV')
-          )
-          .slice(0, packageFeedLimit) ?? [];
+      const hasCurrentFeed = checked.some(source => source.kind === kind);
+      const rows = recent.filter(row => row.kind === kind);
       return `<div><h3>${title}</h3>${rows.length ? `<p class="feed-time">Showing ${rows.length} newest advisories</p>` : ''}${
         rows.length
           ? `<ul class="evidence-list">${rows
@@ -516,7 +498,7 @@ ${checked.length < 4 || checked.some(source => !source.complete) ? '<p class="no
                 return `<li><div><a href="${escape(advisoryUrl)}">${first ? escape(first.name) : escape(id)}</a><span>${first ? `${escape(first.ecosystem)} · ${escape(first.range || 'View affected versions')}${first.fixed ? ` · Fixed in ${escape(first.fixed)}` : ''}${packages.length > 1 ? ' · More ranges in advisory' : ''}` : 'See publisher advisory'}</span></div><div><a class="text-link" href="${escape(advisoryUrl)}">${escape(cveId ?? id)}</a>${time(publishedAt)}</div></li>`;
               })
               .join('')}</ul>`
-          : `<p class="notice">${providers.size ? 'No recent records in the current feeds.' : 'Live package feed is unavailable.'}</p>`
+          : `<p class="notice">${hasCurrentFeed ? 'No recent records in the current feeds.' : 'Live package feed is unavailable.'}</p>`
       }</div>`;
     })
     .join('')}</div>
@@ -584,6 +566,12 @@ ${auditEvidence()}
 <p>The live inventory counts records in the advisory store at the displayed time. The 24-hour total uses the publication date of records currently in the published state. The dashboard marks unavailable counts explicitly. Feed status shows when intake is catching up or a check failed.</p>
 <p>Time to index uses the first confirmed read of an initial CVE revision or a documented zero-day disclosure with an original publisher timestamp. It is an upper bound for that record. Install checks evaluate the affected version when a transaction is reviewed.</p>
 <p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. Recent records show the latest revision admitted for each CVE.</p>
+</section>
+<section class="section methodology" id="data-notices">
+<h2>Data notices</h2>
+<p>CVE records come from the <a href="https://www.cve.org/">CVE Program</a> under its <a href="https://www.cve.org/Legal/TermsOfUse">terms of use</a>. CVE copyright is held by The MITRE Corporation.</p>
+<p>Exploitation evidence includes <a href="${kevCatalog}">CISA KEV</a> and <a href="https://euvd.enisa.europa.eu/">ENISA EUVD</a>. Package data includes the <a href="https://github.com/github/advisory-database/blob/main/LICENSE.md">GitHub Advisory Database under CC BY 4.0</a> and reports distributed through <a href="https://google.github.io/osv.dev/data/">OSV</a> under their source licenses.</p>
+<p><a class="text-link" href="/api/v1/intelligence">OMG advisory snapshot API</a></p>
 </section>`;
 }
 
