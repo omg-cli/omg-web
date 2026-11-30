@@ -168,6 +168,35 @@ Sitemap: https://getomg.dev/sitemap.xml
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
 
+  it('preserves wildcard Vary and suppresses shared caching', () => {
+    const original = htmlResponse();
+    original.headers.set('Vary', '*');
+    const secured = withSiteHeaders(original, 'prod');
+    const response = withPublicHtmlCache(secured, 'GET', '/');
+
+    expect(response.headers.get('Vary')).toBe('*');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('preserves an explicit no-cache policy', () => {
+    const original = htmlResponse();
+    original.headers.set('Cache-Control', 'no-cache, max-age=0');
+
+    const response = withPublicHtmlCache(original, 'GET', '/');
+
+    expect(response.headers.get('Cache-Control')).toBe('no-cache, max-age=0');
+  });
+
+  it('marks cookie-setting HTML as private even when the route supplies no cache policy', () => {
+    const original = htmlResponse();
+    original.headers.set('Set-Cookie', 'preference=compact; Secure');
+
+    const response = withPublicHtmlCache(original, 'GET', '/');
+
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('Set-Cookie')).toBe('preference=compact; Secure');
+  });
+
   it.each(['GET', 'HEAD', 'POST'])('caches the homepage only for read %s requests', method => {
     const response = withPublicHtmlCache(htmlResponse(), method, '/');
 

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import { Schema } from 'effect';
 import { advisoryOrigin } from '../src/advisories.ts';
@@ -212,6 +213,7 @@ test('shows a pending Project Zero CVE and an install-relevant report with no CV
 
 function createMemoryStream(environment: ConstructorParameters<typeof AdvisoryStream>[1] = {}) {
   const stored = new Map<string, unknown>();
+  const alarms: number[] = [];
   const storage: ConstructorParameters<typeof AdvisoryStream>[0]['storage'] = {
     async get<A>(key: string) {
       // SAFETY: The test stores values through the same typed storage interface.
@@ -223,7 +225,9 @@ function createMemoryStream(environment: ConstructorParameters<typeof AdvisorySt
     async getAlarm() {
       return null;
     },
-    async setAlarm() {},
+    async setAlarm(time) {
+      alarms.push(time);
+    },
     async transaction(callback) {
       return callback(storage);
     },
@@ -237,10 +241,55 @@ function createMemoryStream(environment: ConstructorParameters<typeof AdvisorySt
     { storage, acceptWebSocket() {}, getWebSockets: () => [socket] },
     environment
   );
-  return { stream, delivered };
+  return { stream, delivered, alarms };
 }
 
 const decodeSnapshot = Schema.decodeUnknownSync(Schema.NullOr(dashboardSnapshot));
+
+test('cold snapshot readers share one refresh without scheduling a second refresh', async t => {
+  const { stream, alarms, delivered } = createMemoryStream({
+    EVIDENCE_ARCHIVE: { fetch: async () => new Response(null, { status: 404 }) },
+  });
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const api = t.mock.method(globalThis, 'fetch', async () => {
+    await promise;
+    return new Response(null, { status: 503 });
+  });
+  const snapshot = () => stream.fetch(new Request('https://dashboard-stream.internal/snapshot'));
+  const first = snapshot();
+  const second = snapshot();
+  try {
+    await setImmediate();
+    assert.equal(api.mock.callCount(), 2);
+  } finally {
+    resolve();
+    await Promise.all([first, second]);
+  }
+  assert.equal(alarms.length, 0);
+  assert.equal(delivered.length, 1);
+});
+
+test('an intake alarm during cold hydration schedules one follow-up refresh', async t => {
+  const { stream, alarms } = createMemoryStream({
+    EVIDENCE_ARCHIVE: { fetch: async () => new Response(null, { status: 404 }) },
+  });
+  const { promise, resolve } = Promise.withResolvers<void>();
+  t.mock.method(globalThis, 'fetch', async () => {
+    await promise;
+    return new Response(null, { status: 503 });
+  });
+  const first = stream.fetch(new Request('https://dashboard-stream.internal/snapshot'));
+  try {
+    await setImmediate();
+    const pending = stream.alarm();
+    resolve();
+    await pending;
+  } finally {
+    resolve();
+    await first;
+  }
+  assert.equal(alarms.length, 1);
+});
 
 test('preserves baseline counts and marks feeds stale when /v1/status fails', async () => {
   const { stream, delivered } = createMemoryStream({

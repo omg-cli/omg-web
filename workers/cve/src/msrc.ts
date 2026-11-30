@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import type postgres from 'postgres';
-import { readLimitedText } from './sources.ts';
+import { discardResponseBody, readLimitedText } from './sources.ts';
 
 const msrcProvider = 'Microsoft MSRC';
 const directory = new URL('https://msrc.microsoft.com/csaf/advisories/');
@@ -101,7 +101,7 @@ async function manifest(limit: number) {
     signal: AbortSignal.timeout(6_000),
   });
   if (response.status !== 200 && response.status !== 206) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error('Microsoft CSAF manifest unavailable');
   }
   let partial = false;
@@ -113,7 +113,7 @@ async function manifest(limit: number) {
       Number(range[1]) >= limit ||
       Number(range[1]) >= Number(range[2])
     ) {
-      await response.body?.cancel();
+      discardResponseBody(response);
       throw new Error('Invalid Microsoft CSAF manifest range');
     }
     partial = Number(range[1]) + 1 < Number(range[2]);
@@ -129,7 +129,7 @@ async function readAdvisory(change: Change) {
     signal: AbortSignal.timeout(6_000),
   });
   if (!response.ok) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error(`Microsoft CSAF advisory returned HTTP ${response.status}`);
   }
   const raw = await readLimitedText(response, advisoryLimit);

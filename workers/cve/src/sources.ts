@@ -10,6 +10,10 @@ export class UpstreamError extends Error {
   }
 }
 
+export function discardResponseBody(response: Response | undefined): void {
+  void response?.body?.cancel().catch(() => undefined);
+}
+
 export async function advisoryJson<A, I>(path: string, schema: Schema.Schema<A, I>, fresh = false) {
   const headers = new Headers({ Accept: 'application/json' });
   if (fresh) headers.set('Cache-Control', 'no-store');
@@ -19,7 +23,7 @@ export async function advisoryJson<A, I>(path: string, schema: Schema.Schema<A, 
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new UpstreamError(response.status);
   }
   return Schema.decodeUnknownSync(schema)(await response.json());
@@ -40,7 +44,7 @@ export async function readLimitedText(response: Response, limitBytes: number) {
       result += decoder.decode(value, { stream: true });
     }
   } finally {
-    await reader.cancel().catch(() => undefined);
+    void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }

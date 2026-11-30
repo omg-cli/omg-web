@@ -128,16 +128,16 @@ export class AdvisoryStream {
   }
 
   async alarm() {
-    await this.refresh();
+    await this.refresh(true);
   }
 
   webSocketMessage(socket: WebSocket) {
     socket.close(1008, 'Read only');
   }
 
-  private async refresh() {
+  private async refresh(fromAlarm = false) {
     if (this.refreshing) {
-      this.pending = true;
+      if (fromAlarm) this.pending = true;
       return this.refreshing;
     }
     this.refreshing = this.update();

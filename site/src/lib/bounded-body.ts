@@ -21,7 +21,7 @@ export async function readBoundedBody(
 ): Promise<ArrayBuffer> {
   const declaredLength = Number(response.headers.get('Content-Length') ?? '0');
   if (Number.isFinite(declaredLength) && declaredLength > limit) {
-    await response.body?.cancel().catch(() => undefined);
+    void response.body?.cancel().catch(() => undefined);
     throw new BoundedBodyTooLarge();
   }
 
@@ -30,15 +30,19 @@ export async function readBoundedBody(
 
   const chunks: Array<Uint8Array> = [];
   let total = 0;
-  for (;;) {
-    const next = await reader.read();
-    if (next.done) break;
-    total += next.value.byteLength;
-    if (total > limit) {
-      await reader.cancel().catch(() => undefined);
-      throw new BoundedBodyTooLarge();
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      total += next.value.byteLength;
+      if (total > limit) {
+        void reader.cancel().catch(() => undefined);
+        throw new BoundedBodyTooLarge();
+      }
+      chunks.push(next.value);
     }
-    chunks.push(next.value);
+  } finally {
+    reader.releaseLock();
   }
 
   const buffer = new ArrayBuffer(total);

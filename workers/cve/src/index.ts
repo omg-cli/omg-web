@@ -9,7 +9,7 @@ import {
   recentPath,
   recordDetails,
 } from './advisories.ts';
-import { advisoryJson, UpstreamError } from './sources.ts';
+import { advisoryJson, discardResponseBody, UpstreamError } from './sources.ts';
 import {
   archiveOrigin,
   dashboardSnapshot,
@@ -88,7 +88,7 @@ async function readSnapshot(environment: DashboardEnvironment) {
   try {
     const response = await stream(environment).fetch(new Request(streamPath + '/snapshot'));
     if (!response.ok) {
-      await response.body?.cancel();
+      discardResponseBody(response);
       return null;
     }
     return Schema.decodeUnknownSync(Schema.NullOr(dashboardSnapshot))(await response.json());
@@ -106,7 +106,7 @@ async function readEvidence(
       new Request(`${archiveOrigin}/records/${id}`)
     );
     if (response?.ok) return Schema.decodeUnknownSync(exploitationReport)(await response.json());
-    await response?.body?.cancel();
+    discardResponseBody(response);
   } catch {
     // The most recent public snapshot can still corroborate a documented case.
   }
@@ -223,13 +223,13 @@ export default {
     const response = await stream(environment).fetch(
       new Request(streamPath + '/refresh', { method: 'POST' })
     );
-    await response.body?.cancel();
+    discardResponseBody(response);
     if (!response.ok) throw new Error('Could not queue advisory dashboard update');
   },
   async fetch(request: Request, environment: DashboardEnvironment, context: DashboardContext) {
     const response = await route(request, environment, context);
     if (request.method !== 'HEAD') return response;
-    await response.body?.cancel();
+    discardResponseBody(response);
     return new Response(null, response);
   },
 };

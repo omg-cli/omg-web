@@ -6,6 +6,7 @@ import { collectMsrc } from './msrc.ts';
 import { collectOsvPackages, osvPackageFeed } from './osv-packages.ts';
 import { mergePackageFeeds } from './package-advisories.ts';
 import { collectPackageAdvisories, packageFeed } from './package-store.ts';
+import { discardResponseBody } from './sources.ts';
 import { streamName, streamPath, type DashboardBinding } from './stream.ts';
 import { loadEvidence, type ZeroDay, type ZeroDayView } from './zero-days.ts';
 import {
@@ -260,7 +261,7 @@ export default {
               body: JSON.stringify({ generation, zeroDays }),
             })
           );
-          await result.body?.cancel();
+          discardResponseBody(result);
           if (!result.ok) throw new Error('Could not publish committed advisory evidence');
         });
       await delivery;

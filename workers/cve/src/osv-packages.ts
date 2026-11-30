@@ -3,7 +3,7 @@ import type postgres from 'postgres';
 import { reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
 import type { PackageFeed } from './package-advisories.ts';
-import { readLimitedText } from './sources.ts';
+import { discardResponseBody, readLimitedText } from './sources.ts';
 
 const origin = 'https://osv-vulnerabilities.storage.googleapis.com/';
 const evidenceUrl = 'https://osv.dev/vulnerability/';
@@ -153,12 +153,12 @@ async function readManifest(ecosystem: Ecosystem) {
     redirect: 'manual',
   });
   if (response.status !== 200 && response.status !== 206) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error('OSV manifest failed');
   }
   const range = /^bytes 0-(\d+)\/(\d+)$/u.exec(response.headers.get('Content-Range') ?? '');
   if (response.status === 206 && (!range?.[1] || !range[2] || Number(range[1]) >= manifestBytes)) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error('Invalid OSV manifest range');
   }
   const partial = Boolean(range?.[1] && range[2] && Number(range[1]) + 1 < Number(range[2]));
@@ -174,7 +174,7 @@ async function readRecord(ecosystem: Ecosystem, revision: Revision) {
     redirect: 'manual',
   });
   if (!response.ok) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error('OSV package advisory failed');
   }
   const record = parseOsvPackage(await readLimitedText(response, 512 * 1024), revision.id);

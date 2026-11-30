@@ -44,7 +44,7 @@ async function readBoundedUtf8Body(
 ): Promise<string> {
   const declaredLength = Number(headers.get('Content-Length') ?? '0');
   if (Number.isFinite(declaredLength) && declaredLength > maxBytes) {
-    await body?.cancel().catch(() => undefined);
+    void body?.cancel().catch(() => undefined);
     throw new BoundedBodyReadError('Body exceeds the maximum allowed size');
   }
 
@@ -55,17 +55,21 @@ async function readBoundedUtf8Body(
 
   const chunks: Uint8Array[] = [];
   let total = 0;
-  for (;;) {
-    const next = await reader.read();
-    if (next.done) {
-      break;
+  try {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) {
+        break;
+      }
+      total += next.value.byteLength;
+      if (total > maxBytes) {
+        void reader.cancel().catch(() => undefined);
+        throw new BoundedBodyReadError('Body exceeds the maximum allowed size');
+      }
+      chunks.push(next.value);
     }
-    total += next.value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel().catch(() => undefined);
-      throw new BoundedBodyReadError('Body exceeds the maximum allowed size');
-    }
-    chunks.push(next.value);
+  } finally {
+    reader.releaseLock();
   }
 
   const bytes = new Uint8Array(total);

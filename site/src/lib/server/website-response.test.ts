@@ -3,6 +3,21 @@ import { documentationResponse } from './documentation-response';
 import { headSafeFetch, websiteFetch } from './website-response';
 
 describe('headSafeFetch', () => {
+  it('returns HEAD metadata even when the upstream body refuses cleanup', async () => {
+    const body = new ReadableStream({
+      cancel() {
+        throw new Error('asset body cleanup failed');
+      },
+    });
+    const response = await headSafeFetch(
+      new Request('https://getomg.xyz/docs/installation/', { method: 'HEAD' }),
+      async () => new Response(body, { status: 200, headers: { ETag: '"known"' } })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('ETag')).toBe('"known"');
+    expect(response.body).toBeNull();
+  });
+
   it('runs HEAD through the GET-only asset cache, cancels the upstream body, and returns no body', async () => {
     let canceled = false;
     const stream = new ReadableStream({
@@ -100,6 +115,16 @@ describe('outer website response policy', () => {
     }
   );
 
+  it('keeps a wildcard Vary value on documentation responses', async () => {
+    const response = await websiteFetch(
+      new Request('https://example.test/docs/installation/'),
+      async () => new Response('documentation', { headers: { Vary: '*' } }),
+      'prod'
+    );
+
+    expect(response.headers.get('Vary')).toBe('*');
+  });
+
   it('keeps a production endpoint noindex policy and its rendered CSP', async () => {
     const original = new Response('agent index', {
       headers: { 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'none'" },
@@ -196,6 +221,22 @@ describe('outer website response policy', () => {
       expect(response.status).toBe(status);
       expect(await response.text()).toBe('');
     }
+  });
+
+  it('returns the original documentation error when cancelling a HEAD body fails', async () => {
+    const body = new ReadableStream({
+      cancel() {
+        throw new Error('document body cleanup failed');
+      },
+    });
+    const response = await documentationResponse(
+      new Request('https://example.test/docs/installation/', { method: 'HEAD' }),
+      async () => new Response(body, { status: 404 }),
+      async () => new Response(null, { status: 500 })
+    );
+    expect(response.status).toBe(404);
+    expect(response.body).toBeNull();
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
   it.each(['/dashboard/', '/api/analytics/', '/docs/search/', '/docs/invented.md'])(
