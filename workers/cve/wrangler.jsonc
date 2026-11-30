@@ -12,6 +12,13 @@
   },
   "migrations": [{ "tag": "advisory-stream-v1", "new_sqlite_classes": ["AdvisoryStream"] }],
   "services": [{ "binding": "EVIDENCE_ARCHIVE", "service": "omg-cve-enrichment" }],
+  "ratelimits": [
+    {
+      "name": "SEARCH_RATE_LIMIT",
+      "namespace_id": "1201",
+      "simple": { "limit": 30, "period": 60 },
+    },
+  ],
   "assets": {
     "directory": "public",
     "binding": "ASSETS",

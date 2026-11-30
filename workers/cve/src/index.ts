@@ -10,6 +10,7 @@ import {
   recordDetails,
   scoredEpss,
 } from './advisories.ts';
+import { cveSearchResult, normalizeSearchQuery } from './search.ts';
 import { advisoryJson, discardResponseBody, UpstreamError } from './sources.ts';
 import {
   archiveOrigin,
@@ -21,7 +22,16 @@ import {
   type EvidenceBinding,
   type TailEvent,
 } from './stream.ts';
-import { archive, detail, home, message, renderLive } from './views.ts';
+import {
+  archive,
+  detail,
+  home,
+  matchingZeroDays,
+  message,
+  renderLive,
+  searchPage,
+  type LivePage,
+} from './views.ts';
 import { exploitationReport, type ExploitationReport } from './zero-days.ts';
 
 export { AdvisoryStream } from './stream.ts';
@@ -31,6 +41,7 @@ interface CacheStorage {
 }
 
 interface DashboardEnvironment extends EvidenceBinding, DashboardBinding {
+  SEARCH_RATE_LIMIT: { limit(options: { key: string }): Promise<{ success: boolean }> };
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
@@ -115,11 +126,68 @@ async function readEvidence(
   return { zeroDay: snapshot?.zeroDays.entries.find(item => item.id === id) ?? null, vendor: [] };
 }
 
-async function dashboard(environment: DashboardEnvironment, fragments: boolean) {
+async function dashboard(
+  environment: DashboardEnvironment,
+  fragments: boolean,
+  page: LivePage = 'overview'
+) {
   const state = await readSnapshot(environment);
   const now = Date.now();
   const status = state?.status || state?.recent ? 200 : 503;
-  return html(fragments ? renderLive(state, now) : home(state, now), status);
+  return html(fragments ? renderLive(state, now, page) : home(state, now, page), status);
+}
+
+async function search(request: Request, url: URL, environment: DashboardEnvironment) {
+  const values = url.searchParams.getAll('q');
+  const raw = values[0];
+  if (raw === undefined) return html(searchPage(''));
+  const query = normalizeSearchQuery(raw);
+  if (values.length !== 1 || query === null) {
+    return html(
+      searchPage(raw.slice(0, 120), undefined, 'Enter a search between 2 and 120 characters.'),
+      400
+    );
+  }
+  const id = query.toUpperCase();
+  if (cveId.test(id)) return respond(null, 303, new Headers({ Location: `/cves/${id}` }));
+
+  const target = new URL('/cve-search', archiveOrigin);
+  target.searchParams.set('q', query);
+  try {
+    const { success } = await environment.SEARCH_RATE_LIMIT.limit({
+      key: request.headers.get('CF-Connecting-IP') ?? 'unidentified',
+    });
+    if (!success) {
+      const headers = new Headers({
+        'Content-Type': 'text/html; charset=utf-8',
+        'Retry-After': '60',
+      });
+      return respond(
+        searchPage(query, undefined, 'Too many searches. Try again in a minute.'),
+        429,
+        headers
+      );
+    }
+    const [response, snapshot] = await Promise.all([
+      environment.EVIDENCE_ARCHIVE?.fetch(
+        new Request(target, { signal: AbortSignal.timeout(6_000) })
+      ),
+      readSnapshot(environment),
+    ]);
+    if (!response?.ok) {
+      discardResponseBody(response);
+      throw new Error('Search service unavailable');
+    }
+    const result = Schema.decodeUnknownSync(cveSearchResult)(await response.json());
+    if (result.query !== query) throw new Error('Search query mismatch');
+    const zeroDays = matchingZeroDays(snapshot?.zeroDays ?? null, query, Date.now());
+    return html(searchPage(query, { ...result, zeroDays }));
+  } catch {
+    return html(
+      searchPage(query, undefined, 'Search is temporarily unavailable. Try again shortly.'),
+      503
+    );
+  }
 }
 
 async function browse(url: URL, context: DashboardContext) {
@@ -130,7 +198,10 @@ async function browse(url: URL, context: DashboardContext) {
     (cursor !== null && !cursorPattern.test(cursor))
   ) {
     return html(
-      message('Invalid archive link', 'Open the archive to start a new browsing session.'),
+      message(
+        'Invalid revisions link',
+        'Open recent CVE revisions to start a new browsing session.'
+      ),
       400
     );
   }
@@ -143,12 +214,15 @@ async function browse(url: URL, context: DashboardContext) {
   } catch (error) {
     if (error instanceof UpstreamError && error.status === 400) {
       return html(
-        message('Archive link expired', 'Open the archive to start a new browsing session.'),
+        message(
+          'Revisions link expired',
+          'Open recent CVE revisions to start a new browsing session.'
+        ),
         400
       );
     }
     return html(
-      message('Archive unavailable', 'The advisory service could not load this page.'),
+      message('Recent revisions unavailable', 'The advisory service could not load this page.'),
       503
     );
   }
@@ -208,9 +282,18 @@ async function route(
     if (request.headers.get('Origin') !== url.origin) return respond(null, 403);
     return stream(environment).fetch(new Request(streamPath + '/subscribe', request));
   }
-  if (url.pathname === '/live/sections') return dashboard(environment, true);
+  if (url.pathname === '/live/sections') {
+    const view = url.searchParams.get('view');
+    if (view !== null && view !== 'overview' && view !== 'sources' && view !== 'packages') {
+      return respond(null, 400);
+    }
+    return dashboard(environment, true, view ?? 'overview');
+  }
   if (url.pathname === '/') return dashboard(environment, false);
-  if (url.pathname === '/archive') return browse(url, context);
+  if (url.pathname === '/sources') return dashboard(environment, false, 'sources');
+  if (url.pathname === '/packages') return dashboard(environment, false, 'packages');
+  if (url.pathname === '/search') return search(request, url, environment);
+  if (url.pathname === '/recent' || url.pathname === '/archive') return browse(url, context);
   if (url.pathname === '/lookup') {
     const id = url.searchParams.get('id')?.trim().toUpperCase() ?? '';
     if (!cveId.test(id)) {

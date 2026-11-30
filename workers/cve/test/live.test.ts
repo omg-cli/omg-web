@@ -155,7 +155,8 @@ test('links a publisher exploitation report before the canonical CVE is availabl
         },
       },
     },
-    Date.parse(now)
+    Date.parse(now),
+    'sources'
   );
   assert.ok(html.includes('Reported exploitation'));
   assert.ok(
@@ -164,51 +165,52 @@ test('links a publisher exploitation report before the canonical CVE is availabl
   assert.ok(!html.includes('href="/cves/CVE-2026-12345"'));
 });
 
-test('shows a pending Project Zero CVE and an install-relevant report with no CVE', () => {
+test('keeps documented zero-days and current package advisories accessible on separate pages', () => {
   const checkedAt = '2026-11-25T14:42:05.000Z';
-  const html = renderLive(
-    {
-      version: 'test',
-      status: null,
-      recent: null,
-      zeroDays: {
-        entries: [
+  const snapshot = dashboardSnapshot.make({
+    version: 'test',
+    status: null,
+    recent: null,
+    zeroDays: {
+      entries: [
+        {
+          id: 'CVE-2026-12345',
+          source: 'Project Zero',
+          product: 'Example runtime',
+          patched: null,
+          evidence: 'https://projectzero.google/0day.html',
+          archived: false,
+        },
+      ],
+      checkedAt,
+      current: true,
+      packages: {
+        sources: [{ kind: 'malware', checkedAt, complete: true, total: 1 }],
+        recent: [
           {
-            id: 'CVE-2026-12345',
-            source: 'Project Zero',
-            product: 'Example runtime',
-            patched: null,
-            evidence: 'https://projectzero.google/0day.html',
-            archived: false,
+            id: 'GHSA-1234-5678-abcd',
+            cveId: null,
+            kind: 'malware',
+            advisoryUrl: 'https://github.com/advisories/GHSA-1234-5678-abcd',
+            publishedAt: checkedAt,
+            observedAt: checkedAt,
+            packages: [
+              { ecosystem: 'npm', name: 'example-package', range: '= 1.2.3', fixed: null },
+            ],
           },
         ],
-        checkedAt,
-        current: true,
-        packages: {
-          sources: [],
-          recent: [
-            {
-              id: 'GHSA-1234-5678-abcd',
-              cveId: null,
-              kind: 'malware',
-              advisoryUrl: 'https://github.com/advisories/GHSA-1234-5678-abcd',
-              publishedAt: checkedAt,
-              observedAt: checkedAt,
-              packages: [
-                { ecosystem: 'npm', name: 'example-package', range: '= 1.2.3', fixed: null },
-              ],
-            },
-          ],
-        },
       },
     },
-    Date.parse(checkedAt)
-  );
-  assert.ok(html.includes('CVE record pending'));
-  assert.ok(!html.includes('href="/cves/CVE-2026-12345"'));
-  assert.ok(html.includes('https://github.com/advisories/GHSA-1234-5678-abcd'));
-  assert.ok(html.includes('example-package'));
-  assert.ok(html.includes('= 1.2.3'));
+  });
+  const overview = renderLive(snapshot, Date.parse(checkedAt));
+  const packages = renderLive(snapshot, Date.parse(checkedAt), 'packages');
+  assert.match(overview, /CVE record pending/u);
+  assert.doesNotMatch(overview, /href="\/cves\/CVE-2026-12345"|Source status|example-package/u);
+  assert.match(packages, /https:\/\/github\.com\/advisories\/GHSA-1234-5678-abcd/u);
+  assert.match(packages, /example-package/u);
+  assert.match(packages, /= 1\.2\.3/u);
+  const expired = renderLive(snapshot, Date.parse(checkedAt) + 33 * 60_000, 'packages');
+  assert.doesNotMatch(expired, /example-package/u);
 });
 
 function createMemoryStream(environment: ConstructorParameters<typeof AdvisoryStream>[1] = {}) {
@@ -369,10 +371,11 @@ test('preserves baseline counts and marks feeds stale when /v1/status fails', as
     assert.equal(stale.status?.feeds[0]?.fresh, false);
     assert.equal(delivered.length, 2);
 
-    const html = renderLive(stale, Date.parse(checkedAt));
+    const html = renderLive(stale, Date.parse(checkedAt), 'sources');
     assert.doesNotMatch(html, /Archive records imported|1,234/u);
-    assert.ok(html.includes('CVE feed stale'));
-    assert.ok(!html.includes('CVE feed unavailable'));
+    assert.match(html, /Source status/u);
+    assert.match(html, /status-label warn">Stale<\/span>/u);
+    assert.doesNotMatch(html, /Recent CVEs|Documented zero-days<\/h2>/u);
 
     await stream.alarm();
     const repeated = decodeSnapshot(
@@ -526,11 +529,11 @@ test('uses the stored inventory count without paginating the revision sample', a
   assert.deepEqual(snapshot?.inventory, inventory);
 
   const html = renderLive(snapshot, Date.parse(asOf));
-  assert.match(html, /Live CVE inventory<\/dt><dd>429,403<span>Measured/u);
-  assert.match(html, /New CVEs · 24h<\/dt><dd>1,542<span>Stored publications/u);
+  assert.match(html, /Stored CVE records<\/dt><dd>429,403/u);
+  assert.match(html, /New CVEs in 24 hours<\/dt><dd>1,542/u);
   assert.doesNotMatch(html, /Archive records imported|Browse 30-day archive/u);
 
   const expired = renderLive(snapshot, Date.parse(asOf) + 5 * 60_000);
-  assert.match(expired, /Live CVE inventory<\/dt><dd>—<span>Live inventory unavailable/u);
+  assert.match(expired, /Live CVE counts are unavailable/u);
   assert.doesNotMatch(expired, /429,403|1,542/u);
 });

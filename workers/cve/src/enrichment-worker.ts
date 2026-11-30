@@ -7,6 +7,7 @@ import { countCveInventory } from './inventory.ts';
 import { collectOsvPackages, osvPackageFeed } from './osv-packages.ts';
 import { mergePackageFeeds } from './package-advisories.ts';
 import { collectPackageAdvisories, packageFeed } from './package-store.ts';
+import { normalizeSearchQuery, searchCveInventory } from './search.ts';
 import { discardResponseBody } from './sources.ts';
 import { streamName, streamPath, type DashboardBinding } from './stream.ts';
 import { loadEvidence, type ZeroDay, type ZeroDayView } from './zero-days.ts';
@@ -288,15 +289,23 @@ export default {
     }
   },
   async fetch(request: Request, env: Environment) {
-    const path = new URL(request.url).pathname;
+    const { pathname: path, searchParams } = new URL(request.url);
+    const search = request.method === 'GET' && path === '/cve-search';
+    const query = search ? normalizeSearchQuery(searchParams.get('q') ?? '') : null;
+    if (search && query === null) return new Response(null, { status: 400 });
     const read = request.method === 'GET' && path === '/zero-days';
     const inventory = request.method === 'GET' && path === '/cve-inventory';
     const id = path.startsWith('/records/') && path.slice('/records/'.length);
     const record = request.method === 'GET' && id && cveId.test(id);
-    if (!read && !record && !inventory) return new Response(null, { status: 404 });
+    if (!read && !record && !inventory && !search) return new Response(null, { status: 404 });
 
     const sql = client(env.ADVISORY_DATABASE.connectionString);
     try {
+      if (query !== null) {
+        return Response.json(await searchCveInventory(sql, query, new Date()), {
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
       if (inventory) {
         return Response.json(await countCveInventory(sql, new Date()), {
           headers: { 'Cache-Control': 'no-store' },

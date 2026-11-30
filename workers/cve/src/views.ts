@@ -9,6 +9,7 @@ import {
   type RecordDetails,
   type Revision,
 } from './advisories.ts';
+import type { CveSearchResult } from './search.ts';
 import type { DashboardSnapshot } from './stream.ts';
 import type { PackageFeed } from './package-advisories.ts';
 import {
@@ -178,9 +179,11 @@ function duration(minutes: number | null) {
   return `${(minutes / 1_440).toFixed(1)} days`;
 }
 
+export type LivePage = 'overview' | 'sources' | 'packages';
+
 function layout(title: string, path: string, body: string, refresh = false) {
   const description =
-    'Track the advisories OMG ingests, how quickly revisions arrive, and what OMG checks before a package or runtime is installed.';
+    'Search current vulnerability records, documented zero-days, and package advisories tracked by OMG.';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -200,16 +203,16 @@ ${refresh ? '<script src="/dashboard.js" defer></script>' : ''}
 <header class="topbar"><div class="shell topbar-inner">
 <a class="brand" href="${SITE_ORIGIN}/" aria-label="OMG Package Manager home"><img src="/logo.svg" width="110" height="33" alt="OMG"></a>
 <nav aria-label="Security dashboard">
-<a href="/" aria-current="${path === '/' ? 'page' : 'false'}">Advisories</a><a href="/#exploitation">Zero-days</a><a href="/#coverage">Install checks</a><a href="/#audit">Audits</a>
+<a href="/" aria-current="${path === '/' ? 'page' : 'false'}">Advisories</a><a href="/#exploitation">Zero-days</a><a href="/packages" aria-current="${path === '/packages' ? 'page' : 'false'}">Packages</a><a href="/sources" aria-current="${path === '/sources' ? 'page' : 'false'}">Sources</a>
 </nav><a class="site-link" href="${siteSecurity}">OMG Security</a></div></header>
 <main class="shell" id="main">${body}</main>
 <footer class="shell footer"><a class="footer-home" href="${SITE_ORIGIN}/">OMG package manager</a><div><a href="${siteSecurity}">Project security</a><a href="${advisoryOrigin}/v1/status">Advisory API</a><a href="${project}/security/policy">Report a vulnerability</a><a href="${project}">GitHub</a></div></footer>
 </body></html>`;
 }
 
-function lookup() {
-  return `<form action="/lookup" class="lookup"><label for="cve-search">Look up a CVE</label>
-<div><input id="cve-search" name="id" type="search" maxlength="28" placeholder="CVE-2026-12345" required spellcheck="false" autocomplete="off"><button type="submit">Find CVE</button></div></form>`;
+function lookup(query = '') {
+  return `<form action="/search" class="lookup" role="search"><label for="cve-search">Search advisories</label>
+<div><input id="cve-search" name="q" type="search" minlength="2" maxlength="120" value="${escape(query)}" placeholder="CVE, vendor, product, package" required spellcheck="false" autocomplete="off"><button type="submit">Search</button></div></form>`;
 }
 
 function sourceState(feed: FeedStatus['feeds'][number] | undefined, now: number) {
@@ -314,52 +317,73 @@ function labels(record: Revision) {
   return 'Other';
 }
 
-export function renderLive(snapshot: DashboardSnapshot | null, now: number) {
+function currentRevisions(snapshot: DashboardSnapshot | null, now: number) {
+  const page = snapshot?.recent;
+  return page && freshAt(page.as_of, now, liveMaxAge) && freshAt(page.checked_at, now, liveMaxAge)
+    ? page
+    : null;
+}
+
+function overview(snapshot: DashboardSnapshot | null, now: number) {
+  const page = currentRevisions(snapshot, now);
+  const reading = snapshot?.inventory;
+  const inventory = reading && freshAt(reading.asOf, now, liveMaxAge) ? reading : null;
+  const feed = snapshot?.zeroDays ?? null;
+
+  return `<div class="overview-stats" id="intake-totals" data-live-region>
+${inventory ? `<dl><div><dt>New CVEs in 24 hours</dt><dd>${number.format(inventory.published)}</dd></div><div><dt>Stored CVE records</dt><dd>${number.format(inventory.stored)}</dd></div></dl><p class="feed-time">Measured ${time(inventory.asOf, true)}</p>` : '<p class="notice">Live CVE counts are unavailable.</p>'}
+</div>
+<div class="advisory-columns">
+${exploitation(feed, now)}
+<section class="advisory-group" id="recent">
+<div class="section-heading"><div><h2>Recent CVEs</h2><p>Latest publisher revisions received by OMG.</p></div></div>
+<div id="current-revisions" data-live-region>
+${page ? recentRows(page.records.slice(0, 7)) : '<p class="notice">Recent CVEs are unavailable.</p>'}
+${page && !page.complete ? '<p class="notice">CVE intake is catching up. Recent revisions may still be arriving.</p>' : ''}
+</div>
+<a class="text-link group-link" href="/recent">Browse recent revisions <span aria-hidden="true">→</span></a>
+</section></div>`;
+}
+
+function recentRows(records: readonly Revision[]) {
+  if (!records.length) return '<p class="notice">No CVE revisions in the current window.</p>';
+  return `<ul class="evidence-list recent-list">${records
+    .map(
+      record =>
+        `<li><div><a href="/cves/${record.id}">${record.id}</a><span>${labels(record)}</span></div><div>${time(record.modified_at, true)}</div></li>`
+    )
+    .join('')}</ul>`;
+}
+
+function sourceOverview(snapshot: DashboardSnapshot | null, now: number) {
   const status = snapshot?.status ?? null;
-  const recent = snapshot?.recent;
-  const page =
-    recent && freshAt(recent.as_of, now, liveMaxAge) && freshAt(recent.checked_at, now, liveMaxAge)
-      ? recent
-      : null;
-  const cve = status?.feeds.find(item => item.source === 'cve');
-  const cveState =
-    cve?.checked_at && !freshAt(cve.checked_at, now, liveMaxAge) ? 'Stale' : sourceState(cve, now);
-  const complete = page?.complete && cveState === 'Current';
+  const page = currentRevisions(snapshot, now);
   const sample = page ? sampleMetrics(page) : null;
   const sampleNote = sample
     ? `${number.format(sample.measured)} measured revisions`
-    : 'Time from publisher revision to receipt';
-  const inventory =
-    snapshot?.inventory && freshAt(snapshot.inventory.asOf, now, liveMaxAge)
-      ? snapshot.inventory
-      : null;
-
-  return `<div id="live-view" data-version="${escape(snapshot?.version ?? '')}">
-<section class="hero" id="intake" aria-labelledby="title">
-<div class="hero-copy">
-<h1 id="title">Vulnerability<br><span>intake.</span></h1>
-<p class="lede">Follow advisories as OMG receives them. See when zero-days are documented and what the CLI checks before installation.</p>
-<div class="hero-actions"><a class="button" href="#recent">Browse CVEs</a><a class="button subtle" href="#package-advisories">Package advisories</a></div>
-<div class="hero-meta"><span id="stream-status" role="status" hidden></span><span id="cve-status" data-live-region><span class="status-label hero-status ${complete ? 'ok' : 'warn'}">${complete ? 'CVE scan complete' : `CVE feed ${cveState === 'Current' ? 'partial' : cveState.toLowerCase()}`}</span><span class="last-check">Last checked ${time(cve?.checked_at ?? page?.checked_at ?? null, true)}</span></span></div>
-</div>
+    : 'Publisher revision to receipt';
+  return `<div class="monitor-layout">
 <section class="activity" id="intake-chart" aria-labelledby="activity-title" data-live-region>
 <div class="panel-heading"><div><h2 id="activity-title">CVE intake activity</h2><p>${page && sample ? `Latest ${page.records.length} revisions across ${sample.chartHours}h` : 'Publisher activity in the recent CVE feed'}</p></div><span class="tag">UTC</span></div>
 ${page && sample ? intakeChart(page, sample) : '<p class="notice">The recent CVE feed is unavailable.</p>'}
 <dl class="chart-metrics">${metricsCard('Median intake lag', duration(sample?.median ?? null), sampleNote)}
 ${metricsCard('95th-percentile lag', duration(sample?.p95 ?? null), sampleNote)}</dl>
-</section></section>
-<dl class="metrics overview-metrics" id="intake-totals" data-live-region>
-${metricsCard('Live CVE inventory', inventory ? number.format(inventory.stored) : '—', inventory ? `Measured ${time(inventory.asOf, true)}` : 'Live inventory unavailable')}
-${metricsCard('New CVEs · 24h', inventory ? number.format(inventory.published) : '—', inventory ? `Stored publications · measured ${time(inventory.asOf, true)}` : 'Live count unavailable')}
-</dl>
-<div class="monitor-layout">${exploitation(snapshot?.zeroDays ?? null)}${sources(status, snapshot?.zeroDays ?? null, now)}</div>
-${packageAdvisories(snapshot?.zeroDays.packages)}
-<section class="section" id="recent">
-<div class="section-heading"><div><h2>Recent CVE records</h2><p>Newest by publisher revision time. Each row shows when OMG received that revision.</p></div><a class="button subtle" href="/archive">Browse recent revisions <span aria-hidden="true">→</span></a></div>
-${lookup()}
-<div id="current-revisions" data-live-region>
-${page ? table(page.records.slice(0, 12)) : '<p class="notice">Recent CVE records are unavailable.</p>'}
-</div></section></div>`;
+</section>${sources(status, snapshot?.zeroDays ?? null, now)}</div>
+${publisherWatch(snapshot?.zeroDays ?? null)}`;
+}
+
+export function renderLive(
+  snapshot: DashboardSnapshot | null,
+  now: number,
+  page: LivePage = 'overview'
+) {
+  const body =
+    page === 'sources'
+      ? sourceOverview(snapshot, now)
+      : page === 'packages'
+        ? packageAdvisories(snapshot?.zeroDays.packages, now)
+        : overview(snapshot, now);
+  return `<div id="live-view" data-view="${page}" data-version="${escape(snapshot?.version ?? '')}">${body}</div>`;
 }
 
 function table(records: readonly Revision[]) {
@@ -380,25 +404,43 @@ function zeroDayRows(entries: readonly ZeroDay[]) {
   return `<ul class="evidence-list">${entries
     .map(
       ({ id, product, patched, observedAt, evidence, source, archived }) =>
-        `<li><div><a href="${archived === false ? escape(evidence) : `/cves/${escape(id)}`}">${escape(id)}</a><span>${escape(product || 'Product in CVE record')}${archived === false ? ' · CVE record pending' : ''}</span></div><div><a class="text-link" href="${escape(evidence)}">${source}</a>${observedAt ? `<time datetime="${escape(observedAt)}">Added ${shortDate.format(Date.parse(observedAt))}</time>` : patched ? `<time datetime="${escape(patched)}">Patched ${shortDate.format(Date.parse(patched + 'T00:00:00Z'))}</time>` : ''}</div></li>`
+        `<li><div><a href="${archived === false ? escape(evidence) : `/cves/${escape(id)}`}">${escape(id)}</a><span>${escape(product || 'Product in CVE record')}${archived === false ? ' · CVE record pending' : ''}</span></div><div><a class="text-link" href="${escape(evidence)}">${source}</a>${observedAt ? `<time datetime="${escape(observedAt)}">Evidence added ${shortDate.format(Date.parse(observedAt))}</time>` : patched ? `<time datetime="${escape(patched)}">Patched ${shortDate.format(Date.parse(patched + 'T00:00:00Z'))}</time>` : ''}</div></li>`
     )
     .join('')}</ul>`;
 }
 
-function exploitation(feed: ZeroDayView | null) {
-  const entries = feed?.entries ?? [];
+function currentZeroDays(feed: ZeroDayView | null, now: number) {
+  return feed?.current && freshAt(feed.checkedAt, now, liveMaxAge) ? feed.entries : null;
+}
+
+export function matchingZeroDays(feed: ZeroDayView | null, query: string, now: number) {
+  const needle = query.toLowerCase();
+  return (
+    currentZeroDays(feed, now)?.filter(({ id, product, source }) =>
+      [id, product, source].some(value => value.toLowerCase().includes(needle))
+    ) ?? []
+  );
+}
+
+function exploitation(feed: ZeroDayView | null, now: number) {
+  const current = currentZeroDays(feed, now);
+  const entries = current ?? [];
+  return `<section id="exploitation" class="advisory-group" data-live-region>
+<div class="section-heading"><div><h2>Documented zero-days</h2><p>Public evidence of exploitation before a fix.</p></div></div>
+${entries.length ? zeroDayRows(entries.slice(0, 5)) : `<p class="notice">${current ? 'No documented zero-days in the current feed.' : 'Live zero-day evidence is unavailable.'}</p>`}
+${entries.length > 5 ? `<details id="more-zero-days" class="more-evidence"><summary>Show more zero-days</summary>${zeroDayRows(entries.slice(5))}</details>` : ''}
+</section>`;
+}
+
+function publisherWatch(feed: ZeroDayView | null) {
   const reports = watchedPublishers(feed).flatMap(publisher =>
     (publisher.recentExploitation ?? [])
       .slice(0, 3)
       .map(report => ({ ...report, provider: publisher.provider }))
   );
-  return `<section id="exploitation" class="zero-days" data-live-region>
-<div class="section-heading"><div><h2>Documented zero-days</h2><p>Public evidence of exploitation before a fix, including reports awaiting a published CVE record.</p></div></div>
-${feed?.current ? '' : `<p class="notice">${entries.length ? 'Showing the last confirmed entries. The evidence source is temporarily unavailable.' : 'Zero-day evidence is unavailable.'}</p>`}
-${entries.length ? zeroDayRows(entries.slice(0, 5)) : feed?.current ? '<p class="notice">There are no matching records from these sources yet.</p>' : ''}
-${entries.length > 5 ? `<details id="more-zero-days" class="more-evidence"><summary>Show ${entries.length - 5} more documented zero-days</summary>${zeroDayRows(entries.slice(5))}</details>` : ''}
-<p class="section-note">Evidence comes from <a href="${projectZero}">Google Project Zero</a> and verified vendor disclosures. <a href="${kevCatalog}">CISA KEV</a> tracks known exploitation, including cases after a fix.</p>
-${feed?.checkedAt ? `<p class="feed-time">Evidence checked ${time(feed.checkedAt, true)}</p>` : ''}
+  return `<section class="section" id="publisher-watch" data-live-region>
+<p class="section-note">Zero-day evidence comes from <a href="${projectZero}">Google Project Zero</a> and verified vendor disclosures. <a href="${kevCatalog}">CISA KEV</a> tracks known exploitation, including cases after a fix.</p>
+${feed?.checkedAt ? `<p class="feed-time">Zero-day evidence checked ${time(feed.checkedAt, true)}</p>` : ''}
 ${
   reports.length
     ? `<div class="publisher-watch"><h3>Reported exploitation</h3><p class="section-note">Publisher and catalog reports of exploitation. Dates reflect what each source reports.</p><ul class="evidence-list">${reports
@@ -409,10 +451,16 @@ ${
         .join('')}</ul></div>`
     : ''
 }
-</section>`;
+}</section>`;
 }
 
-function packageAdvisories(feed: PackageFeed | undefined) {
+function packageAdvisories(feed: PackageFeed | undefined, now: number) {
+  const current =
+    feed?.sources.filter(
+      source =>
+        checkState(source.checkedAt, source.complete, now, source.provider === 'OSV' ? 5 : 15) ===
+        'Current'
+    ) ?? [];
   const lists = [
     ['malware', 'Package malware'],
     ['reviewed', 'Package vulnerabilities'],
@@ -421,7 +469,15 @@ function packageAdvisories(feed: PackageFeed | undefined) {
 <div class="section-heading"><div><h2>Package advisories</h2><p>Registry version ranges for recently reported vulnerabilities and malware, including reports without a CVE.</p></div></div>
 <div class="package-advisory-grid">${lists
     .map(([kind, title]) => {
-      const rows = feed?.recent.filter(row => row.kind === kind) ?? [];
+      const providers = new Set(
+        current.filter(source => source.kind === kind).map(source => source.provider ?? 'GitHub')
+      );
+      const rows =
+        feed?.recent.filter(
+          row =>
+            row.kind === kind &&
+            providers.has(row.advisoryUrl.startsWith(githubAdvisories) ? 'GitHub' : 'OSV')
+        ) ?? [];
       return `<div><h3>${title}</h3>${
         rows.length
           ? `<ul class="evidence-list">${rows
@@ -430,11 +486,11 @@ function packageAdvisories(feed: PackageFeed | undefined) {
                 return `<li><div><a href="${escape(advisoryUrl)}">${first ? escape(first.name) : escape(id)}</a><span>${first ? `${escape(first.ecosystem)} · ${escape(first.range || 'View affected versions')}${first.fixed ? ` · Fixed in ${escape(first.fixed)}` : ''}${packages.length > 1 ? ' · More ranges in advisory' : ''}` : 'See publisher advisory'}</span></div><div><a class="text-link" href="${escape(advisoryUrl)}">${escape(cveId ?? id)}</a>${time(publishedAt)}</div></li>`;
               })
               .join('')}</ul>`
-          : '<p class="notice">No recent records loaded for this feed.</p>'
+          : `<p class="notice">${providers.size ? 'No recent records in the current feeds.' : 'Live package feed is unavailable.'}</p>`
       }</div>`;
     })
     .join('')}</div>
-<p class="section-note">This dashboard samples recent npm and PyPI records from <a href="https://google.github.io/osv.dev/data/">OSV</a> and tracks published <a href="https://github.com/github/advisory-database#license">GitHub advisories</a> from a seven-day starting window. Install reviews use the sources listed below for each backend.</p>
+<p class="section-note">This dashboard samples recent npm and PyPI records from <a href="https://google.github.io/osv.dev/data/">OSV</a> and tracks published <a href="https://github.com/github/advisory-database#license">GitHub advisories</a> from a seven-day starting window. See <a href="/sources#coverage">sources used during install reviews</a>.</p>
 </section>`;
 }
 
@@ -495,13 +551,67 @@ ${auditEvidence()}
 <section class="section methodology" id="methodology">
 <h2>How intake is measured</h2>
 <p>Intake lag measures the time from a publisher’s revision timestamp to OMG’s receipt. The chart and lag statistics use the latest 100 stored revisions or fewer. The publication bar counts records whose publication and revision timestamps match.</p>
-<p>The live inventory counts records in the advisory store at the displayed time. The 24-hour total uses the publication date of records currently in the published state. A dash means a current count is unavailable. Feed status shows when intake is catching up or a check failed.</p>
+<p>The live inventory counts records in the advisory store at the displayed time. The 24-hour total uses the publication date of records currently in the published state. The dashboard marks unavailable counts explicitly. Feed status shows when intake is catching up or a check failed.</p>
 <p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. Recent records show the latest revision admitted for each CVE.</p>
 </section>`;
 }
 
-export function home(snapshot: DashboardSnapshot | null, now: number) {
-  return layout('Vulnerability intake', '/', `${renderLive(snapshot, now)}${coverage()}`, true);
+export function home(snapshot: DashboardSnapshot | null, now: number, page: LivePage = 'overview') {
+  const [title, path, description] = (
+    {
+      overview: [
+        'Vulnerability advisories',
+        '/',
+        'Track CVEs and documented zero-days as OMG receives them.',
+      ],
+      sources: [
+        'Advisory sources',
+        '/sources',
+        'Check feed freshness, intake activity, and the evidence OMG uses during security reviews.',
+      ],
+      packages: [
+        'Package advisories',
+        '/packages',
+        'Browse recent registry vulnerabilities and malware reports.',
+      ],
+    } as const
+  )[page];
+  const body = `<section class="dashboard-heading">
+<h1>${title}</h1><p>${description}</p>
+${page === 'sources' ? '' : lookup()}
+<p id="stream-status" class="feed-time" role="status" hidden></p>
+</section>${renderLive(snapshot, now, page)}${page === 'sources' ? coverage() : ''}`;
+  return layout(title, path, body, true);
+}
+
+export function searchPage(
+  query: string,
+  data?: CveSearchResult & { zeroDays: readonly ZeroDay[] },
+  warning?: string
+) {
+  const cves = data?.cves ?? [];
+  const packages = data?.packages ?? [];
+  const bounded = data?.cveCandidatesLimited || data?.packageCandidatesLimited;
+  const truncated = data?.cveResultsLimited || data?.packageResultsLimited;
+  const results = data
+    ? `<div class="advisory-columns search-results">
+${data.zeroDays.length ? `<section class="advisory-group search-zero-days"><div class="section-heading"><h2>Documented zero-days</h2></div>${zeroDayRows(data.zeroDays)}</section>` : ''}
+<section class="advisory-group"><div class="section-heading"><div><h2>CVEs</h2><p>Published records revised since ${time(data.windowStart)}.</p></div></div>
+${cves.length ? `<ul class="evidence-list">${cves.map(({ id, title, modifiedAt }) => `<li><div><a href="/cves/${escape(id)}">${escape(id)}</a>${title ? `<span>${escape(title)}</span>` : ''}</div><div>${time(modifiedAt, true)}</div></li>`).join('')}</ul>` : '<p class="notice">No matching CVEs in the search window.</p>'}
+</section>
+<section class="advisory-group"><div class="section-heading"><div><h2>Package advisories</h2><p>Current records from the package feeds OMG tracks.</p></div></div>
+${packages.length ? `<ul class="evidence-list">${packages.map(({ id, cveId, ecosystem, name, kind, advisoryUrl, publishedAt }) => `<li><div><a href="${escape(advisoryUrl)}">${escape(name)}</a><span>${escape(ecosystem)} · ${kind === 'malware' ? 'Malware' : 'Vulnerability'}</span></div><div>${cveId ? `<a href="/cves/${escape(cveId)}">${escape(cveId)}</a>` : escape(id)}${time(publishedAt)}</div></li>`).join('')}</ul>` : '<p class="notice">No matching package advisories in the search window.</p>'}
+</section></div>`
+    : '';
+  return layout(
+    'Search advisories',
+    '/search',
+    `<section class="dashboard-heading">
+<h1>Search advisories</h1>${lookup(query)}
+${warning ? `<p class="notice" role="alert">${escape(warning)}</p>` : ''}
+${data ? `<p class="feed-time">Searched ${time(data.asOf, true)}${bounded ? ' · Search covers a limited set of recent records' : ''}${truncated ? ' · Additional matches available. Refine your search to narrow results.' : ''}</p>` : ''}
+</section>${results}`
+  );
 }
 
 export function archive(page: RecentPage, firstPage: boolean, now: number) {
@@ -509,12 +619,12 @@ export function archive(page: RecentPage, firstPage: boolean, now: number) {
   const fresh = page.complete && freshAt(page.checked_at, now);
   return layout(
     'Recent CVE revisions',
-    '/archive',
+    '/recent',
     `<section class="subpage"><a class="text-link" href="/">← Dashboard</a>
 <h1>Recent CVE revisions</h1><p class="lede">Latest stored revisions in the 30-day window ending ${time(page.as_of)}. Look up an exact ID for older records.</p>
 ${lookup()}${fresh ? '' : '<p class="notice">Recent CVE coverage is partial or stale. Additional revisions may be missing.</p>'}
 ${table(page.records)}
-<div class="pagination">${firstPage ? '' : '<a class="button subtle" href="/archive">Back to newest</a>'}${next ? `<a class="button" href="/archive?${escape(next.toString())}">Older revisions →</a>` : ''}</div></section>`
+<div class="pagination">${firstPage ? '' : '<a class="button subtle" href="/recent">Back to newest</a>'}${next ? `<a class="button" href="/recent?${escape(next.toString())}">Older revisions →</a>` : ''}</div></section>`
   );
 }
 
@@ -538,7 +648,7 @@ export function detail(
   return layout(
     record.id,
     `/cves/${record.id}`,
-    `<section class="subpage"><a class="text-link" href="/archive">← Recent CVE revisions</a>
+    `<section class="subpage"><a class="text-link" href="/recent">← Recent CVE revisions</a>
 <h1>${record.id}</h1><p class="lede">Stored CVE Program record · ${state}</p>
 <dl class="metrics detail-metrics">${metricsCard('Publisher date', time(record.published_at), '')}${metricsCard('Publisher revision', time(record.modified_at), '')}
 ${metricsCard('Received by OMG', time(record.fetched_at), '')}${metricsCard('Intake lag', duration(lagMinutes(record)), '')}</dl>
@@ -563,6 +673,6 @@ export function message(title: string, description: string) {
     title,
     '/',
     `<section class="subpage"><a class="text-link" href="/">← Dashboard</a><h1>${escape(title)}</h1><p class="lede">${escape(description)}</p>
-<a class="button subtle" href="/archive">Browse recent CVE revisions</a>${lookup()}</section>`
+<a class="button subtle" href="/recent">Browse recent CVE revisions</a>${lookup()}</section>`
   );
 }
