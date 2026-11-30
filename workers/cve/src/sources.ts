@@ -19,7 +19,7 @@ export async function advisoryJson<A, I>(path: string, schema: Schema.Schema<A, 
     signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) {
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => undefined);
     throw new UpstreamError(response.status);
   }
   return Schema.decodeUnknownSync(schema)(await response.json());
@@ -40,7 +40,7 @@ export async function readLimitedText(response: Response, limitBytes: number) {
       result += decoder.decode(value, { stream: true });
     }
   } finally {
-    await reader.cancel().catch(() => undefined);
+    void reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
 }
