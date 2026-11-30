@@ -5,7 +5,7 @@ import { cveInventory } from './inventory.ts';
 import { packageFeedSchema } from './package-advisories.ts';
 
 const cveWindowMs = 30 * 24 * 60 * 60_000;
-const cveCandidateLimit = 4_000;
+const cveCandidateLimit = 1_200;
 const packageCandidateLimit = 1_000;
 const cveLimit = 12;
 const packageLimit = 8;
@@ -55,7 +55,7 @@ export async function searchCveInventory(
   const windowStart = new Date(now.getTime() - cveWindowMs).toISOString();
 
   return sql.begin('ISOLATION LEVEL REPEATABLE READ READ ONLY', async transaction => {
-    await transaction`SET LOCAL statement_timeout = '1200ms'`;
+    await transaction`SET LOCAL statement_timeout = '2500ms'`;
     // Apply the existing revision index before examining the CNA payload.
     const [cveSearch] = await transaction`
       WITH recent AS MATERIALIZED (
@@ -65,15 +65,19 @@ export async function searchCveInventory(
            AND modified_at >= ${windowStart} AND modified_at <= ${asOf}
          ORDER BY modified_at DESC, id DESC
          LIMIT ${cveCandidateLimit + 1}
-      ), candidates AS (
+      ), bounded AS MATERIALIZED (
+        SELECT id, modified_at, payload_jsonb, payload_raw
+          FROM recent
+         ORDER BY modified_at DESC, id DESC
+         LIMIT ${cveCandidateLimit}
+      ), candidates AS MATERIALIZED (
         SELECT id, modified_at, coalesce(
                  payload_jsonb #> '{containers,cna}',
                  CASE WHEN payload_raw IS NOT NULL AND pg_input_is_valid(payload_raw, 'jsonb')
                    THEN payload_raw::jsonb #> '{containers,cna}' END
                ) AS cna
-          FROM recent
-         ORDER BY modified_at DESC, id DESC
-         LIMIT ${cveCandidateLimit}
+          FROM bounded
+         WHERE strpos(lower(coalesce(payload_raw, payload_jsonb::text)), lower(${normalized}::text)) > 0
       ), matched AS MATERIALIZED (
         SELECT id, modified_at AS "modifiedAt",
                NULLIF(left(coalesce(nullif(cna->>'title', ''), cna #>> '{affected,0,product}'), 220), '') AS title
@@ -96,6 +100,7 @@ export async function searchCveInventory(
         FROM (SELECT * FROM matched ORDER BY "modifiedAt" DESC, id DESC LIMIT ${cveLimit}) m
     `;
 
+    await transaction`SET LOCAL statement_timeout = '1200ms'`;
     const [packageSearch] = await transaction`
       WITH kinds(kind) AS (VALUES ('reviewed'), ('malware')),
       recent AS MATERIALIZED (
