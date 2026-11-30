@@ -102,7 +102,10 @@ test('scheduled intake mints a short-lived token for only its configured GitHub 
         repositories: ['omg-web'],
         permissions: { contents: 'read' },
       });
-      const authorization = new Headers(init.headers).get('authorization');
+      const headers = new Headers(init.headers);
+
+      assert.equal(headers.get('user-agent'), 'OMG-Advisory-Intake');
+      const authorization = headers.get('authorization');
 
       assert.ok(authorization && authorization.startsWith('Bearer '));
       const signed = await jwtVerify(authorization.slice(7), publicKey, {

@@ -89,6 +89,7 @@ export async function scheduledPackageCredential(
         Authorization: `Bearer ${assertion}`,
         Accept: 'application/vnd.github+json',
         'Content-Type': 'application/json',
+        'User-Agent': 'OMG-Advisory-Intake',
         'X-GitHub-Api-Version': '2022-11-28',
       },
       body: JSON.stringify({ repositories: ['omg-web'], permissions: { contents: 'read' } }),
