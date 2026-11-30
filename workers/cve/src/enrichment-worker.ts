@@ -7,7 +7,7 @@ import { countCveInventory } from './inventory.ts';
 import { collectOsvPackages, osvPackageFeed } from './osv-packages.ts';
 import { mergePackageFeeds } from './package-advisories.ts';
 import { collectPackageAdvisories, packageFeed } from './package-store.ts';
-import { packageRefreshCredential } from './package-refresh-auth.ts';
+import { packageRefreshCredential, scheduledPackageCredential } from './package-refresh-auth.ts';
 import { normalizeSearchQuery, searchCveInventory } from './search.ts';
 import { discardResponseBody } from './sources.ts';
 import { streamName, streamPath, type DashboardBinding } from './stream.ts';
@@ -21,6 +21,9 @@ import {
 
 interface Environment extends DashboardBinding {
   ADVISORY_DATABASE: { connectionString: string };
+  ADVISORIES_GITHUB_APP_CLIENT_ID?: string;
+  ADVISORIES_GITHUB_APP_INSTALLATION_ID?: string;
+  ADVISORIES_GITHUB_APP_PRIVATE_KEY?: string;
 }
 
 type Feed = Awaited<ReturnType<typeof loadEvidence>>[number];
@@ -301,19 +304,26 @@ export default {
     try {
       const work = [
         publishAfter([persist(sql), collectChrome(sql)]),
-        packagesDue(sql, minute).then(due =>
-          due
-            ? publishAfter([
-                collectPackageAdvisories(sql).then(complete => {
-                  if (complete)
-                    reportInfo(
-                      'github_package_timer_complete',
-                      new Date(event.scheduledTime).toISOString()
-                    );
-                }),
-              ])
-            : undefined
-        ),
+        packagesDue(sql, minute).then(async due => {
+          if (!due) return;
+
+          const refresh = scheduledPackageCredential(
+            env.ADVISORIES_GITHUB_APP_CLIENT_ID,
+            env.ADVISORIES_GITHUB_APP_INSTALLATION_ID,
+            env.ADVISORIES_GITHUB_APP_PRIVATE_KEY
+          )
+            .then(credential => collectPackageAdvisories(sql, credential))
+            .then(complete => {
+              if (complete) {
+                reportInfo(
+                  'github_package_timer_complete',
+                  new Date(event.scheduledTime).toISOString()
+                );
+              }
+            });
+
+          await publishAfter([refresh]);
+        }),
         osvDue(sql, minute).then(due =>
           due ? publishAfter([collectOsvPackages(sql)]) : undefined
         ),

@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } from 'jose';
-import { packageRefreshCredential } from '../src/package-refresh-auth.ts';
+import {
+  createLocalJWKSet,
+  exportJWK,
+  exportPKCS8,
+  generateKeyPair,
+  jwtVerify,
+  SignJWT,
+} from 'jose';
+import {
+  packageRefreshCredential,
+  scheduledPackageCredential,
+} from '../src/package-refresh-auth.ts';
 
 const refreshUrl = 'https://cve.getomg.dev/internal/package-refresh';
 const issuer = 'https://token.actions.githubusercontent.com';
@@ -73,4 +83,61 @@ test('authorizes only GitHub identities for the trusted main-branch package refr
     assert.equal(await packageRefreshCredential(unauthenticated, resolveKey), null);
     assert.equal(unauthenticated.bodyUsed, false);
   }
+});
+
+test('scheduled intake mints a short-lived token for only its configured GitHub App installation', async () => {
+  const { privateKey, publicKey } = await generateKeyPair('RS256', { extractable: true });
+  const pem = await exportPKCS8(privateKey);
+  const identity = 'Iv1.public-fixture';
+  const installation = '1234';
+  const verified = await scheduledPackageCredential(
+    identity,
+    installation,
+    pem,
+    async (url, init) => {
+      assert.equal(url, 'https://api.github.com/app/installations/1234/access_tokens');
+      assert.equal(init?.method, 'POST');
+      assert.equal(init?.redirect, 'manual');
+      assert.deepEqual(JSON.parse(String(init.body)), {
+        repositories: ['omg-web'],
+        permissions: { contents: 'read' },
+      });
+      const authorization = new Headers(init.headers).get('authorization');
+
+      assert.ok(authorization && authorization.startsWith('Bearer '));
+      const signed = await jwtVerify(authorization.slice(7), publicKey, {
+        algorithms: ['RS256'],
+        issuer: identity,
+        maxTokenAge: '2 minutes',
+      });
+
+      assert.ok(signed.payload.exp && signed.payload.iat);
+      assert.equal(signed.payload.exp - signed.payload.iat, 360);
+
+      return Response.json(
+        { token: credential, expires_at: new Date(Date.now() + 60 * 60_000).toISOString() },
+        { status: 201 }
+      );
+    }
+  );
+
+  assert.equal(verified, credential);
+});
+
+test('a partially configured scheduled GitHub App fails before requesting any credential', async () => {
+  let exchanges = 0;
+  const unexpected = async () => {
+    exchanges++;
+    throw new Error('unexpected token exchange');
+  };
+
+  assert.equal(
+    await scheduledPackageCredential(undefined, undefined, undefined, unexpected),
+    undefined
+  );
+  await assert.rejects(
+    scheduledPackageCredential('Iv1.fixture', '123/escape', 'fixture-key', unexpected),
+    /Invalid package refresh GitHub App configuration/u
+  );
+  assert.equal(exchanges, 0);
 });
