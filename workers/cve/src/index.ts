@@ -10,6 +10,7 @@ import {
   recordDetails,
   scoredEpss,
 } from './advisories.ts';
+import { publicIntelligence } from './intelligence.ts';
 import { cveSearchResult, normalizeSearchQuery } from './search.ts';
 import { advisoryJson, discardResponseBody, UpstreamError } from './sources.ts';
 import {
@@ -288,6 +289,22 @@ async function route(
       return respond(null, 400);
     }
     return dashboard(environment, true, view ?? 'overview');
+  }
+  if (url.pathname === '/api/v1/intelligence') {
+    const data = publicIntelligence(await readSnapshot(environment), Date.now());
+    const available =
+      data.recent_cves ||
+      data.cve_inventory ||
+      data.documented_zero_days ||
+      data.package_advisories;
+    return respond(
+      JSON.stringify(data),
+      available ? 200 : 503,
+      new Headers({
+        'Content-Type': 'application/json; charset=utf-8',
+        Link: '</sources#data-notices>; rel="license"',
+      })
+    );
   }
   if (url.pathname === '/') return dashboard(environment, false);
   if (url.pathname === '/sources') return dashboard(environment, false, 'sources');
