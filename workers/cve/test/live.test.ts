@@ -436,3 +436,52 @@ test('applies consecutive same-millisecond evidence updates when generation is s
   assert.equal(updated?.zeroDays.current, true);
   assert.equal(delivered.length, 2);
 });
+
+test('hydrates the live publication tile from later revision pages', async t => {
+  const { stream } = createMemoryStream({
+    EVIDENCE_ARCHIVE: { fetch: async () => new Response(null, { status: 404 }) },
+  });
+  const checkedAt = '2026-11-30T16:25:00.000Z';
+  const published = {
+    id: 'CVE-2026-5678',
+    state: 'PUBLISHED',
+    modified_at: checkedAt,
+    published_at: checkedAt,
+    fetched_at: checkedAt,
+  };
+  const read: string[] = [];
+  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.pathname === '/v1/status') return new Response(null, { status: 503 });
+    const cursor = url.searchParams.get('cursor');
+    read.push(cursor ?? 'first');
+    return Response.json({
+      schema_version: 1,
+      as_of: checkedAt,
+      window_start: '2026-10-31T16:25:00.000Z',
+      checked_at: checkedAt,
+      complete: false,
+      next_cursor: cursor ? null : 'cGFnZS0y',
+      records: cursor
+        ? [published]
+        : [{ ...published, id: 'CVE-2026-6789', published_at: '2026-11-01T00:00:00.000Z' }],
+    });
+  });
+
+  const snapshot = new Request('https://dashboard-stream.internal/snapshot');
+  const state = decodeSnapshot(await (await stream.fetch(snapshot)).json());
+  assert.ok(state?.recent);
+  assert.deepEqual(read, ['first', 'cGFnZS0y']);
+  assert.deepEqual(state.recent.publications_24h, { count: 1, lowerBound: true });
+  assert.match(
+    renderLive(state, Date.parse(checkedAt)),
+    /New CVEs · 24h<\/dt><dd>≥1<span>Partial publication count/u
+  );
+  assert.match(
+    renderLive(
+      { ...state, recent: { ...state.recent, publications_24h: { count: 0, lowerBound: true } } },
+      Date.parse(checkedAt)
+    ),
+    /New CVEs · 24h<\/dt><dd>—<span>Partial publication count/u
+  );
+});

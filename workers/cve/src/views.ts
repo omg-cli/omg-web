@@ -315,9 +315,14 @@ export function renderLive(snapshot: DashboardSnapshot | null, now: number) {
   const sampleNote = sample
     ? `${number.format(sample.measured)} measured revisions`
     : 'Time from publisher revision to receipt';
-  const publicationCount = sample
-    ? `${sample.lowerBound || !complete ? '≥' : ''}${number.format(sample.newlyPublished)}`
-    : '—';
+  const publications =
+    page?.publications_24h ??
+    (sample ? { count: sample.newlyPublished, lowerBound: sample.lowerBound } : null);
+  const publicationCountIsPartial = publications?.lowerBound || !complete;
+  const publicationCount =
+    publications && (publications.count > 0 || !publicationCountIsPartial)
+      ? `${publicationCountIsPartial ? '≥' : ''}${number.format(publications.count)}`
+      : '—';
 
   return `<div id="live-view" data-version="${escape(snapshot?.version ?? '')}">
 <section class="hero" id="intake" aria-labelledby="title">
@@ -335,7 +340,7 @@ ${metricsCard('95th-percentile lag', duration(sample?.p95 ?? null), sampleNote)}
 </section></section>
 <dl class="metrics overview-metrics" id="intake-totals" data-live-region>
 ${metricsCard('Archive records imported', status ? number.format(status.baseline.imported) : '—', status ? archiveStatus : 'Archive status unavailable')}
-${metricsCard('New CVEs · 24h', publicationCount, sample?.lowerBound || (sample && !complete) ? 'Minimum from latest revisions' : 'Publication timestamps')}
+${metricsCard('New CVEs · 24h', publicationCount, publicationCountIsPartial ? 'Partial publication count' : 'Publication timestamps')}
 </dl>
 <div class="monitor-layout">${exploitation(snapshot?.zeroDays ?? null)}${sources(status, snapshot?.zeroDays ?? null, now)}</div>
 ${packageAdvisories(snapshot?.zeroDays.packages)}
