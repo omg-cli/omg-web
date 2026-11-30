@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseMsrcAdvisory, parseMsrcChanges } from '../src/msrc.ts';
+import postgres from 'postgres';
+import { collectMsrc, parseMsrcAdvisory, parseMsrcChanges } from '../src/msrc.ts';
+
+test('records a rejected Microsoft manifest even when body cleanup fails', async t => {
+  const body = new ReadableStream<Uint8Array>({
+    cancel() {
+      throw new Error('manifest body cleanup failed');
+    },
+  });
+  t.mock.method(globalThis, 'fetch', async () => new Response(body, { status: 503 }));
+  const query = t.mock.fn(async () => []);
+  const client = postgres();
+  try {
+    await assert.rejects(
+      collectMsrc(new Proxy(client, { apply: query })),
+      /Microsoft CSAF manifest unavailable/u
+    );
+    assert.equal(query.mock.callCount(), 2);
+  } finally {
+    await client.end();
+  }
+});
 
 const released = '2026-11-10T08:00:00Z';
 const revised = '2026-11-12T08:00:00Z';

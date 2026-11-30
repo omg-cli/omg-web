@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { cveId } from './advisories.ts';
-import { readLimitedText } from './sources.ts';
+import { discardResponseBody, readLimitedText } from './sources.ts';
 
 const githubApi = 'https://api.github.com/advisories';
 const githubAdvisory = 'https://github.com/advisories/';
@@ -171,7 +171,7 @@ export async function fetchPackagePage(feedKind: PackageKind, window: PackageWin
   });
   if (!response.ok) {
     const retryAt = rateLimitRetry(response);
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new GitHubAdvisoryError(response.status, retryAt);
   }
   let cursor: string | null;
@@ -181,7 +181,7 @@ export async function fetchPackagePage(feedKind: PackageKind, window: PackageWin
       throw new Error('GitHub advisory cursor did not advance');
     }
   } catch (error) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw error;
   }
   const json = await readLimitedText(response, 4 * 1024 * 1024);

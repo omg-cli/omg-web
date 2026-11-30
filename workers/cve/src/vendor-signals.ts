@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { cveId } from './advisories.ts';
-import { readLimitedText } from './sources.ts';
+import { discardResponseBody, readLimitedText } from './sources.ts';
 
 export const chromeProvider = 'Chrome Releases';
 export const chromeSite = 'https://chromereleases.googleblog.com/';
@@ -134,11 +134,11 @@ export async function fetchChrome(etag: string | null) {
     signal: AbortSignal.timeout(8_000),
   });
   if (response.status === 304) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     return { etag, records: null };
   }
   if (!response.ok || !response.headers.get('Content-Type')?.includes('json')) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error('Chrome advisory source unavailable');
   }
   const raw = await readLimitedText(response, 4 * 1024 * 1024);

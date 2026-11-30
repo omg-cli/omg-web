@@ -1,6 +1,6 @@
 import { Schema } from 'effect';
 import { cveId, recordDetails } from './advisories.ts';
-import { advisoryJson, readLimitedText, UpstreamError } from './sources.ts';
+import { advisoryJson, discardResponseBody, readLimitedText, UpstreamError } from './sources.ts';
 import { packageFeedSchema } from './package-advisories.ts';
 import { publisherFeedStatus, vendorFeedStatus, vendorSignal } from './vendor-signals.ts';
 
@@ -168,7 +168,7 @@ async function rowsFor(year: number) {
   }).toString();
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(4_000) });
   if (!response.ok || !response.headers.get('content-type')?.startsWith('text/csv')) {
-    await response.body?.cancel();
+    discardResponseBody(response);
     throw new Error('Project Zero export unavailable');
   }
   return readTracker(await readLimitedText(response, maxBytes)).map(entry => ({ ...entry, year }));

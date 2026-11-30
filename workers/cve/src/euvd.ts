@@ -1,7 +1,7 @@
 import { Schema } from 'effect';
 import type postgres from 'postgres';
 import { cveId } from './advisories.ts';
-import { readLimitedText } from './sources.ts';
+import { discardResponseBody, readLimitedText } from './sources.ts';
 
 const euvdProvider = 'ENISA EUVD';
 const pageSize = 100;
@@ -74,7 +74,7 @@ export async function collectEuvd(sql: postgres.Sql): Promise<void> {
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
-      void response.body?.cancel().catch(() => undefined);
+      discardResponseBody(response);
       throw new Error('EUVD source unavailable');
     }
     const records = parseEuvd(JSON.parse(await readLimitedText(response, 1024 * 1024)));
