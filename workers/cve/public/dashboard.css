@@ -598,7 +598,7 @@ td time,
 .record-label {
   color: var(--muted);
 }
-.record-label.new {
+.record-label.published {
   color: var(--subdued-signal);
 }
 .notice {

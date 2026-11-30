@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { test } from 'node:test';
 import { Schema } from 'effect';
-import { advisoryOrigin } from '../src/advisories.ts';
+import { advisoryOrigin, type RecordDetails } from '../src/advisories.ts';
 import enrichmentWorker from '../src/enrichment-worker.ts';
 import { AdvisoryStream, dashboardSnapshot, isIntakeEvent } from '../src/stream.ts';
-import { readTracker } from '../src/zero-days.ts';
+import { readTracker, type ExploitationReport } from '../src/zero-days.ts';
 import { parseChrome } from '../src/vendor-signals.ts';
-import { renderLive } from '../src/views.ts';
+import { detail, renderLive } from '../src/views.ts';
 
 test('publishes committed evidence to an open stream independently of archive intake', async () => {
   const stored = new Map<string, unknown>();
@@ -484,4 +484,56 @@ test('hydrates the live publication tile from later revision pages', async t => 
     ),
     /New CVEs · 24h<\/dt><dd>—<span>Partial publication count/u
   );
+});
+
+test('keeps vendor, catalog and EPSS dates distinct on a CVE record', () => {
+  const checkedAt = '2026-11-30T16:45:00.000Z';
+  const id = 'CVE-2026-102764';
+  const record: RecordDetails = {
+    schema_version: 1,
+    provenance: {
+      id,
+      state: 'PUBLISHED',
+      published_at: '2026-10-15T18:00:00.000Z',
+      modified_at: '2026-10-16T18:00:00.000Z',
+      fetched_at: checkedAt,
+      payload_sha256: 'a'.repeat(64),
+    },
+    kev: { cveID: id, dateAdded: '2026-10-16' },
+    kev_complete: true,
+    kev_checked_at: checkedAt,
+  };
+  const evidence: ExploitationReport = {
+    zeroDay: {
+      id,
+      product: 'BeyondTrust Remote Support',
+      source: 'Vendor disclosure',
+      evidence: 'https://www.beyondtrust.com/blog/entry/bt26-05',
+      firstObservedExploitation: '2026-08-29',
+      patched: '2026-10-08',
+      epss: 0.098,
+      epssDate: '2026-11-23',
+    },
+    vendor: [
+      {
+        provider: 'ENISA EUVD',
+        advisoryUrl: 'https://euvd.enisa.europa.eu/vulnerability/EUVD-2026-102427',
+        published: '2026-10-15T00:00:00.000Z',
+        received: checkedAt,
+        exploited: true,
+        exploitedSince: '2026-10-16',
+        exploitationReceived: checkedAt,
+      },
+    ],
+  };
+
+  const now = Date.parse(checkedAt);
+  const current = detail(record, evidence, now, { epss: 0.00976, date: '2026-11-30' });
+
+  assert.match(current, /Vendor first observed exploitation 29 Aug/u);
+  assert.match(current, /Patched 8 Oct/u);
+  assert.match(current, /EUVD exploitation date/u);
+  assert.match(current, /FIRST EPSS 0\.976% on 2026-11-30/u);
+  assert.doesNotMatch(current, /9\.8%/u);
+  assert.match(detail(record, evidence, now, null), /Stored EPSS snapshot 9\.8% on 2026-11-23/u);
 });

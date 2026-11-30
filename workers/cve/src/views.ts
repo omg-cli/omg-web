@@ -3,6 +3,7 @@ import {
   freshAt,
   lagMinutes,
   sampleMetrics,
+  type EpssScore,
   type FeedStatus,
   type RecentPage,
   type RecordDetails,
@@ -27,13 +28,24 @@ const siteSecurity = `${SITE_ORIGIN}/security/`;
 const kevCatalog = 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog';
 const githubAdvisories = 'https://github.com/advisories';
 const publisherDirectory = new Map([
-  ['Chrome Releases', { url: chromeSite, cadence: 1 }],
-  ['Microsoft MSRC', { url: 'https://msrc.microsoft.com/update-guide/', cadence: 2 }],
-  ['ENISA EUVD', { url: 'https://euvd.enisa.europa.eu/', cadence: 10 }],
+  ['Chrome Releases', { url: chromeSite, cadence: 1, scope: 'Chrome release notes' }],
+  [
+    'Microsoft MSRC',
+    {
+      url: 'https://msrc.microsoft.com/update-guide/',
+      cadence: 2,
+      scope: 'Recent advisory changes',
+    },
+  ],
+  [
+    'ENISA EUVD',
+    { url: 'https://euvd.enisa.europa.eu/', cadence: 10, scope: 'First 100 results per check' },
+  ],
 ]);
 const release = `${project}/releases/tag/v0.1.226`;
 const releaseSbom = `${project}/releases/download/v0.1.226/omg-v0.1.226.cdx.json`;
 const number = new Intl.NumberFormat('en-US');
+const probability = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 3 });
 const date = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
   month: 'short',
@@ -226,7 +238,7 @@ function sourceRow(
 function sources(status: FeedStatus | null, evidence: ZeroDayView | null, now: number) {
   const publishers = watchedPublishers(evidence);
   return `<aside id="feed-status" class="sources" aria-labelledby="sources-title" data-live-region>
-<div class="panel-heading"><div><h2 id="sources-title">Source status</h2><p>Feed checks run independently. Open pages receive changes as OMG commits them.</p></div></div>
+<div class="panel-heading"><div><h2 id="sources-title">Source status</h2><p>Counts describe records stored by OMG. Open pages update as intake commits.</p></div></div>
 <ul>${feeds
     .map(([key, label, summary, url]) => {
       const feed = status?.feeds.find(item => item.source === key);
@@ -238,7 +250,7 @@ ${publishers
   .map(publisher => {
     const input = publisherDirectory.get(publisher.provider);
     if (!input) return '';
-    const description = `${number.format(publisher.signals)} CVE IDs · ${number.format(publisher.knownExploited)} exploited · ${input.cadence} min checks`;
+    const description = `${input.scope} · ${number.format(publisher.signals)} CVE IDs stored · ${number.format(publisher.knownExploited)} stored with exploitation evidence · ${input.cadence} min checks`;
     return sourceRow(
       publisher.provider,
       input.url,
@@ -264,7 +276,7 @@ ${
     .join('') ?? ''
 }
 </ul>
-<a class="text-link api-link" href="${advisoryOrigin}/v1/status">Feed status JSON <span aria-hidden="true">↗</span></a>
+<a class="text-link api-link" href="${advisoryOrigin}/v1/status">Core feed status JSON <span aria-hidden="true">↗</span></a>
 </aside>`;
 }
 
@@ -288,14 +300,14 @@ function intakeChart(page: RecentPage, metrics: ReturnType<typeof sampleMetrics>
     })
     .join('')}</div>
 <div class="chart-axis" aria-hidden="true"><span>${chartHours}h ago</span><span>${clock.format(chartStart + 3 * bucketWidth)}</span><span>${clock.format(chartStart + 6 * bucketWidth)}</span><span>${clock.format(chartStart + 9 * bucketWidth)}</span><span>Latest</span></div>
-<div class="chart-key"><span>Initial publication</span><span>Other revision</span>${page.next_cursor !== null && oldest > chartStart ? '<span>Outside sample</span>' : ''}</div>
+<div class="chart-key"><span>Matching publication and revision time</span><span>Other revision</span>${page.next_cursor !== null && oldest > chartStart ? '<span>Outside sample</span>' : ''}</div>
 </div>`;
 }
 
 function labels(record: Revision) {
   if (record.state === 'REJECTED') return 'Rejected';
   if (record.state === 'PUBLISHED') {
-    return record.modified_at === record.published_at ? 'New' : 'Revised';
+    return record.modified_at === record.published_at ? 'Published' : 'Revision';
   }
   return 'Other';
 }
@@ -394,7 +406,7 @@ ${
     ? `<div class="publisher-watch"><h3>Reported exploitation</h3><p class="section-note">Publisher and catalog reports of exploitation. Dates reflect what each source reports.</p><ul class="evidence-list">${reports
         .map(
           ({ id, advisoryUrl, published, archived, provider, exploitedSince }) =>
-            `<li><div>${archived ? `<a href="/cves/${escape(id)}">${escape(id)}</a>` : `<a href="${escape(advisoryUrl)}">${escape(id)}</a><span>CVE record pending</span>`}</div><div><a class="text-link" href="${escape(advisoryUrl)}">${escape(provider)}</a>${exploitedSince ? calendarDay(exploitedSince, 'Exploited since ') : calendarDay(published)}</div></li>`
+            `<li><div>${archived ? `<a href="/cves/${escape(id)}">${escape(id)}</a>` : `<a href="${escape(advisoryUrl)}">${escape(id)}</a><span>CVE record pending</span>`}</div><div><a class="text-link" href="${escape(advisoryUrl)}">${escape(provider)}</a>${exploitedSince ? calendarDay(exploitedSince, provider === 'ENISA EUVD' ? 'EUVD exploitation date ' : 'Reported exploitation date ') : calendarDay(published)}</div></li>`
         )
         .join('')}</ul></div>`
     : ''
@@ -424,7 +436,7 @@ function packageAdvisories(feed: PackageFeed | undefined) {
       }</div>`;
     })
     .join('')}</div>
-<p class="section-note">Package data from <a href="https://google.github.io/osv.dev/data/">OSV and its upstream sources</a> and <a href="https://github.com/github/advisory-database#license">GitHub Advisory Database under CC BY 4.0</a>.</p>
+<p class="section-note">This dashboard samples recent npm and PyPI records from <a href="https://google.github.io/osv.dev/data/">OSV</a> and tracks published <a href="https://github.com/github/advisory-database#license">GitHub advisories</a> from a seven-day starting window. Install reviews use the sources listed below for each backend.</p>
 </section>`;
 }
 
@@ -432,11 +444,11 @@ function evidenceDetails(evidence: ZeroDay) {
   const dateLabel = (day: string) => shortDate.format(Date.parse(day + 'T00:00:00Z'));
   const details = [
     evidence.discovered ? `Discovered ${dateLabel(evidence.discovered)}` : '',
+    evidence.firstObservedExploitation
+      ? `Vendor first observed exploitation ${dateLabel(evidence.firstObservedExploitation)}`
+      : '',
     evidence.patched ? `Patched ${dateLabel(evidence.patched)}` : '',
     evidence.euvd ? 'Listed as exploited by ENISA EUVD' : '',
-    evidence.epss != null && evidence.epssDate
-      ? `EPSS ${(evidence.epss * 100).toFixed(1)}% on ${escape(evidence.epssDate)}`
-      : '',
   ].filter(Boolean);
   return `<p>Documented zero-day affecting ${escape(evidence.product || 'the product in the CVE record')}. <a class="text-link" href="${escape(evidence.evidence)}">${evidence.source}</a></p>
 ${details.length ? `<ul class="evidence-facts">${details.map(item => `<li>${item}</li>`).join('')}</ul>` : ''}
@@ -445,7 +457,7 @@ ${evidence.vendorAdvisory ? `<p><a class="text-link" href="${escape(evidence.ven
 
 function publisherReports(signals: readonly VendorSignal[]) {
   if (!signals.length) return '';
-  return `<div class="publisher-reports"><h2>Publisher and catalog reports</h2><ul class="evidence-facts">${signals.map(signal => `<li><a class="text-link" href="${escape(signal.advisoryUrl)}">${escape(signal.provider)} advisory</a> · ${signal.exploited ? 'Reported exploited in the wild' : 'Vendor disclosure'} · Advisory published ${signal.provider === 'ENISA EUVD' ? calendarDay(signal.published) : time(signal.published, true)} · ${signal.exploitedSince ? calendarDay(signal.exploitedSince, 'Exploited since ') : signal.exploited && signal.exploitationReceived ? `Exploitation first recorded by OMG ${time(signal.exploitationReceived, true)}` : `Received by OMG ${time(signal.received, true)}`}</li>`).join('')}</ul></div>`;
+  return `<div class="publisher-reports"><h2>Publisher and catalog reports</h2><ul class="evidence-facts">${signals.map(signal => `<li><a class="text-link" href="${escape(signal.advisoryUrl)}">${escape(signal.provider)} advisory</a> · ${signal.exploited ? 'Reported exploited in the wild' : 'Vendor disclosure'} · Advisory published ${signal.provider === 'ENISA EUVD' ? calendarDay(signal.published) : time(signal.published, true)} · ${signal.exploitedSince ? calendarDay(signal.exploitedSince, signal.provider === 'ENISA EUVD' ? 'EUVD exploitation date ' : 'Reported exploitation date ') : signal.exploited && signal.exploitationReceived ? `Exploitation first recorded by OMG ${time(signal.exploitationReceived, true)}` : `Received by OMG ${time(signal.received, true)}`}</li>`).join('')}</ul></div>`;
 }
 
 function auditEvidence() {
@@ -485,7 +497,8 @@ ${auditEvidence()}
 </section>
 <section class="section methodology" id="methodology">
 <h2>How intake is measured</h2>
-<p>Intake lag is the time between the CVE Program’s modification timestamp and OMG’s receipt of that revision. The median and 95th percentile use up to 100 latest stored revisions with valid, ordered timestamps. Historical imports can increase intake lag. The 24-hour publication count uses publication dates in that same sample. A <strong>≥</strong> indicates the sample or feed is incomplete.</p>
+<p>Intake lag measures the time from a publisher’s revision timestamp to OMG’s receipt. The chart and lag statistics use the latest 100 stored revisions or fewer. The publication bar counts records whose publication and revision timestamps match.</p>
+<p>The 24-hour total uses publisher publication dates and follows recent-record pages beyond the chart sample. A <strong>≥</strong> marks a minimum when intake is catching up or the count is incomplete. A dash means the count could not be confirmed.</p>
 <p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. The archive shows the latest stored revision of each CVE.</p>
 </section>`;
 }
@@ -508,7 +521,12 @@ ${table(page.records)}
   );
 }
 
-export function detail(data: RecordDetails, evidence: ExploitationReport, now: number) {
+export function detail(
+  data: RecordDetails,
+  evidence: ExploitationReport,
+  now: number,
+  latestEpss: EpssScore | null
+) {
   const { provenance: record, kev, kev_complete: kevComplete, kev_checked_at: kevCheckedAt } = data;
   const kevCurrent = kevComplete && freshAt(kevCheckedAt ?? null, now);
   const state =
@@ -517,6 +535,12 @@ export function detail(data: RecordDetails, evidence: ExploitationReport, now: n
       : record.state === 'REJECTED'
         ? 'Rejected'
         : 'Other state';
+  const historical = evidence.zeroDay;
+  const epss = latestEpss
+    ? `FIRST EPSS ${probability.format(latestEpss.epss)} on ${escape(latestEpss.date)}`
+    : historical?.epss != null && historical.epssDate
+      ? `Stored EPSS snapshot ${probability.format(historical.epss)} on ${escape(historical.epssDate)}`
+      : 'EPSS estimate unavailable';
   return layout(
     record.id,
     `/cves/${record.id}`,
@@ -532,9 +556,10 @@ ${kevCheckedAt ? `<p>Catalog checked ${time(kevCheckedAt, true)}</p>` : ''}</div
 <div><h2>Stored revision SHA-256</h2><p><code>${record.payload_sha256}</code></p></div>
 </div>
 ${publisherReports(evidence.vendor)}
+<p class="record-note">${epss}. FIRST models the probability of observed exploitation over the next 30 days.</p>
 <div class="detail-links"><a class="button" href="https://www.cve.org/CVERecord?id=${record.id}">Publisher record ↗</a>
 <a class="button subtle" href="${advisoryOrigin}/v1/cves/${record.id}">OMG stored record JSON ↗</a>
-<a class="button subtle" href="${advisoryOrigin}/v1/epss/${record.id}">EPSS JSON ↗</a></div>
+<a class="button subtle" href="${advisoryOrigin}/v1/epss/${record.id}">Latest EPSS JSON ↗</a></div>
 <p class="record-note">Use the publisher record to check affected products and versions. OMG uses source and version evidence for each install decision.</p>${lookup()}</section>`
   );
 }

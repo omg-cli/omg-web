@@ -51,6 +51,17 @@ export const recentPage = Schema.Struct({
   records: Schema.Array(revision).pipe(Schema.maxItems(100)),
   publications_24h: Schema.optional(publicationSummary),
 });
+export const scoredEpss = Schema.Struct({
+  schema_version: Schema.Literal(1),
+  cve: Schema.String.pipe(Schema.pattern(cveId)),
+  source: Schema.Literal('FIRST EPSS'),
+  status: Schema.Literal('scored'),
+  score: Schema.Struct({
+    epss: Schema.Number.pipe(Schema.between(0, 1)),
+    date: Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}$/u)),
+  }),
+});
+
 export const feedStatus = Schema.Struct({
   schema_version: Schema.Literal(1),
   baseline: Schema.Struct({
@@ -73,6 +84,7 @@ export const feedStatus = Schema.Struct({
 
 export type Revision = typeof revision.Type;
 export type RecordDetails = typeof recordDetails.Type;
+export type EpssScore = (typeof scoredEpss.Type)['score'];
 export type RecentPage = typeof recentPage.Type;
 export type FeedStatus = typeof feedStatus.Type;
 

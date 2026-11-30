@@ -17,6 +17,9 @@ const zeroDay = Schema.Struct({
   observedAt: Schema.optional(observation),
   vendor: Schema.optional(observation),
   discovered: Schema.optional(observation),
+  firstObservedExploitation: Schema.optional(
+    Schema.String.pipe(Schema.pattern(/^\d{4}-\d{2}-\d{2}$/u))
+  ),
   vendorAdvisory: Schema.optional(observation),
   kevAdded: Schema.optional(observation),
   epss: Schema.optional(Schema.NullOr(Schema.Number)),
@@ -54,20 +57,30 @@ const maxRows = 16;
 const maxBytes = 64 * 1024;
 const header = '"CVE","Vendor","Product","Date Discovered","Date Patched","Advisory"';
 
+const citrixBulletin =
+  'https://support.citrix.com/external/article/CTX697096/citrix-netscaler-adc-and-citrix-netscaler-gateway-security-bulletin.html';
+
 const vendorDisclosures: readonly ZeroDay[] = [
   {
     id: 'CVE-2026-102764',
     product: 'BeyondTrust Remote Support',
-    patched: null,
+    firstObservedExploitation: '2026-08-29',
+    patched: '2026-10-08',
     evidence: 'https://www.beyondtrust.com/blog/entry/bt26-05',
+    source: 'Vendor disclosure',
+  },
+  {
+    id: 'CVE-2026-88771',
+    product: 'Citrix NetScaler',
+    patched: null,
+    evidence: citrixBulletin,
     source: 'Vendor disclosure',
   },
   {
     id: 'CVE-2026-88772',
     product: 'Citrix NetScaler',
     patched: null,
-    evidence:
-      'https://support.citrix.com/external/article/CTX697096/citrix-netscaler-adc-and-citrix-netscaler-gateway-security-bulletin.html',
+    evidence: citrixBulletin,
     source: 'Vendor disclosure',
   },
   {

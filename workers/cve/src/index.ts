@@ -8,6 +8,7 @@ import {
   recentPage,
   recentPath,
   recordDetails,
+  scoredEpss,
 } from './advisories.ts';
 import { advisoryJson, discardResponseBody, UpstreamError } from './sources.ts';
 import {
@@ -162,7 +163,13 @@ async function record(id: string, environment: DashboardEnvironment) {
     if (data.provenance.id !== id || (data.kev && data.kev.cveID !== id)) {
       throw new Error('Advisory ID mismatch');
     }
-    return html(detail(data, evidence, Date.now()));
+    const epss = await advisoryJson(
+      `/v1/epss/${id}`,
+      scoredEpss,
+      false,
+      AbortSignal.timeout(1_500)
+    ).catch(() => null);
+    return html(detail(data, evidence, Date.now(), epss?.cve === id ? epss.score : null));
   } catch (error) {
     if (error instanceof UpstreamError && error.status === notFound) {
       return html(
