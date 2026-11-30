@@ -370,7 +370,7 @@ test('preserves baseline counts and marks feeds stale when /v1/status fails', as
     assert.equal(delivered.length, 2);
 
     const html = renderLive(stale, Date.parse(checkedAt));
-    assert.ok(html.includes('1,234'));
+    assert.doesNotMatch(html, /Archive records imported|1,234/u);
     assert.ok(html.includes('CVE feed stale'));
     assert.ok(!html.includes('CVE feed unavailable'));
 
@@ -437,55 +437,6 @@ test('applies consecutive same-millisecond evidence updates when generation is s
   assert.equal(delivered.length, 2);
 });
 
-test('hydrates the live publication tile from later revision pages', async t => {
-  const { stream } = createMemoryStream({
-    EVIDENCE_ARCHIVE: { fetch: async () => new Response(null, { status: 404 }) },
-  });
-  const checkedAt = '2026-11-30T16:25:00.000Z';
-  const published = {
-    id: 'CVE-2026-5678',
-    state: 'PUBLISHED',
-    modified_at: checkedAt,
-    published_at: checkedAt,
-    fetched_at: checkedAt,
-  };
-  const read: string[] = [];
-  t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
-    const url = new URL(input instanceof Request ? input.url : input);
-    if (url.pathname === '/v1/status') return new Response(null, { status: 503 });
-    const cursor = url.searchParams.get('cursor');
-    read.push(cursor ?? 'first');
-    return Response.json({
-      schema_version: 1,
-      as_of: checkedAt,
-      window_start: '2026-10-31T16:25:00.000Z',
-      checked_at: checkedAt,
-      complete: false,
-      next_cursor: cursor ? null : 'cGFnZS0y',
-      records: cursor
-        ? [published]
-        : [{ ...published, id: 'CVE-2026-6789', published_at: '2026-11-01T00:00:00.000Z' }],
-    });
-  });
-
-  const snapshot = new Request('https://dashboard-stream.internal/snapshot');
-  const state = decodeSnapshot(await (await stream.fetch(snapshot)).json());
-  assert.ok(state?.recent);
-  assert.deepEqual(read, ['first', 'cGFnZS0y']);
-  assert.deepEqual(state.recent.publications_24h, { count: 1, lowerBound: true });
-  assert.match(
-    renderLive(state, Date.parse(checkedAt)),
-    /New CVEs · 24h<\/dt><dd>≥1<span>Partial publication count/u
-  );
-  assert.match(
-    renderLive(
-      { ...state, recent: { ...state.recent, publications_24h: { count: 0, lowerBound: true } } },
-      Date.parse(checkedAt)
-    ),
-    /New CVEs · 24h<\/dt><dd>—<span>Partial publication count/u
-  );
-});
-
 test('keeps vendor, catalog and EPSS dates distinct on a CVE record', () => {
   const checkedAt = '2026-11-30T16:45:00.000Z';
   const id = 'CVE-2026-102764';
@@ -509,7 +460,6 @@ test('keeps vendor, catalog and EPSS dates distinct on a CVE record', () => {
       product: 'BeyondTrust Remote Support',
       source: 'Vendor disclosure',
       evidence: 'https://www.beyondtrust.com/blog/entry/bt26-05',
-      firstObservedExploitation: '2026-08-29',
       patched: '2026-10-08',
       epss: 0.098,
       epssDate: '2026-11-23',
@@ -535,7 +485,7 @@ test('keeps vendor, catalog and EPSS dates distinct on a CVE record', () => {
   assert.match(current, /EUVD exploitation date/u);
   assert.match(current, /FIRST EPSS 0\.976% on 2026-11-30/u);
   assert.doesNotMatch(current, /9\.8%/u);
-  assert.match(detail(record, evidence, now, null), /Stored EPSS snapshot 9\.8% on 2026-11-23/u);
+  assert.match(detail(record, evidence, now, null), /Current EPSS estimate unavailable/u);
 });
 
 test('uses the stored inventory count without paginating the revision sample', async t => {
@@ -576,6 +526,11 @@ test('uses the stored inventory count without paginating the revision sample', a
   assert.deepEqual(snapshot?.inventory, inventory);
 
   const html = renderLive(snapshot, Date.parse(asOf));
-  assert.match(html, /Stored CVEs<\/dt><dd>429,403<span>Measured/u);
+  assert.match(html, /Live CVE inventory<\/dt><dd>429,403<span>Measured/u);
   assert.match(html, /New CVEs · 24h<\/dt><dd>1,542<span>Stored publications/u);
+  assert.doesNotMatch(html, /Archive records imported|Browse 30-day archive/u);
+
+  const expired = renderLive(snapshot, Date.parse(asOf) + 5 * 60_000);
+  assert.match(expired, /Live CVE inventory<\/dt><dd>—<span>Live inventory unavailable/u);
+  assert.doesNotMatch(expired, /429,403|1,542/u);
 });

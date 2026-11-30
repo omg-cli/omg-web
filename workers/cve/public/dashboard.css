@@ -350,7 +350,6 @@ button {
   gap: 0 1.15rem;
 }
 .overview-metrics {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-block: 1px solid var(--rule);
 }
 .metric {
