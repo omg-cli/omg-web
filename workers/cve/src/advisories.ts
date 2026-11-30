@@ -81,7 +81,6 @@ export type Revision = typeof revision.Type;
 export type RecordDetails = typeof recordDetails.Type;
 export type EpssScore = (typeof scoredEpss.Type)['score'];
 export type RecentPage = typeof recentPage.Type;
-export type FeedStatus = typeof feedStatus.Type;
 
 const publisherRecord = Schema.Struct({
   cveMetadata: Schema.Struct({ cveId: Schema.String }),

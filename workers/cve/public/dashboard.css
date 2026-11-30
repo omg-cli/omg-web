@@ -559,6 +559,23 @@ tbody th {
   border-top: 1px solid var(--rule);
   padding-top: 1rem;
 }
+.api-status {
+  max-width: 44rem;
+}
+.status-details {
+  max-width: 88ch;
+  margin-top: 1.1rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.65rem;
+}
+.status-details summary {
+  color: var(--subdued-signal);
+  cursor: pointer;
+  width: fit-content;
+}
+.status-details[open] > summary {
+  margin-bottom: 0.8rem;
+}
 .sources ul {
   margin-top: 0.56rem;
 }
@@ -572,17 +589,9 @@ tbody th {
   align-items: baseline;
   gap: 0.3rem;
 }
-.feed-top > a {
+.feed-top > strong {
   font-size: 0.9rem;
   font-weight: 620;
-  text-decoration: none;
-}
-.feed-top > a:hover {
-  text-decoration: underline;
-}
-.sources li p {
-  margin-top: 0.26rem;
-  font-size: 0.78rem;
 }
 .feed-time {
   display: block;
