@@ -99,8 +99,11 @@ describe('GET /api/github-stats CORS', () => {
 
   it('returns the provider error while body cancellation is still pending', async () => {
     await caches.default.delete(new Request(STATS_URL));
-    const cleanup = Promise.withResolvers<void>();
-    const body = new ReadableStream<Uint8Array>({ cancel: () => cleanup.promise });
+    let finishCleanup: (() => void) | undefined;
+    const cleanup = new Promise<void>(resolve => {
+      finishCleanup = resolve;
+    });
+    const body = new ReadableStream<Uint8Array>({ cancel: () => cleanup });
     const fetchMock = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(body, { status: 503 }));
@@ -115,7 +118,7 @@ describe('GET /api/github-stats CORS', () => {
       ]);
       expect(response?.status).toBe(502);
     } finally {
-      cleanup.resolve();
+      finishCleanup?.();
       clearTimeout(deadline);
       fetchMock.mockRestore();
     }
