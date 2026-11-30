@@ -289,6 +289,7 @@ ${
 }
 </ul>
 <a class="text-link api-link" href="${advisoryOrigin}/v1/status">Core feed status JSON <span aria-hidden="true">↗</span></a>
+<a class="text-link api-link" href="${advisoryOrigin}/v1/reconciliation/nvd">NVD cross-check status JSON <span aria-hidden="true">↗</span></a>
 </aside>`;
 }
 
@@ -555,7 +556,7 @@ ${auditEvidence()}
 <div><h3><a href="https://www.first.org/epss/">FIRST EPSS <span aria-hidden="true">↗</span></a></h3><p>On-demand exploitation probability for stored CVEs. EPSS and KEV inform prioritization. Package applicability comes from the advisory match.</p></div>
 </div>
 <details class="vendors"><summary>Vendor sources for 13 managed runtimes</summary>
-<p>GitHub-dependent feeds are scheduled for refresh every 30 minutes. Other vendor evidence is checked on demand. Source freshness and version coverage vary.</p>
+<p>GitHub-dependent feeds are scheduled for refresh every 15 minutes. Other vendor evidence is checked on demand. Source freshness and version coverage vary.</p>
 <ul>${vendors.map(([runtime, publisher, url]) => `<li><span>${runtime}</span><a href="${url}">${publisher} <span aria-hidden="true">↗</span></a></li>`).join('')}</ul>
 <a class="text-link" href="${project}/tree/main/services/advisories#runtime-and-pi-coding-harness-assessments">Runtime source mappings and limits <span aria-hidden="true">↗</span></a>
 </details>
