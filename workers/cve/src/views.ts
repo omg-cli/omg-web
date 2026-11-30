@@ -388,13 +388,16 @@ function sourceOverview(snapshot: DashboardSnapshot | null, now: number) {
     ? `${number.format(sample.measured)} measured revisions`
     : 'Publisher revision to receipt';
   return `<div class="monitor-layout">
+${sources(status, snapshot?.zeroDays ?? null, now)}
+<div class="source-context">
 <section class="activity" id="intake-chart" aria-labelledby="activity-title" data-live-region>
 <div class="panel-heading"><div><h2 id="activity-title">CVE intake activity</h2><p>${page && sample ? `Latest ${page.records.length} revisions across ${sample.chartHours}h` : 'Publisher activity in the recent CVE feed'}</p></div><span class="tag">UTC</span></div>
 ${page && sample ? intakeChart(page, sample) : '<p class="notice">The recent CVE feed is unavailable.</p>'}
 <dl class="chart-metrics">${metricsCard('Median intake lag', duration(sample?.median ?? null), sampleNote)}
 ${metricsCard('95th-percentile lag', duration(sample?.p95 ?? null), sampleNote)}</dl>
-</section>${sources(status, snapshot?.zeroDays ?? null, now)}</div>
-${publisherWatch(snapshot?.zeroDays ?? null)}`;
+</section>
+${publisherWatch(snapshot?.zeroDays ?? null)}
+</div></div>`;
 }
 
 export function renderLive(
