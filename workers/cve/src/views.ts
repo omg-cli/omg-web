@@ -327,6 +327,8 @@ export function renderLive(snapshot: DashboardSnapshot | null, now: number) {
   const sampleNote = sample
     ? `${number.format(sample.measured)} measured revisions`
     : 'Time from publisher revision to receipt';
+  const inventory =
+    snapshot?.inventory && freshAt(snapshot.inventory.asOf, now) ? snapshot.inventory : null;
   const publications =
     page?.publications_24h ??
     (sample ? { count: sample.newlyPublished, lowerBound: sample.lowerBound } : null);
@@ -352,7 +354,8 @@ ${metricsCard('95th-percentile lag', duration(sample?.p95 ?? null), sampleNote)}
 </section></section>
 <dl class="metrics overview-metrics" id="intake-totals" data-live-region>
 ${metricsCard('Archive records imported', status ? number.format(status.baseline.imported) : '—', status ? archiveStatus : 'Archive status unavailable')}
-${metricsCard('New CVEs · 24h', publicationCount, publicationCountIsPartial ? 'Partial publication count' : 'Publication timestamps')}
+${metricsCard('Stored CVEs', inventory ? number.format(inventory.stored) : '—', inventory ? `Measured ${time(inventory.asOf, true)}` : 'Inventory unavailable')}
+${metricsCard('New CVEs · 24h', inventory ? number.format(inventory.published) : publicationCount, inventory ? `Stored publications · measured ${time(inventory.asOf, true)}` : publicationCountIsPartial ? 'Partial publication count' : 'Publication timestamps')}
 </dl>
 <div class="monitor-layout">${exploitation(snapshot?.zeroDays ?? null)}${sources(status, snapshot?.zeroDays ?? null, now)}</div>
 ${packageAdvisories(snapshot?.zeroDays.packages)}
@@ -498,7 +501,7 @@ ${auditEvidence()}
 <section class="section methodology" id="methodology">
 <h2>How intake is measured</h2>
 <p>Intake lag measures the time from a publisher’s revision timestamp to OMG’s receipt. The chart and lag statistics use the latest 100 stored revisions or fewer. The publication bar counts records whose publication and revision timestamps match.</p>
-<p>The 24-hour total uses publisher publication dates and follows recent-record pages beyond the chart sample. A <strong>≥</strong> marks a minimum when intake is catching up or the count is incomplete. A dash means the count could not be confirmed.</p>
+<p>The inventory counts stored CVEs as of the displayed time. The 24-hour total counts stored records in the published state by their publisher publication date. If the inventory query is unavailable, the dashboard can count recent-record pages. A <strong>≥</strong> marks an incomplete count, and a dash means the figure could not be confirmed.</p>
 <p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. The archive shows the latest stored revision of each CVE.</p>
 </section>`;
 }

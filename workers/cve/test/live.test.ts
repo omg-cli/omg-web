@@ -537,3 +537,45 @@ test('keeps vendor, catalog and EPSS dates distinct on a CVE record', () => {
   assert.doesNotMatch(current, /9\.8%/u);
   assert.match(detail(record, evidence, now, null), /Stored EPSS snapshot 9\.8% on 2026-11-23/u);
 });
+
+test('uses the stored inventory count without paginating the revision sample', async t => {
+  const asOf = '2026-11-30T16:25:00.000Z';
+  const inventory = {
+    asOf,
+    windowStart: '2026-11-29T16:25:00.000Z',
+    stored: 429403,
+    published: 1542,
+  };
+  const { stream } = createMemoryStream({
+    EVIDENCE_ARCHIVE: {
+      async fetch(request) {
+        assert.equal(new URL(request.url).pathname, '/cve-inventory');
+        return Response.json(inventory);
+      },
+    },
+  });
+  const api = t.mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.pathname === '/v1/status') return new Response(null, { status: 503 });
+
+    assert.equal(url.searchParams.has('cursor'), false);
+    return Response.json({
+      schema_version: 1,
+      as_of: asOf,
+      window_start: '2026-10-31T16:25:00.000Z',
+      checked_at: asOf,
+      complete: false,
+      next_cursor: 'cGFnZS0y',
+      records: [],
+    });
+  });
+  const reply = await stream.fetch(new Request('https://dashboard-stream.internal/snapshot'));
+  const snapshot = decodeSnapshot(await reply.json());
+
+  assert.equal(api.mock.callCount(), 2);
+  assert.deepEqual(snapshot?.inventory, inventory);
+
+  const html = renderLive(snapshot, Date.parse(asOf));
+  assert.match(html, /Stored CVEs<\/dt><dd>429,403<span>Measured/u);
+  assert.match(html, /New CVEs · 24h<\/dt><dd>1,542<span>Stored publications/u);
+});
