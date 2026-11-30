@@ -96,6 +96,7 @@ export function withPublicHtmlCache(
   const isRead = method === 'GET' || method === 'HEAD';
   const isSuccessful = response.status >= 200 && response.status < 300;
   const isHtml = (response.headers.get('content-type') ?? '').includes('text/html');
+  const setsCookie = response.headers.has('Set-Cookie');
   const explicitPrivatePolicy = /(?:no-store|private)/iu.test(
     response.headers.get('Cache-Control') ?? ''
   );
@@ -103,14 +104,14 @@ export function withPublicHtmlCache(
     !isRead ||
     !isSuccessful ||
     !isHtml ||
-    explicitPrivatePolicy ||
+    (explicitPrivatePolicy && !setsCookie) ||
     NON_CACHEABLE_PATH.test(pathname)
   ) {
     return response;
   }
 
   const headers = new Headers(response.headers);
-  headers.set('Cache-Control', PUBLIC_HTML_CACHE_POLICY);
+  headers.set('Cache-Control', setsCookie ? 'private, no-store' : PUBLIC_HTML_CACHE_POLICY);
   return new Response(response.body, {
     headers,
     status: response.status,

@@ -168,6 +168,16 @@ Sitemap: https://getomg.dev/sitemap.xml
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
   });
 
+  it('marks cookie-setting HTML as private even when the route supplies no cache policy', () => {
+    const original = htmlResponse();
+    original.headers.set('Set-Cookie', 'preference=compact; Secure');
+
+    const response = withPublicHtmlCache(original, 'GET', '/');
+
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('Set-Cookie')).toBe('preference=compact; Secure');
+  });
+
   it.each(['GET', 'HEAD', 'POST'])('caches the homepage only for read %s requests', method => {
     const response = withPublicHtmlCache(htmlResponse(), method, '/');
 
