@@ -5,7 +5,6 @@ import {
   publisherSummary,
   sampleMetrics,
   type EpssScore,
-  type FeedStatus,
   type RecentPage,
   type RecordDetails,
   type Revision,
@@ -16,6 +15,7 @@ import {
   currentPackages,
   currentRevisions,
   currentZeroDays,
+  publicIntelligence,
 } from './intelligence.ts';
 import type { CveSearchResult } from './search.ts';
 import type { DashboardSnapshot, IndexObservation } from './stream.ts';
@@ -29,29 +29,13 @@ import {
   type ZeroDayView,
 } from './zero-days.ts';
 import { SITE_HOSTNAME, SITE_ORIGIN } from '../../../shared/public-site.ts';
-import { chromeSite, type VendorSignal } from './vendor-signals.ts';
+import type { VendorSignal } from './vendor-signals.ts';
 
 const project = 'https://github.com/omg-cli/omg';
 const projectSecurity = `${project}/blob/main/docs/security.md`;
 const canonical = `https://cve.${SITE_HOSTNAME}`;
 const siteSecurity = `${SITE_ORIGIN}/security/`;
 const kevCatalog = 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog';
-const githubAdvisories = 'https://github.com/advisories';
-const publisherDirectory = new Map([
-  ['Chrome Releases', { url: chromeSite, cadence: 1, scope: 'Chrome release notes' }],
-  [
-    'Microsoft MSRC',
-    {
-      url: 'https://msrc.microsoft.com/update-guide/',
-      cadence: 2,
-      scope: 'Recent advisory changes',
-    },
-  ],
-  [
-    'ENISA EUVD',
-    { url: 'https://euvd.enisa.europa.eu/', cadence: 10, scope: 'First 100 results per check' },
-  ],
-]);
 const release = `${project}/releases/tag/v0.1.226`;
 const releaseSbom = `${project}/releases/download/v0.1.226/omg-v0.1.226.cdx.json`;
 const number = new Intl.NumberFormat('en-US');
@@ -72,22 +56,6 @@ const shortDate = new Intl.DateTimeFormat('en-GB', {
   month: 'short',
   timeZone: 'UTC',
 });
-
-const feeds = [
-  [
-    'cve',
-    'CVE Program',
-    'New CVE records, revisions and rejections',
-    'https://github.com/CVEProject/cvelistV5',
-  ],
-  [
-    'arch',
-    'Arch Linux Security Tracker',
-    'Distribution advisories and fixed package versions',
-    'https://security.archlinux.org/',
-  ],
-  ['kev', 'CISA KEV', 'Known exploited vulnerabilities', kevCatalog],
-] as const;
 
 const checks = [
   [
@@ -210,7 +178,7 @@ ${refresh ? '<script src="/dashboard.js" defer></script>' : ''}
 <header class="topbar"><div class="shell topbar-inner">
 <a class="brand" href="${SITE_ORIGIN}/" aria-label="OMG Package Manager home"><img src="/logo.svg" width="110" height="33" alt="OMG"></a>
 <nav aria-label="Security dashboard">
-<a href="/" aria-current="${path === '/' ? 'page' : 'false'}">Advisories</a><a href="/#exploitation">Zero-days</a><a href="/packages" aria-current="${path === '/packages' ? 'page' : 'false'}">Packages</a><a href="/sources" aria-current="${path === '/sources' ? 'page' : 'false'}">Sources</a>
+<a href="/" aria-current="${path === '/' ? 'page' : 'false'}">Advisories</a><a href="/#exploitation">Zero-days</a><a href="/packages" aria-current="${path === '/packages' ? 'page' : 'false'}">Packages</a><a href="/sources" aria-current="${path === '/sources' ? 'page' : 'false'}">Status</a>
 </nav><a class="site-link" href="${siteSecurity}">OMG Security</a></div></header>
 <main class="shell" id="main">${body}</main>
 <footer class="shell footer"><a class="footer-home" href="${SITE_ORIGIN}/">OMG package manager</a><div><a href="${siteSecurity}">Project security</a><a href="${advisoryOrigin}/v1/status">Advisory API</a><a href="${project}/security/policy">Report a vulnerability</a><a href="${project}">GitHub</a></div></footer>
@@ -222,77 +190,62 @@ function lookup(query = '') {
 <div><input id="cve-search" name="q" type="search" minlength="2" maxlength="120" value="${escape(query)}" placeholder="CVE, vendor, product, package" required spellcheck="false" autocomplete="off"><button type="submit">Search</button></div></form>`;
 }
 
-function sourceState(feed: FeedStatus['feeds'][number] | undefined, now: number) {
-  if (!feed) return 'Unavailable';
-  if (feed.error) return 'Check failed';
-  if (!feed.checked_at) return 'Unavailable';
-  if (!feed.fresh || !freshAt(feed.checked_at, now)) return 'Stale';
-  return feed.complete ? 'Current' : 'Partial';
-}
+type DataState = 'Current' | 'Partial' | 'Unavailable';
 
-function checkState(checkedAt: string | null, complete: boolean, now: number, cadence: number) {
-  if (!checkedAt) return 'Awaiting check';
-  const age = now - Date.parse(checkedAt);
-  if (age < 0 || age > (2 * cadence + 2) * 60_000) return 'Stale';
+function dataState(available: boolean, complete: boolean): DataState {
+  if (!available) return 'Unavailable';
+
   return complete ? 'Current' : 'Partial';
 }
 
-function sourceRow(
-  label: string,
-  url: string,
-  description: string,
-  state: string,
-  checkedAt: string | null
-) {
-  return `<li><div class="feed-top"><a href="${escape(url)}">${escape(label)} <span aria-hidden="true">↗</span></a><span class="status-label ${state === 'Current' ? 'ok' : 'warn'}">${state}</span></div><p>${description}</p><div class="feed-time">Checked ${time(checkedAt, true)}</div></li>`;
+function statusLabel(state: DataState) {
+  return `<span class="status-label ${state === 'Current' ? 'ok' : 'warn'}">${state}</span>`;
 }
 
-function sources(status: FeedStatus | null, evidence: ZeroDayView | null, now: number) {
-  const publishers = watchedPublishers(evidence);
-  return `<aside id="feed-status" class="sources" aria-labelledby="sources-title" data-live-region>
-<div class="panel-heading"><div><h2 id="sources-title">Source status</h2><p>Counts describe records stored by OMG. Open pages update as intake commits.</p></div></div>
-<ul>${feeds
-    .map(([key, label, summary, url]) => {
-      const feed = status?.feeds.find(item => item.source === key);
-      return sourceRow(label, url, summary, sourceState(feed, now), feed?.checked_at ?? null);
-    })
-    .join('')}
-${sourceRow('Google Project Zero', projectZero, 'Documented zero-days · 1 min checks', checkState(evidence?.checkedAt ?? null, evidence?.current ?? false, now, 1), evidence?.checkedAt ?? null)}
-${publishers
-  .map(publisher => {
-    const input = publisherDirectory.get(publisher.provider);
-    if (!input) return '';
-    const description = `${input.scope} · ${number.format(publisher.signals)} CVE IDs stored · ${number.format(publisher.knownExploited)} stored with exploitation evidence · ${input.cadence} min checks`;
-    return sourceRow(
-      publisher.provider,
-      input.url,
-      description,
-      checkState(publisher.checkedAt, publisher.complete, now, input.cadence),
-      publisher.checkedAt
-    );
-  })
-  .join('')}
-${
-  evidence?.packages?.sources
-    .map(source => {
-      const cadence = source.provider === 'OSV' ? 5 : 15;
-      const label = `${source.provider ?? 'GitHub'} ${source.kind === 'malware' ? 'package malware' : 'package advisories'}`;
-      return sourceRow(
-        label,
-        source.provider === 'OSV' ? 'https://google.github.io/osv.dev/data/' : githubAdvisories,
-        `${number.format(source.total)} advisories stored · ${cadence} min checks`,
-        checkState(source.checkedAt, source.complete, now, cadence),
-        source.checkedAt
-      );
-    })
-    .join('') ?? ''
-}
-</ul>
-<a class="text-link api-link" href="${advisoryOrigin}/v1/status">Core feed status JSON <span aria-hidden="true">↗</span></a>
-<a class="text-link api-link" href="${advisoryOrigin}/v1/reconciliation/nvd">NVD cross-check status JSON <span aria-hidden="true">↗</span></a>
-</aside>`;
-}
+function apiStatus(snapshot: DashboardSnapshot | null, now: number) {
+  const data = publicIntelligence(snapshot, now);
+  const cves = data.recent_cves;
+  const inventory = data.cve_inventory;
+  const zeroDays = data.documented_zero_days;
+  const packages = data.package_advisories;
+  const packageCheckedAt =
+    packages?.source_checks.reduce<string | null>(
+      (oldest, check) => (oldest === null || check.checkedAt < oldest ? check.checkedAt : oldest),
+      null
+    ) ?? null;
+  const sections = [
+    {
+      label: 'CVEs',
+      state: dataState(!!(cves || inventory), !!(cves?.complete && inventory)),
+      checkedAt: cves?.checked_at ?? inventory?.asOf ?? null,
+    },
+    {
+      label: 'Documented zero-days',
+      state: dataState(!!zeroDays, !!zeroDays),
+      checkedAt: zeroDays?.checked_at ?? null,
+    },
+    {
+      label: 'Package vulnerabilities and malware',
+      state: dataState(!!packages, !!packages?.complete),
+      checkedAt: packageCheckedAt,
+    },
+  ];
+  const state = dataState(
+    sections.some(section => section.state !== 'Unavailable'),
+    sections.every(section => section.state === 'Current')
+  );
 
+  return `<section id="feed-status" class="sources api-status" aria-labelledby="sources-title" data-live-region>
+<div class="feed-top"><h2 id="sources-title">OMG Intelligence API</h2>${statusLabel(state)}</div>
+<ul>${sections
+    .map(
+      ({ label, state: availability, checkedAt }) =>
+        `<li><div class="feed-top"><strong>${label}</strong>${statusLabel(availability)}</div>${checkedAt ? `<div class="feed-time">Checked ${time(checkedAt, true)}</div>` : ''}</li>`
+    )
+    .join('')}</ul>
+<a class="text-link api-link" href="/api/v1/intelligence">Open live API <span aria-hidden="true">↗</span></a>
+</section>`;
+}
 function metricsCard(label: string, value: string, note: string) {
   return `<div class="metric"><dt>${label}</dt><dd>${value}${note ? `<span>${note}</span>` : ''}</dd></div>`;
 }
@@ -381,14 +334,13 @@ function recentRows(records: readonly Revision[]) {
 }
 
 function sourceOverview(snapshot: DashboardSnapshot | null, now: number) {
-  const status = snapshot?.status ?? null;
   const page = currentRevisions(snapshot, now);
   const sample = page ? sampleMetrics(page) : null;
   const sampleNote = sample
     ? `${number.format(sample.measured)} measured revisions`
     : 'Publisher revision to receipt';
-  return `<div class="monitor-layout">
-${sources(status, snapshot?.zeroDays ?? null, now)}
+  return `${apiStatus(snapshot, now)}
+<details class="status-details"><summary>Intake activity</summary>
 <div class="source-context">
 <section class="activity" id="intake-chart" aria-labelledby="activity-title" data-live-region>
 <div class="panel-heading"><div><h2 id="activity-title">CVE intake activity</h2><p>${page && sample ? `Latest ${page.records.length} revisions across ${sample.chartHours}h` : 'Publisher activity in the recent CVE feed'}</p></div><span class="tag">UTC</span></div>
@@ -397,7 +349,7 @@ ${page && sample ? intakeChart(page, sample) : '<p class="notice">The recent CVE
 ${metricsCard('95th-percentile lag', duration(sample?.p95 ?? null), sampleNote)}</dl>
 </section>
 ${publisherWatch(snapshot?.zeroDays ?? null)}
-</div></div>`;
+</div></details>`;
 }
 
 export function renderLive(
@@ -539,7 +491,7 @@ function auditEvidence() {
 }
 
 function coverage() {
-  return `<section class="section" id="coverage">
+  return `<details class="status-details" id="coverage"><summary>Install coverage and methodology</summary><section class="section">
 <div class="section-heading"><div><h2>What OMG checks before installation</h2><p>Coverage depends on the backend and the exact versions in the proposed operation.</p></div><a class="button subtle" href="${projectSecurity}">Security documentation <span aria-hidden="true">↗</span></a></div>
 <div class="coverage-grid">${checks.map(([name, input, scope]) => `<article><h3>${name}</h3><p class="source-name">${input}</p><p>${scope}</p></article>`).join('')}</div>
 <div class="review">
@@ -556,7 +508,7 @@ ${auditEvidence()}
 <div><h3><a href="https://www.first.org/epss/">FIRST EPSS <span aria-hidden="true">↗</span></a></h3><p>On-demand exploitation probability for stored CVEs. EPSS and KEV inform prioritization. Package applicability comes from the advisory match.</p></div>
 </div>
 <details class="vendors"><summary>Vendor sources for 13 managed runtimes</summary>
-<p>GitHub-dependent feeds are scheduled for refresh every 15 minutes. Other vendor evidence is checked on demand. Source freshness and version coverage vary.</p>
+<p>Scheduled checks refresh GitHub-dependent feeds. Other vendor evidence is checked on demand.</p>
 <ul>${vendors.map(([runtime, publisher, url]) => `<li><span>${runtime}</span><a href="${url}">${publisher} <span aria-hidden="true">↗</span></a></li>`).join('')}</ul>
 <a class="text-link" href="${project}/tree/main/services/advisories#runtime-and-pi-coding-harness-assessments">Runtime source mappings and limits <span aria-hidden="true">↗</span></a>
 </details>
@@ -568,12 +520,11 @@ ${auditEvidence()}
 <p>Time to index uses the first confirmed read of an initial CVE revision or a documented zero-day disclosure with an original publisher timestamp. It is an upper bound for that record. Install checks evaluate the affected version when a transaction is reviewed.</p>
 <p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. Recent records show the latest revision admitted for each CVE.</p>
 </section>
-<section class="section methodology" id="data-notices">
-<h2>Data notices</h2>
+</details>
+<details class="status-details methodology" id="data-notices"><summary>Data notices</summary>
 <p>CVE records come from the <a href="https://www.cve.org/">CVE Program</a> under its <a href="https://www.cve.org/Legal/TermsOfUse">terms of use</a>. CVE copyright is held by The MITRE Corporation.</p>
 <p>Exploitation evidence includes <a href="${kevCatalog}">CISA KEV</a> and <a href="https://euvd.enisa.europa.eu/">ENISA EUVD</a>. Package data includes the <a href="https://github.com/github/advisory-database/blob/main/LICENSE.md">GitHub Advisory Database under CC BY 4.0</a> and reports distributed through <a href="https://google.github.io/osv.dev/data/">OSV</a> under their source licenses.</p>
-<p><a class="text-link" href="/api/v1/intelligence">OMG advisory snapshot API</a></p>
-</section>`;
+</details>`;
 }
 
 export function home(snapshot: DashboardSnapshot | null, now: number, page: LivePage = 'overview') {
@@ -584,11 +535,7 @@ export function home(snapshot: DashboardSnapshot | null, now: number, page: Live
         '/',
         'Track CVEs and documented zero-days as OMG receives them.',
       ],
-      sources: [
-        'Advisory sources',
-        '/sources',
-        'Check feed freshness, intake activity, and the evidence OMG uses during security reviews.',
-      ],
+      sources: ['API status', '/sources', 'Live availability of OMG advisory data.'],
       packages: [
         'Package advisories',
         '/packages',

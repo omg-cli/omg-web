@@ -165,6 +165,70 @@ test('links a publisher exploitation report before the canonical CVE is availabl
   assert.ok(!html.includes('href="/cves/CVE-2026-12345"'));
 });
 
+test('shows one API status with section freshness and hides expired data', () => {
+  const checkedAt = '2026-11-25T14:42:05.000Z';
+  const at = Date.parse(checkedAt);
+  const snapshot = dashboardSnapshot.make({
+    version: 'status-fixture',
+    status: null,
+    recent: {
+      schema_version: 1,
+      as_of: checkedAt,
+      checked_at: checkedAt,
+      complete: true,
+      window_start: checkedAt,
+      next_cursor: null,
+      records: [],
+    },
+    inventory: { asOf: checkedAt, windowStart: checkedAt, stored: 100, published: 1 },
+    zeroDays: {
+      entries: [],
+      checkedAt,
+      current: true,
+      packages: {
+        recent: [],
+        sources: [
+          { kind: 'malware', checkedAt, complete: true, total: 1 },
+          { kind: 'reviewed', checkedAt, complete: true, total: 1 },
+          { kind: 'malware', provider: 'OSV', checkedAt, complete: true, total: 1 },
+          { kind: 'reviewed', provider: 'OSV', checkedAt, complete: true, total: 1 },
+        ],
+      },
+    },
+  });
+  const status = renderLive(snapshot, at, 'sources').split('</section>')[0] ?? '';
+
+  assert.match(status, /OMG Intelligence API<\/h2><span class="status-label ok">Current/u);
+  assert.match(status, /CVEs<\/strong><span class="status-label ok">Current/u);
+  assert.match(status, /Documented zero-days<\/strong><span class="status-label ok">Current/u);
+  assert.match(
+    status,
+    /Package vulnerabilities and malware<\/strong><span class="status-label ok">Current/u
+  );
+  assert.match(status, /href="\/api\/v1\/intelligence"/u);
+  assert.doesNotMatch(
+    status,
+    /Google Project Zero|CISA KEV|GitHub package malware|OSV package malware/u
+  );
+
+  const delayed = renderLive(snapshot, at + 13 * 60_000, 'sources').split('</section>')[0] ?? '';
+  assert.match(delayed, /OMG Intelligence API<\/h2><span class="status-label warn">Partial/u);
+  assert.match(delayed, /CVEs<\/strong><span class="status-label warn">Unavailable/u);
+  assert.match(
+    delayed,
+    /Documented zero-days<\/strong><span class="status-label warn">Unavailable/u
+  );
+  assert.match(
+    delayed,
+    /Package vulnerabilities and malware<\/strong><span class="status-label warn">Partial/u
+  );
+
+  const unavailable = renderLive(snapshot, at + 33 * 60_000, 'sources');
+  assert.match(
+    unavailable,
+    /OMG Intelligence API<\/h2><span class="status-label warn">Unavailable/u
+  );
+});
 test('keeps documented zero-days and current package advisories accessible on separate pages', () => {
   const checkedAt = '2026-11-25T14:42:05.000Z';
   const snapshot = dashboardSnapshot.make({
@@ -373,8 +437,8 @@ test('preserves baseline counts and marks feeds stale when /v1/status fails', as
 
     const html = renderLive(stale, Date.parse(checkedAt), 'sources');
     assert.doesNotMatch(html, /Archive records imported|1,234/u);
-    assert.match(html, /Source status/u);
-    assert.match(html, /status-label warn">Stale<\/span>/u);
+    assert.match(html, /OMG Intelligence API/u);
+    assert.match(html, /status-label warn">Partial<\/span>/u);
     assert.doesNotMatch(html, /Recent CVEs|Documented zero-days<\/h2>/u);
 
     await stream.alarm();
