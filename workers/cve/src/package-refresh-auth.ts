@@ -6,6 +6,7 @@ const issuer = 'https://token.actions.githubusercontent.com';
 const keys = createRemoteJWKSet(new URL('/.well-known/jwks', issuer), { timeoutDuration: 4000 });
 const workflow = 'omg-cli/omg-web/.github/workflows/cve-package-refresh.yml@refs/heads/main';
 const audience = `https://cve.${SITE_HOSTNAME}/internal/package-refresh`;
+const refreshEvents = ['schedule', 'workflow_dispatch', 'workflow_run'];
 
 export async function packageRefreshCredential(request: Request, resolver: JWTVerifyGetKey = keys) {
   const token = request.headers.get('Authorization');
@@ -32,7 +33,7 @@ export async function packageRefreshCredential(request: Request, resolver: JWTVe
       payload['workflow_ref'] !== workflow ||
       payload['ref'] !== 'refs/heads/main' ||
       payload['runner_environment'] !== 'github-hosted' ||
-      (payload['event_name'] !== 'schedule' && payload['event_name'] !== 'workflow_dispatch')
+      !refreshEvents.some(event => event === payload['event_name'])
     ) {
       return null;
     }

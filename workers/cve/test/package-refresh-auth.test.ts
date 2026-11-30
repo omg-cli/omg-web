@@ -40,8 +40,12 @@ test('authorizes only GitHub identities for the trusted main-branch package refr
       body,
     });
   const accepted = await sign(workflow, refreshUrl, '1161300201', 'workflow_dispatch', '5m');
+  const automated = await sign(workflow, refreshUrl, '1161300201', 'workflow_run', '5m');
+  const scheduled = await sign(workflow, refreshUrl, '1161300201', 'schedule', '5m');
 
   assert.equal(await packageRefreshCredential(request(accepted), resolveKey), credential);
+  assert.equal(await packageRefreshCredential(request(automated), resolveKey), credential);
+  assert.equal(await packageRefreshCredential(request(scheduled), resolveKey), credential);
   assert.equal(
     await packageRefreshCredential(request(accepted, 'github_pat_unscoped'), resolveKey),
     null
