@@ -88,7 +88,7 @@ async function readSnapshot(environment: DashboardEnvironment) {
   try {
     const response = await stream(environment).fetch(new Request(streamPath + '/snapshot'));
     if (!response.ok) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => undefined);
       return null;
     }
     return Schema.decodeUnknownSync(Schema.NullOr(dashboardSnapshot))(await response.json());
@@ -106,7 +106,7 @@ async function readEvidence(
       new Request(`${archiveOrigin}/records/${id}`)
     );
     if (response?.ok) return Schema.decodeUnknownSync(exploitationReport)(await response.json());
-    await response?.body?.cancel();
+    void response?.body?.cancel().catch(() => undefined);
   } catch {
     // The most recent public snapshot can still corroborate a documented case.
   }
@@ -229,7 +229,7 @@ export default {
   async fetch(request: Request, environment: DashboardEnvironment, context: DashboardContext) {
     const response = await route(request, environment, context);
     if (request.method !== 'HEAD') return response;
-    await response.body?.cancel();
+    void response.body?.cancel().catch(() => undefined);
     return new Response(null, response);
   },
 };
