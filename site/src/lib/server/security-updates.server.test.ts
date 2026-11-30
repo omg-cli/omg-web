@@ -46,6 +46,31 @@ describe('public security feed', () => {
     expect(feed.updates.every(update => update.branch === 'main')).toBe(true);
   });
 
+  it('retries a stale in-process feed after the same interval as the edge cache', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-10T04:00:00Z'));
+    try {
+      const { securityFeed } = await import('./security-updates.server');
+      const fetcher = vi
+        .fn<typeof fetch>()
+        .mockImplementation(async () => new Response(null, { status: 503 }));
+      expect((await securityFeed(fetcher)).stale).toBe(true);
+
+      fetcher.mockImplementation(async () => Response.json([commit]));
+      vi.setSystemTime(Date.now() + 59_999);
+      expect((await securityFeed(fetcher)).stale).toBe(true);
+      expect(fetcher).toHaveBeenCalledTimes(2);
+
+      vi.setSystemTime(Date.now() + 1);
+      const recovered = await securityFeed(fetcher);
+      expect(recovered.stale).toBe(false);
+      expect(recovered.updates.some(update => update.sha === sha)).toBe(true);
+      expect(fetcher).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rejects malformed API dates without breaking the public page', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const fetcher = vi

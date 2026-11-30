@@ -30,6 +30,10 @@ let expiresAt = 0;
 let pending: Promise<SecurityFeed> | undefined;
 const pendingEdgeRefreshes = new Map<string, Promise<void>>();
 
+function nextRefreshTime(stale: boolean): number {
+  return Date.now() + (stale ? 60_000 : 300_000);
+}
+
 async function refresh(fetcher: typeof fetch, previousFeed: SecurityFeed): Promise<SecurityFeed> {
   const results = await Promise.allSettled(
     SOURCES.map(async source => {
@@ -122,7 +126,7 @@ async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promi
         ).put(
           key,
           Response.json(
-            { feed, refreshAfter: Date.now() + (feed.stale ? 60_000 : 300_000) },
+            { feed, refreshAfter: nextRefreshTime(feed.stale) },
             { headers: { 'Cache-Control': 'public, max-age=86400' } }
           )
         );
@@ -147,7 +151,7 @@ export async function securityFeed(
   if (pending) return pending;
   pending = refresh(fetcher, cached).then(feed => {
     cached = feed;
-    expiresAt = Date.now() + 300_000;
+    expiresAt = nextRefreshTime(feed.stale);
     return feed;
   });
   try {
