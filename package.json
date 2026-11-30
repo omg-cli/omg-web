@@ -69,6 +69,7 @@
   },
   "dependencies": {
     "effect": "3.22.2",
+    "jose": "6.2.19",
     "postgres": "4.1.1"
   }
 }

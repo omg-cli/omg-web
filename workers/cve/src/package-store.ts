@@ -111,10 +111,10 @@ async function recordFailure(
   `;
 }
 
-async function collectKind(sql: postgres.Sql, kind: PackageKind) {
+async function collectKind(sql: postgres.Sql, kind: PackageKind, token?: string) {
   const now = new Date();
   let before = await readCheckpoint(sql, kind, now);
-  if (before.retryAt && before.retryAt > now) return;
+  if (before.retryAt && before.retryAt > now) return false;
   let period: PackageWindow = before.complete
     ? {
         from: new Date(before.until.getTime() - overlap),
@@ -125,10 +125,12 @@ async function collectKind(sql: postgres.Sql, kind: PackageKind) {
   for (let page = 0; page < pageBudget; page++) {
     let stage = 'fetch';
     try {
-      const data = await fetchPackagePage(kind, period);
+      const data = await fetchPackagePage(kind, period, token);
       stage = 'commit';
       const saved = await savePage(sql, kind, before, period, data);
-      if (!saved || saved.complete) return;
+      if (!saved) return false;
+      if (saved.complete) return true;
+
       before = saved;
       period = saved;
     } catch (error) {
@@ -142,13 +144,21 @@ async function collectKind(sql: postgres.Sql, kind: PackageKind) {
             : 'unknown');
       reportWarning('package_advisory_check_failed', `${kind}:${stage}:${String(reason)}`);
       await recordFailure(sql, kind, before, upstream);
-      return;
+      return false;
     }
   }
+
+  return false;
 }
 
-export async function collectPackageAdvisories(sql: postgres.Sql): Promise<void> {
-  for (const kind of kinds) await collectKind(sql, kind);
+export async function collectPackageAdvisories(sql: postgres.Sql, token?: string) {
+  let complete = true;
+
+  for (const kind of kinds) {
+    if (!(await collectKind(sql, kind, token))) complete = false;
+  }
+
+  return complete;
 }
 
 export async function packageFeed(sql: postgres.Sql): Promise<PackageFeed> {

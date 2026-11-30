@@ -265,6 +265,17 @@ async function route(
   context: DashboardContext
 ) {
   const url = new URL(request.url);
+  if (url.pathname === '/internal/package-refresh') {
+    if (request.method !== 'POST') return respond(null, 405, new Headers({ Allow: 'POST' }));
+    if (url.search || !environment.EVIDENCE_ARCHIVE) return respond(null, notFound);
+
+    const result = await environment.EVIDENCE_ARCHIVE.fetch(
+      new Request(archiveOrigin + '/internal/package-refresh', request)
+    );
+    discardResponseBody(result);
+    return respond(null, result.status);
+  }
+
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return respond(null, 405, new Headers({ Allow: 'GET, HEAD' }));
   }

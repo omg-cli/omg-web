@@ -7,6 +7,7 @@ import { countCveInventory } from './inventory.ts';
 import { collectOsvPackages, osvPackageFeed } from './osv-packages.ts';
 import { mergePackageFeeds } from './package-advisories.ts';
 import { collectPackageAdvisories, packageFeed } from './package-store.ts';
+import { packageRefreshCredential } from './package-refresh-auth.ts';
 import { normalizeSearchQuery, searchCveInventory } from './search.ts';
 import { discardResponseBody } from './sources.ts';
 import { streamName, streamPath, type DashboardBinding } from './stream.ts';
@@ -223,8 +224,45 @@ async function view(sql: postgres.Sql): Promise<ZeroDayView> {
   };
 }
 
+async function publishEvidence(sql: postgres.Sql, env: Environment, generation: number) {
+  const zeroDays = await view(sql);
+  const result = await env.ADVISORY_STREAM.getByName(streamName).fetch(
+    new Request(streamPath + '/evidence', {
+      method: 'POST',
+      body: JSON.stringify({ generation, zeroDays }),
+    })
+  );
+  discardResponseBody(result);
+  if (!result.ok) throw new Error('Could not publish committed advisory evidence');
+}
+
+async function refreshPackages(request: Request, env: Environment) {
+  const credential = await packageRefreshCredential(request);
+  if (!credential) return new Response(null, { status: 401 });
+
+  const sql = client(env.ADVISORY_DATABASE.connectionString);
+  try {
+    const complete = await collectPackageAdvisories(sql, credential);
+    await publishEvidence(sql, env, Date.now());
+
+    return new Response(null, { status: complete ? 204 : 503 });
+  } catch {
+    reportError('authenticated_package_refresh_failed');
+    return new Response(null, { status: 503 });
+  } finally {
+    await sql.end({ timeout: 1 });
+  }
+}
+
 async function packagesDue(sql: postgres.Sql, minute: number) {
-  if (minute % 15 === 0) return true;
+  if (minute % 15 === 0) {
+    const [healthy] = await sql<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM public.cve_package_advisory_source
+       WHERE complete AND successful_at = checked_at AND checked_at > now() - interval '20 minutes'
+    `;
+    return (healthy?.count ?? 0) < 2;
+  }
+
   const [checkpoint] = await sql`
     SELECT 1 FROM public.cve_package_advisory_source
      WHERE checked_at > now() - interval '3 minutes'
@@ -244,7 +282,6 @@ export default {
   async scheduled(event: { scheduledTime: number }, env: Environment) {
     const sql = client(env.ADVISORY_DATABASE.connectionString);
     const minute = Math.floor(event.scheduledTime / 60_000);
-    const stream = env.ADVISORY_STREAM.getByName(streamName);
     let delivery = Promise.resolve();
     let lastGeneration = 0;
     async function publishAfter(collectors: readonly Promise<void>[]) {
@@ -256,15 +293,7 @@ export default {
         .then(async () => {
           lastGeneration = Math.max(Date.now(), lastGeneration + 1);
           const generation = lastGeneration;
-          const zeroDays = await view(sql);
-          const result = await stream.fetch(
-            new Request(streamPath + '/evidence', {
-              method: 'POST',
-              body: JSON.stringify({ generation, zeroDays }),
-            })
-          );
-          discardResponseBody(result);
-          if (!result.ok) throw new Error('Could not publish committed advisory evidence');
+          await publishEvidence(sql, env, generation);
         });
       await delivery;
     }
@@ -273,7 +302,7 @@ export default {
       const work = [
         publishAfter([persist(sql), collectChrome(sql)]),
         packagesDue(sql, minute).then(due =>
-          due ? publishAfter([collectPackageAdvisories(sql)]) : undefined
+          due ? publishAfter([collectPackageAdvisories(sql).then(() => undefined)]) : undefined
         ),
         osvDue(sql, minute).then(due =>
           due ? publishAfter([collectOsvPackages(sql)]) : undefined
@@ -290,6 +319,10 @@ export default {
   },
   async fetch(request: Request, env: Environment) {
     const { pathname: path, searchParams } = new URL(request.url);
+    if (request.method === 'POST' && path === '/internal/package-refresh') {
+      return refreshPackages(request, env);
+    }
+
     const search = request.method === 'GET' && path === '/cve-search';
     const query = search ? normalizeSearchQuery(searchParams.get('q') ?? '') : null;
     if (search && query === null) return new Response(null, { status: 400 });

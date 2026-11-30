@@ -152,7 +152,11 @@ function rateLimitRetry(response: Response) {
   return new Date(Math.max(now + 60_000, reset || 0, now + (requested || 0)));
 }
 
-export async function fetchPackagePage(feedKind: PackageKind, window: PackageWindow) {
+export async function fetchPackagePage(
+  feedKind: PackageKind,
+  window: PackageWindow,
+  token?: string
+) {
   const url = new URL(githubApi);
   url.search = new URLSearchParams({
     type: feedKind,
@@ -162,12 +166,15 @@ export async function fetchPackagePage(feedKind: PackageKind, window: PackageWin
     per_page: '50',
   }).toString();
   if (window.cursor) url.searchParams.set('after', window.cursor);
+  const headers = new Headers({
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'OMG-Advisory-Intake',
+    'X-GitHub-Api-Version': '2026-03-10',
+  });
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
   const response = await fetch(url, {
-    headers: {
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'OMG-Advisory-Intake',
-      'X-GitHub-Api-Version': '2026-03-10',
-    },
+    headers,
     redirect: 'manual',
     signal: AbortSignal.timeout(8_000),
   });
@@ -187,5 +194,7 @@ export async function fetchPackagePage(feedKind: PackageKind, window: PackageWin
     throw error;
   }
   const json = await readLimitedText(response, 4 * 1024 * 1024);
+  if (token && json.includes(token)) throw new Error('GitHub response reflected a credential');
+
   return { advisories: parsePackagePage(json, feedKind), cursor };
 }
