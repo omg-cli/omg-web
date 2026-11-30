@@ -3,6 +3,7 @@ import { reportError, reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
 import { collectEuvd } from './euvd.ts';
 import { collectMsrc } from './msrc.ts';
+import { countCveInventory } from './inventory.ts';
 import { collectOsvPackages, osvPackageFeed } from './osv-packages.ts';
 import { mergePackageFeeds } from './package-advisories.ts';
 import { collectPackageAdvisories, packageFeed } from './package-store.ts';
@@ -289,12 +290,18 @@ export default {
   async fetch(request: Request, env: Environment) {
     const path = new URL(request.url).pathname;
     const read = request.method === 'GET' && path === '/zero-days';
+    const inventory = request.method === 'GET' && path === '/cve-inventory';
     const id = path.startsWith('/records/') && path.slice('/records/'.length);
     const record = request.method === 'GET' && id && cveId.test(id);
-    if (!read && !record) return new Response(null, { status: 404 });
+    if (!read && !record && !inventory) return new Response(null, { status: 404 });
 
     const sql = client(env.ADVISORY_DATABASE.connectionString);
     try {
+      if (inventory) {
+        return Response.json(await countCveInventory(sql, new Date()), {
+          headers: { 'Cache-Control': 'no-store' },
+        });
+      }
       if (record) {
         const [documented, vendor] = await Promise.all([entries(sql, id), vendorSignals(sql, id)]);
         return Response.json({ zeroDay: documented[0] ?? null, vendor });

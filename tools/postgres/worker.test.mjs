@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { createTestHarness, unstable_readConfig as readConfig } from 'wrangler';
 import { createPgD1 } from '../../shared/pg-d1.ts';
+import { countCveInventory } from '../../workers/cve/src/inventory.ts';
 
 const port = Number(process.env.OMG_TEST_POSTGRES_PORT);
 assert.ok(Number.isInteger(port) && port > 0 && port <= 65535, 'Set OMG_TEST_POSTGRES_PORT');
@@ -250,4 +251,28 @@ test('the adapter reads table metadata and rolls back a failed batch', async () 
   } finally {
     await connection.close();
   }
+});
+
+test('live CVE inventory counts all stored CVEs and exact publication times', async () => {
+  await pg`CREATE TABLE public.source_record (
+    id text PRIMARY KEY, source text NOT NULL, state text NOT NULL, published_at text
+  )`;
+  await pg`
+    INSERT INTO public.source_record (id, source, state, published_at)
+    SELECT 'recent-' || n, 'cve', 'PUBLISHED', '2026-11-30T16:24:59.999Z'
+      FROM generate_series(1, 150) n
+  `;
+  await pg`INSERT INTO public.source_record VALUES
+    ('boundary', 'cve', 'PUBLISHED', '2026-11-29T16:25:00.000Z'),
+    ('old', 'cve', 'PUBLISHED', '2026-11-29T16:24:59.999Z'),
+    ('future', 'cve', 'PUBLISHED', '2026-11-30T16:25:00.001Z'),
+    ('rejected', 'cve', 'REJECTED', '2026-11-30T16:15:00.000Z'),
+    ('other-source', 'other', 'PUBLISHED', '2026-11-30T16:15:00.000Z')`;
+
+  assert.deepEqual(await countCveInventory(pg, new Date('2026-11-30T16:25:00.000Z')), {
+    asOf: '2026-11-30T16:25:00.000Z',
+    windowStart: '2026-11-29T16:25:00.000Z',
+    stored: 154,
+    published: 151,
+  });
 });

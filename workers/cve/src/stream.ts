@@ -1,11 +1,13 @@
 import { Schema } from 'effect';
 import { countDailyPublications, feedStatus, recentPage, recentPath } from './advisories.ts';
-import { advisoryJson } from './sources.ts';
+import { advisoryJson, discardResponseBody } from './sources.ts';
+import { cveInventory } from './inventory.ts';
 import { checkZeroDays, zeroDayView } from './zero-days.ts';
 export const dashboardSnapshot = Schema.Struct({
   version: Schema.String,
   status: Schema.NullOr(feedStatus),
   recent: Schema.NullOr(recentPage),
+  inventory: Schema.optional(Schema.NullOr(cveInventory)),
   zeroDays: zeroDayView,
 });
 export type DashboardSnapshot = typeof dashboardSnapshot.Type;
@@ -152,20 +154,37 @@ export class AdvisoryStream {
     }
   }
 
+  private async readInventory() {
+    const response = await this.environment.EVIDENCE_ARCHIVE?.fetch(
+      new Request(archiveOrigin + '/cve-inventory', { signal: AbortSignal.timeout(3_000) })
+    );
+
+    if (!response?.ok) {
+      discardResponseBody(response);
+      return null;
+    }
+
+    return Schema.decodeUnknownSync(cveInventory)(await response.json());
+  }
+
   private async update() {
-    const [feeds, records] = await Promise.allSettled([
+    const [feeds, records, inventoryResult] = await Promise.allSettled([
       advisoryJson('/v1/status', feedStatus, true),
       advisoryJson(recentPath(null), recentPage, true),
+      this.readInventory(),
     ]);
     const status = feeds.status === 'fulfilled' ? feeds.value : null;
     const recent = records.status === 'fulfilled' ? records.value : null;
+    const inventory = inventoryResult.status === 'fulfilled' ? inventoryResult.value : null;
     const publications =
+      !inventory &&
       recent &&
       (await countDailyPublications(recent, (cursor, signal) =>
         advisoryJson(recentPath(cursor), recentPage, true, signal)
       ));
     await this.merge({
       status,
+      inventory,
       recent: recent && publications ? { ...recent, publications_24h: publications } : recent,
     });
     if (!this.environment.EVIDENCE_ARCHIVE) {
@@ -187,6 +206,7 @@ export class AdvisoryStream {
       const fields = {
         status: previous?.status ?? null,
         recent: previous?.recent ?? null,
+        inventory: previous?.inventory ?? null,
         zeroDays: previous?.zeroDays ?? emptyZeroDays,
       };
       const next = { ...fields, ...patch };
