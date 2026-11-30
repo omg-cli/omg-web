@@ -115,6 +115,16 @@ describe('outer website response policy', () => {
     }
   );
 
+  it('keeps a wildcard Vary value on documentation responses', async () => {
+    const response = await websiteFetch(
+      new Request('https://example.test/docs/installation/'),
+      async () => new Response('documentation', { headers: { Vary: '*' } }),
+      'prod'
+    );
+
+    expect(response.headers.get('Vary')).toBe('*');
+  });
+
   it('keeps a production endpoint noindex policy and its rendered CSP', async () => {
     const original = new Response('agent index', {
       headers: { 'X-Robots-Tag': 'noindex', 'Content-Security-Policy': "default-src 'none'" },

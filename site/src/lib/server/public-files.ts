@@ -1,3 +1,4 @@
+import { appendVary } from './response-vary';
 import { SITE_ORIGIN } from '../../../../shared/public-site';
 import { applySecurityHeaders } from '../../../../shared/security-headers';
 import { DOCS_TOPICS, docsTopicHref } from '../docs/topics';
@@ -49,14 +50,6 @@ function sitemapEntry(path: string, modified?: string): string {
   </url>`;
 }
 
-function appendVary(headers: Headers, value: string): void {
-  const current = headers.get('Vary');
-  const values = current?.split(',').map(item => item.trim().toLowerCase()) ?? [];
-  if (!values.includes(value.toLowerCase())) {
-    headers.set('Vary', current ? `${current}, ${value}` : value);
-  }
-}
-
 export function withSiteHeaders(response: Response, deploymentStage: string | undefined): Response {
   const headers = new Headers(response.headers);
   const renderedContentSecurityPolicy = headers.get('Content-Security-Policy');
@@ -97,21 +90,27 @@ export function withPublicHtmlCache(
   const isSuccessful = response.status >= 200 && response.status < 300;
   const isHtml = (response.headers.get('content-type') ?? '').includes('text/html');
   const setsCookie = response.headers.has('Set-Cookie');
-  const explicitPrivatePolicy = /(?:no-store|private)/iu.test(
+  const variesByRequest = response.headers.get('Vary') === '*';
+  const hasCacheRestriction = /(?:^|,)\s*(?:no-store|private|no-cache)\s*(?:[,=]|$)/iu.test(
     response.headers.get('Cache-Control') ?? ''
   );
   if (
     !isRead ||
     !isSuccessful ||
     !isHtml ||
-    (explicitPrivatePolicy && !setsCookie) ||
+    (hasCacheRestriction && !setsCookie && !variesByRequest) ||
     NON_CACHEABLE_PATH.test(pathname)
   ) {
     return response;
   }
 
   const headers = new Headers(response.headers);
-  headers.set('Cache-Control', setsCookie ? 'private, no-store' : PUBLIC_HTML_CACHE_POLICY);
+  const cachePolicy = setsCookie
+    ? 'private, no-store'
+    : variesByRequest
+      ? 'no-store'
+      : PUBLIC_HTML_CACHE_POLICY;
+  headers.set('Cache-Control', cachePolicy);
   return new Response(response.body, {
     headers,
     status: response.status,

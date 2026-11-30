@@ -1,3 +1,4 @@
+import { appendVary } from './response-vary';
 import review from '../docs/source-review.json';
 import { LEARNING_PAGES, learningHref } from '../learn/catalog';
 
@@ -55,7 +56,7 @@ export async function documentationResponse(
   const head = request.method === 'HEAD';
   if (head) void response.body?.cancel().catch(() => undefined);
   if (!raw && !alias) {
-    headers.append('Vary', 'Accept');
+    appendVary(headers, 'Accept');
     // Cloudflare does not generally key its shared HTTP cache on Vary: Accept.
     headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
     if (negotiated) headers.set('Cache-Control', 'private, no-store');
