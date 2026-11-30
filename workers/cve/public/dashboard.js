@@ -1,17 +1,19 @@
 const liveView = document.querySelector('#live-view');
 const indicator = document.querySelector('#stream-status');
+const fragmentUrl = new URL('/live/sections', location.href);
+fragmentUrl.searchParams.set('view', liveView.dataset.view);
 const deferred = new Map();
 const socketUrl = new URL('/live', location.href);
 socketUrl.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
 let wantedVersion = '';
 let fetching = false;
+let lastHydration = Date.now();
 let reconnectDelay = 1000;
 let socket;
 
-function indicate(message, connected = false) {
+function indicate(message) {
   if (indicator.textContent !== message) indicator.textContent = message;
   indicator.hidden = false;
-  indicator.toggleAttribute('data-connected', connected);
 }
 
 function matchingControl(replacement, active) {
@@ -51,18 +53,22 @@ function applyDeferred() {
   }
 }
 
-async function hydrate() {
-  if (fetching || !wantedVersion || wantedVersion === liveView.dataset.version) return;
+async function hydrate(checkCurrent = false) {
+  if (fetching || (!checkCurrent && (!wantedVersion || wantedVersion === liveView.dataset.version)))
+    return;
   fetching = true;
   const requested = wantedVersion;
   try {
-    const response = await fetch('/live/sections', {
+    const response = await fetch(fragmentUrl, {
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
     const parsed = new DOMParser().parseFromString(await response.text(), 'text/html');
-    const version = parsed.querySelector('#live-view')?.dataset.version;
-    if (!version) throw new Error('Advisory snapshot missing');
+    const fragment = parsed.querySelector('#live-view');
+    if (!fragment || fragment.dataset.view !== liveView.dataset.view)
+      throw new Error('Advisory snapshot missing');
+    const version = fragment.dataset.version;
+    lastHydration = Date.now();
 
     for (const replacement of parsed.querySelectorAll('[data-live-region]')) {
       const current = document.getElementById(replacement.id);
@@ -81,17 +87,17 @@ async function hydrate() {
   } finally {
     fetching = false;
   }
-  if (wantedVersion !== requested) void hydrate();
+  if (wantedVersion && wantedVersion !== requested) void hydrate();
 }
 
 function connect() {
   socket = new WebSocket(socketUrl);
   socket.addEventListener('open', () => {
     reconnectDelay = 1000;
-    indicate('Live updates', true);
+    indicator.hidden = true;
   });
   socket.addEventListener('message', event => {
-    indicate('Live updates', true);
+    indicator.hidden = true;
     wantedVersion = event.data;
     void hydrate();
   });
@@ -102,5 +108,11 @@ function connect() {
   });
 }
 
+function checkFreshness() {
+  if (!document.hidden && Date.now() - lastHydration >= 60_000) void hydrate(true);
+}
+
+setInterval(checkFreshness, 60_000);
+document.addEventListener('visibilitychange', checkFreshness);
 document.addEventListener('focusout', () => queueMicrotask(applyDeferred));
 connect();
