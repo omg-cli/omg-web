@@ -479,7 +479,7 @@ ${
         .join('')}</ul></div>`
     : ''
 }
-}</section>`;
+</section>`;
 }
 
 function packageAdvisories(feed: PackageFeed | undefined, now: number) {
