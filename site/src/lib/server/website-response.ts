@@ -10,7 +10,7 @@ export async function headSafeFetch(request: Request, dispatch: SiteHandler): Pr
   headers.delete('content-length');
   headers.delete('content-type');
   const response = await dispatch(new Request(request.url, { method: 'GET', headers }));
-  await response.body?.cancel();
+  void response.body?.cancel().catch(() => undefined);
   return new Response(null, response);
 }
 
