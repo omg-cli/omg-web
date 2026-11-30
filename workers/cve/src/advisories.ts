@@ -23,6 +23,7 @@ const revision = Schema.Struct({
 });
 export const recordDetails = Schema.Struct({
   schema_version: Schema.Literal(1),
+  payload_json: Schema.optional(Schema.String),
   provenance: Schema.Struct({
     ...revision.fields,
     payload_sha256: Schema.String.pipe(Schema.pattern(/^[0-9a-f]{64}$/u)),
@@ -81,6 +82,53 @@ export type RecordDetails = typeof recordDetails.Type;
 export type EpssScore = (typeof scoredEpss.Type)['score'];
 export type RecentPage = typeof recentPage.Type;
 export type FeedStatus = typeof feedStatus.Type;
+
+const publisherRecord = Schema.Struct({
+  cveMetadata: Schema.Struct({ cveId: Schema.String }),
+  containers: Schema.Struct({
+    cna: Schema.Struct({
+      title: Schema.optional(Schema.String),
+      descriptions: Schema.optional(
+        Schema.Array(Schema.Struct({ lang: Schema.String, value: Schema.String }))
+      ),
+      affected: Schema.optional(
+        Schema.Array(
+          Schema.Struct({
+            vendor: Schema.optional(Schema.String),
+            product: Schema.optional(Schema.String),
+          })
+        )
+      ),
+    }),
+  }),
+});
+
+export function publisherSummary(payload: string | undefined, id: string) {
+  if (!payload) return null;
+  try {
+    const record = Schema.decodeUnknownSync(Schema.parseJson(publisherRecord))(payload);
+    if (record.cveMetadata.cveId !== id) return null;
+    const { title, descriptions, affected } = record.containers.cna;
+    const english = descriptions?.find(item => /^en(?:-|$)/iu.test(item.lang)) ?? descriptions?.[0];
+    const products = new Set(
+      affected?.flatMap(({ vendor, product }) => {
+        if (!product || /^(?:n\/a|-)$/iu.test(product)) return [];
+        return [
+          vendor && !/^(?:n\/a|-)$/iu.test(vendor) && vendor !== product
+            ? `${vendor} ${product}`
+            : product,
+        ];
+      })
+    );
+    return {
+      title: title?.slice(0, 240),
+      description: english?.value.slice(0, 1600),
+      products: [...products].slice(0, 6).map(product => product.slice(0, 160)),
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function freshAt(checkedAt: string | null, now: number, maxAge = freshnessWindow) {
   if (checkedAt === null) return false;

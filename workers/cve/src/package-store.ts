@@ -2,6 +2,7 @@ import postgres from 'postgres';
 import { reportWarning } from '../../../shared/observability.ts';
 import {
   fetchPackagePage,
+  packageFeedLimit,
   GitHubAdvisoryError,
   type PackageFeed,
   type PackageKind,
@@ -172,7 +173,7 @@ export async function packageFeed(sql: postgres.Sql): Promise<PackageFeed> {
           SELECT * FROM public.cve_package_advisory
            WHERE kind = feeds.kind AND withdrawn_at IS NULL
            ORDER BY published_at DESC, id DESC
-           LIMIT 4
+           LIMIT ${packageFeedLimit}
         ) a
        ORDER BY a.published_at DESC, a.id DESC
     `,

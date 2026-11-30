@@ -222,6 +222,31 @@ button:hover {
 .overview-stats .feed-time {
   margin: 0;
 }
+.intake-delay {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+}
+.intake-delay h2 {
+  font-size: 1rem;
+  margin-bottom: 0.55rem;
+}
+.intake-delay dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 0.55rem 1rem;
+}
+.intake-delay dt,
+.intake-delay p {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.intake-delay dd {
+  margin-top: 0.2rem;
+  font-size: 0.88rem;
+}
+.intake-delay p {
+  margin-top: 0.65rem;
+}
 .advisory-columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -907,4 +932,15 @@ code {
   .chart-axis span:nth-child(2n) {
     display: none;
   }
+}
+
+.record-title {
+  margin-top: 1rem;
+  max-width: 35ch;
+  overflow-wrap: anywhere;
+}
+.record-description {
+  margin-top: 0.65rem;
+  max-width: 75ch;
+  overflow-wrap: anywhere;
 }
