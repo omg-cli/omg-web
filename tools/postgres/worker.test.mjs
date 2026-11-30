@@ -95,6 +95,22 @@ async function request(path, { body, headers, status = 200 } = {}) {
   return JSON.parse(text);
 }
 
+test('SQLite-compatible dates use UTC in a non-UTC PostgreSQL session', async () => {
+  await pg.begin(async sql => {
+    await sql`SELECT set_config('TimeZone', 'America/Chicago', true)`;
+    const [dates] = await sql`
+      SELECT sqlite_date('2026-11-30 23:24:00') AS utc_wall_time,
+             sqlite_date('2026-11-30T23:24:00-06:00') AS offset_instant,
+             current_setting('TimeZone') AS session_timezone
+    `;
+    assert.deepEqual(dates, {
+      utc_wall_time: '2026-11-30',
+      offset_instant: '2026-12-01',
+      session_timezone: 'America/Chicago',
+    });
+  });
+});
+
 test('existing and new web accounts can reuse a Worker session and load their dashboard', async () => {
   for (const identity of [
     { email: 'isolated@example.test', role: 'admin', betterAuthUserId: 'fixture-admin' },
