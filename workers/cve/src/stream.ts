@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import { feedStatus, recentPage, recentPath } from './advisories.ts';
+import { countDailyPublications, feedStatus, recentPage, recentPath } from './advisories.ts';
 import { advisoryJson } from './sources.ts';
 import { checkZeroDays, zeroDayView } from './zero-days.ts';
 export const dashboardSnapshot = Schema.Struct({
@@ -159,7 +159,15 @@ export class AdvisoryStream {
     ]);
     const status = feeds.status === 'fulfilled' ? feeds.value : null;
     const recent = records.status === 'fulfilled' ? records.value : null;
-    await this.merge({ status, recent });
+    const publications =
+      recent &&
+      (await countDailyPublications(recent, (cursor, signal) =>
+        advisoryJson(recentPath(cursor), recentPage, true, signal)
+      ));
+    await this.merge({
+      status,
+      recent: recent && publications ? { ...recent, publications_24h: publications } : recent,
+    });
     if (!this.environment.EVIDENCE_ARCHIVE) {
       const old = await this.state.storage.get<DashboardSnapshot>(key);
       await this.merge({ zeroDays: await checkZeroDays(old?.zeroDays ?? null, new Date()) });

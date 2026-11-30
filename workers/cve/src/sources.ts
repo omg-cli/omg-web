@@ -14,13 +14,18 @@ export function discardResponseBody(response: Response | undefined): void {
   void response?.body?.cancel().catch(() => undefined);
 }
 
-export async function advisoryJson<A, I>(path: string, schema: Schema.Schema<A, I>, fresh = false) {
+export async function advisoryJson<A, I>(
+  path: string,
+  schema: Schema.Schema<A, I>,
+  fresh = false,
+  signal = AbortSignal.timeout(5_000)
+) {
   const headers = new Headers({ Accept: 'application/json' });
   if (fresh) headers.set('Cache-Control', 'no-store');
   const response = await fetch(new URL(path, advisoryOrigin), {
     headers,
     redirect: 'manual',
-    signal: AbortSignal.timeout(5_000),
+    signal,
   });
   if (!response.ok) {
     discardResponseBody(response);

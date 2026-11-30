@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { freshAt, sampleMetrics, type RecentPage } from '../src/advisories.ts';
+import {
+  countDailyPublications,
+  freshAt,
+  sampleMetrics,
+  type RecentPage,
+} from '../src/advisories.ts';
 
 const end = '2026-11-25T03:00:00.000Z';
 const start = '2026-11-24T03:00:00.000Z';
@@ -67,4 +72,86 @@ test('treats missing, future and expired feed checks as stale', () => {
   assert.equal(freshAt(end, now), true);
   assert.equal(freshAt(end, now + 1_799_999), true);
   assert.equal(freshAt(end, now + 1_800_000), false);
+});
+
+test('counts recent publications beyond a first page of older revisions', async () => {
+  const previousPublication = '2026-11-24T02:59:59.999Z';
+  const first: RecentPage = {
+    schema_version: 1,
+    as_of: end,
+    window_start: '2026-10-26T03:00:00.000Z',
+    checked_at: end,
+    complete: true,
+    next_cursor: 'cGFnZS0y',
+    records: Array.from({ length: 100 }, (_, index) => ({
+      id: `CVE-2026-${1200 - index}`,
+      state: 'PUBLISHED',
+      modified_at: end,
+      published_at: previousPublication,
+      fetched_at: end,
+    })),
+  };
+  const boundary = {
+    id: 'CVE-2026-1001',
+    state: 'PUBLISHED',
+    modified_at: start,
+    published_at: start,
+    fetched_at: end,
+  };
+  const read: string[] = [];
+  const summary = await countDailyPublications(first, async cursor => {
+    read.push(cursor);
+    return cursor === first.next_cursor
+      ? { ...first, next_cursor: 'cGFnZS0z', records: [boundary] }
+      : {
+          ...first,
+          records: [
+            boundary,
+            {
+              ...boundary,
+              id: 'CVE-2026-1000',
+              modified_at: previousPublication,
+              published_at: previousPublication,
+            },
+          ],
+        };
+  });
+
+  assert.deepEqual(read, ['cGFnZS0y', 'cGFnZS0z']);
+  assert.deepEqual(sampleMetrics(first).newlyPublished, 0);
+  assert.deepEqual(summary, { count: 1, lowerBound: false });
+});
+
+test('keeps a partial publication count when the next page fails or changes snapshot', async () => {
+  const first: RecentPage = {
+    schema_version: 1,
+    as_of: end,
+    window_start: '2026-10-26T03:00:00.000Z',
+    checked_at: end,
+    complete: true,
+    next_cursor: 'cGFnZS0y',
+    records: [
+      {
+        id: 'CVE-2026-1001',
+        state: 'PUBLISHED',
+        modified_at: start,
+        published_at: start,
+        fetched_at: end,
+      },
+    ],
+  };
+  assert.deepEqual(
+    await countDailyPublications(first, async () => {
+      throw new Error('Feed temporarily unavailable');
+    }),
+    { count: 1, lowerBound: true }
+  );
+  assert.deepEqual(
+    await countDailyPublications(first, async () => ({
+      ...first,
+      as_of: '2026-11-25T03:05:00.000Z',
+      records: [],
+    })),
+    { count: 1, lowerBound: true }
+  );
 });
