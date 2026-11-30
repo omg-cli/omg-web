@@ -74,7 +74,7 @@ export async function collectEuvd(sql: postgres.Sql): Promise<void> {
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok || !response.headers.get('Content-Type')?.includes('application/json')) {
-      await response.body?.cancel();
+      void response.body?.cancel().catch(() => undefined);
       throw new Error('EUVD source unavailable');
     }
     const records = parseEuvd(JSON.parse(await readLimitedText(response, 1024 * 1024)));

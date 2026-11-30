@@ -1,6 +1,35 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseEuvd } from '../src/euvd.ts';
+import postgres from 'postgres';
+import { collectEuvd, parseEuvd } from '../src/euvd.ts';
+
+test(
+  'records a failed EUVD fetch before discarded body cleanup settles',
+  { timeout: 500 },
+  async t => {
+    const cleanup = new AbortController();
+    const body = new ReadableStream<Uint8Array>({
+      cancel() {
+        return new Promise<void>(resolve => {
+          cleanup.signal.addEventListener('abort', () => resolve(), { once: true });
+        });
+      },
+    });
+    t.mock.method(globalThis, 'fetch', async () => new Response(body, { status: 503 }));
+    const write = t.mock.fn(async () => []);
+
+    const client = postgres();
+    const sql = new Proxy(client, { apply: write });
+
+    try {
+      await assert.rejects(collectEuvd(sql), /EUVD source unavailable/u);
+      assert.equal(write.mock.callCount(), 1);
+    } finally {
+      cleanup.abort();
+      await client.end();
+    }
+  }
+);
 
 const report = {
   id: 'EUVD-2026-129432',
