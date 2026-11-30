@@ -1,4 +1,5 @@
 import { Effect } from 'effect';
+import { readBoundedBody } from '../../../lib/bounded-body';
 import type { RequestHandler } from './$types';
 
 const RELEASE_MARKER_URL = 'https://releases.omg.latham.cloud/latest-version';
@@ -15,16 +16,12 @@ export const GET: RequestHandler = async ({ fetch }) => {
           cache: 'no-store',
           signal: AbortSignal.timeout(RELEASE_MARKER_TIMEOUT_MS),
         });
-        if (!response.ok) throw new Error('Release marker unavailable');
-        const contentLength = response.headers.get('content-length');
-        if (contentLength !== null && Number(contentLength) > RELEASE_MARKER_MAX_BYTES) {
-          throw new Error('Release marker too large');
+        if (!response.ok) {
+          void response.body?.cancel().catch(() => undefined);
+          throw new Error('Release marker unavailable');
         }
-        const text = await response.text();
-        if (text.length > RELEASE_MARKER_MAX_BYTES) {
-          throw new Error('Release marker too large');
-        }
-        return text;
+        if (!response.body) return '';
+        return new TextDecoder().decode(await readBoundedBody(response, RELEASE_MARKER_MAX_BYTES));
       },
       catch: cause => cause,
     }).pipe(
