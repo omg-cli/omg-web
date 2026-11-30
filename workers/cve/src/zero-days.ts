@@ -92,6 +92,14 @@ const vendorDisclosures: readonly ZeroDay[] = [
   },
 ];
 
+export function vendorObservedExploitation(evidence: ZeroDay) {
+  return (
+    evidence.firstObservedExploitation ??
+    vendorDisclosures.find(item => item.id === evidence.id && item.evidence === evidence.evidence)
+      ?.firstObservedExploitation
+  );
+}
+
 interface Candidate extends ZeroDay {
   order: string;
   year?: number;

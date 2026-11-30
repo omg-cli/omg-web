@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import { countDailyPublications, feedStatus, recentPage, recentPath } from './advisories.ts';
+import { feedStatus, recentPage, recentPath } from './advisories.ts';
 import { advisoryJson, discardResponseBody } from './sources.ts';
 import { cveInventory } from './inventory.ts';
 import { checkZeroDays, zeroDayView } from './zero-days.ts';
@@ -176,17 +176,7 @@ export class AdvisoryStream {
     const status = feeds.status === 'fulfilled' ? feeds.value : null;
     const recent = records.status === 'fulfilled' ? records.value : null;
     const inventory = inventoryResult.status === 'fulfilled' ? inventoryResult.value : null;
-    const publications =
-      !inventory &&
-      recent &&
-      (await countDailyPublications(recent, (cursor, signal) =>
-        advisoryJson(recentPath(cursor), recentPage, true, signal)
-      ));
-    await this.merge({
-      status,
-      inventory,
-      recent: recent && publications ? { ...recent, publications_24h: publications } : recent,
-    });
+    await this.merge({ status, inventory, recent });
     if (!this.environment.EVIDENCE_ARCHIVE) {
       const old = await this.state.storage.get<DashboardSnapshot>(key);
       await this.merge({ zeroDays: await checkZeroDays(old?.zeroDays ?? null, new Date()) });

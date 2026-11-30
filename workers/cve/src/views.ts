@@ -15,6 +15,7 @@ import {
   projectZero,
   watchedPublishers,
   type ExploitationReport,
+  vendorObservedExploitation,
   type ZeroDay,
   type ZeroDayView,
 } from './zero-days.ts';
@@ -44,6 +45,7 @@ const publisherDirectory = new Map([
 ]);
 const release = `${project}/releases/tag/v0.1.226`;
 const releaseSbom = `${project}/releases/download/v0.1.226/omg-v0.1.226.cdx.json`;
+const liveMaxAge = 5 * 60_000;
 const number = new Intl.NumberFormat('en-US');
 const probability = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 3 });
 const date = new Intl.DateTimeFormat('en-GB', {
@@ -314,29 +316,23 @@ function labels(record: Revision) {
 
 export function renderLive(snapshot: DashboardSnapshot | null, now: number) {
   const status = snapshot?.status ?? null;
-  const page = snapshot?.recent ?? null;
+  const recent = snapshot?.recent;
+  const page =
+    recent && freshAt(recent.as_of, now, liveMaxAge) && freshAt(recent.checked_at, now, liveMaxAge)
+      ? recent
+      : null;
   const cve = status?.feeds.find(item => item.source === 'cve');
-  const cveState = sourceState(cve, now);
-  const complete = page?.complete && freshAt(page.checked_at, now) && cveState === 'Current';
-  const archiveStatus = status?.baseline.archive_verified
-    ? status.bootstrap_complete && status.baseline.caught_up
-      ? 'Publisher archive verified'
-      : 'Archive verified · delta catch-up pending'
-    : 'Publisher verification pending';
+  const cveState =
+    cve?.checked_at && !freshAt(cve.checked_at, now, liveMaxAge) ? 'Stale' : sourceState(cve, now);
+  const complete = page?.complete && cveState === 'Current';
   const sample = page ? sampleMetrics(page) : null;
   const sampleNote = sample
     ? `${number.format(sample.measured)} measured revisions`
     : 'Time from publisher revision to receipt';
   const inventory =
-    snapshot?.inventory && freshAt(snapshot.inventory.asOf, now) ? snapshot.inventory : null;
-  const publications =
-    page?.publications_24h ??
-    (sample ? { count: sample.newlyPublished, lowerBound: sample.lowerBound } : null);
-  const publicationCountIsPartial = publications?.lowerBound || !complete;
-  const publicationCount =
-    publications && (publications.count > 0 || !publicationCountIsPartial)
-      ? `${publicationCountIsPartial ? '≥' : ''}${number.format(publications.count)}`
-      : '—';
+    snapshot?.inventory && freshAt(snapshot.inventory.asOf, now, liveMaxAge)
+      ? snapshot.inventory
+      : null;
 
   return `<div id="live-view" data-version="${escape(snapshot?.version ?? '')}">
 <section class="hero" id="intake" aria-labelledby="title">
@@ -344,7 +340,7 @@ export function renderLive(snapshot: DashboardSnapshot | null, now: number) {
 <h1 id="title">Vulnerability<br><span>intake.</span></h1>
 <p class="lede">Follow advisories as OMG receives them. See when zero-days are documented and what the CLI checks before installation.</p>
 <div class="hero-actions"><a class="button" href="#recent">Browse CVEs</a><a class="button subtle" href="#package-advisories">Package advisories</a></div>
-<div class="hero-meta"><span id="stream-status" role="status" hidden></span><span id="cve-status" data-live-region><span class="status-label hero-status ${complete ? 'ok' : 'warn'}">${complete ? 'CVE feed current' : `CVE feed ${cveState === 'Current' ? 'partial' : cveState.toLowerCase()}`}</span><span class="last-check">Last checked ${time(cve?.checked_at ?? page?.checked_at ?? null, true)}</span></span></div>
+<div class="hero-meta"><span id="stream-status" role="status" hidden></span><span id="cve-status" data-live-region><span class="status-label hero-status ${complete ? 'ok' : 'warn'}">${complete ? 'CVE scan complete' : `CVE feed ${cveState === 'Current' ? 'partial' : cveState.toLowerCase()}`}</span><span class="last-check">Last checked ${time(cve?.checked_at ?? page?.checked_at ?? null, true)}</span></span></div>
 </div>
 <section class="activity" id="intake-chart" aria-labelledby="activity-title" data-live-region>
 <div class="panel-heading"><div><h2 id="activity-title">CVE intake activity</h2><p>${page && sample ? `Latest ${page.records.length} revisions across ${sample.chartHours}h` : 'Publisher activity in the recent CVE feed'}</p></div><span class="tag">UTC</span></div>
@@ -353,14 +349,13 @@ ${page && sample ? intakeChart(page, sample) : '<p class="notice">The recent CVE
 ${metricsCard('95th-percentile lag', duration(sample?.p95 ?? null), sampleNote)}</dl>
 </section></section>
 <dl class="metrics overview-metrics" id="intake-totals" data-live-region>
-${metricsCard('Archive records imported', status ? number.format(status.baseline.imported) : '—', status ? archiveStatus : 'Archive status unavailable')}
-${metricsCard('Stored CVEs', inventory ? number.format(inventory.stored) : '—', inventory ? `Measured ${time(inventory.asOf, true)}` : 'Inventory unavailable')}
-${metricsCard('New CVEs · 24h', inventory ? number.format(inventory.published) : publicationCount, inventory ? `Stored publications · measured ${time(inventory.asOf, true)}` : publicationCountIsPartial ? 'Partial publication count' : 'Publication timestamps')}
+${metricsCard('Live CVE inventory', inventory ? number.format(inventory.stored) : '—', inventory ? `Measured ${time(inventory.asOf, true)}` : 'Live inventory unavailable')}
+${metricsCard('New CVEs · 24h', inventory ? number.format(inventory.published) : '—', inventory ? `Stored publications · measured ${time(inventory.asOf, true)}` : 'Live count unavailable')}
 </dl>
 <div class="monitor-layout">${exploitation(snapshot?.zeroDays ?? null)}${sources(status, snapshot?.zeroDays ?? null, now)}</div>
 ${packageAdvisories(snapshot?.zeroDays.packages)}
 <section class="section" id="recent">
-<div class="section-heading"><div><h2>Recent CVE records</h2><p>Newest by publisher revision time. Each row shows when OMG received that revision.</p></div><a class="button subtle" href="/archive">Browse 30-day archive <span aria-hidden="true">→</span></a></div>
+<div class="section-heading"><div><h2>Recent CVE records</h2><p>Newest by publisher revision time. Each row shows when OMG received that revision.</p></div><a class="button subtle" href="/archive">Browse recent revisions <span aria-hidden="true">→</span></a></div>
 ${lookup()}
 <div id="current-revisions" data-live-region>
 ${page ? table(page.records.slice(0, 12)) : '<p class="notice">Recent CVE records are unavailable.</p>'}
@@ -445,11 +440,10 @@ function packageAdvisories(feed: PackageFeed | undefined) {
 
 function evidenceDetails(evidence: ZeroDay) {
   const dateLabel = (day: string) => shortDate.format(Date.parse(day + 'T00:00:00Z'));
+  const exploitedOn = vendorObservedExploitation(evidence);
   const details = [
     evidence.discovered ? `Discovered ${dateLabel(evidence.discovered)}` : '',
-    evidence.firstObservedExploitation
-      ? `Vendor first observed exploitation ${dateLabel(evidence.firstObservedExploitation)}`
-      : '',
+    exploitedOn ? `Vendor first observed exploitation ${dateLabel(exploitedOn)}` : '',
     evidence.patched ? `Patched ${dateLabel(evidence.patched)}` : '',
     evidence.euvd ? 'Listed as exploited by ENISA EUVD' : '',
   ].filter(Boolean);
@@ -471,7 +465,7 @@ function auditEvidence() {
 <article><h3><code>omg audit sbom</code></h3><p>Exports a CycloneDX inventory with vulnerability matches on supported systems. An inventory-only run records the omission of advisory matching.</p><a class="text-link" href="${projectSecurity}#sbom-generation">Inventory format and coverage ↗</a></article>
 <article><h3>OMG release verification</h3><p>OMG publishes archive checksums, a source dependency SBOM and signed build provenance. See the artifacts from v0.1.226.</p><a class="text-link" href="${release}">Release artifacts ↗</a> <a class="text-link" href="${releaseSbom}">CycloneDX SBOM ↗</a></article>
 </div>
-<p class="section-note">Every stored CVE detail links to the original publisher record and displays the SHA-256 of the payload OMG stores. Archive verification reconciles CVE Program records with publisher Git identities.</p>
+<p class="section-note">Every stored CVE detail links to the original publisher record and displays the SHA-256 of the payload OMG stores.</p>
 </section>`;
 }
 
@@ -501,8 +495,8 @@ ${auditEvidence()}
 <section class="section methodology" id="methodology">
 <h2>How intake is measured</h2>
 <p>Intake lag measures the time from a publisher’s revision timestamp to OMG’s receipt. The chart and lag statistics use the latest 100 stored revisions or fewer. The publication bar counts records whose publication and revision timestamps match.</p>
-<p>The inventory counts stored CVEs as of the displayed time. The 24-hour total counts stored records in the published state by their publisher publication date. If the inventory query is unavailable, the dashboard can count recent-record pages. A <strong>≥</strong> marks an incomplete count, and a dash means the figure could not be confirmed.</p>
-<p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. The archive shows the latest stored revision of each CVE.</p>
+<p>The live inventory counts records in the advisory store at the displayed time. The 24-hour total uses the publication date of records currently in the published state. A dash means a current count is unavailable. Feed status shows when intake is catching up or a check failed.</p>
+<p>The dashboard updates when the advisory service completes intake. Upstream publishers set their own schedules, and OMG’s scheduled checks pick up their published changes. Recent records show the latest revision admitted for each CVE.</p>
 </section>`;
 }
 
@@ -514,10 +508,10 @@ export function archive(page: RecentPage, firstPage: boolean, now: number) {
   const next = page.next_cursor === null ? null : new URLSearchParams({ cursor: page.next_cursor });
   const fresh = page.complete && freshAt(page.checked_at, now);
   return layout(
-    'CVE archive',
+    'Recent CVE revisions',
     '/archive',
     `<section class="subpage"><a class="text-link" href="/">← Dashboard</a>
-<h1>CVE archive</h1><p class="lede">Latest stored revisions in the 30-day window ending ${time(page.as_of)}. Look up an exact ID for older records.</p>
+<h1>Recent CVE revisions</h1><p class="lede">Latest stored revisions in the 30-day window ending ${time(page.as_of)}. Look up an exact ID for older records.</p>
 ${lookup()}${fresh ? '' : '<p class="notice">Recent CVE coverage is partial or stale. Additional revisions may be missing.</p>'}
 ${table(page.records)}
 <div class="pagination">${firstPage ? '' : '<a class="button subtle" href="/archive">Back to newest</a>'}${next ? `<a class="button" href="/archive?${escape(next.toString())}">Older revisions →</a>` : ''}</div></section>`
@@ -538,16 +532,13 @@ export function detail(
       : record.state === 'REJECTED'
         ? 'Rejected'
         : 'Other state';
-  const historical = evidence.zeroDay;
   const epss = latestEpss
     ? `FIRST EPSS ${probability.format(latestEpss.epss)} on ${escape(latestEpss.date)}`
-    : historical?.epss != null && historical.epssDate
-      ? `Stored EPSS snapshot ${probability.format(historical.epss)} on ${escape(historical.epssDate)}`
-      : 'EPSS estimate unavailable';
+    : 'Current EPSS estimate unavailable';
   return layout(
     record.id,
     `/cves/${record.id}`,
-    `<section class="subpage"><a class="text-link" href="/archive">← CVE archive</a>
+    `<section class="subpage"><a class="text-link" href="/archive">← Recent CVE revisions</a>
 <h1>${record.id}</h1><p class="lede">Stored CVE Program record · ${state}</p>
 <dl class="metrics detail-metrics">${metricsCard('Publisher date', time(record.published_at), '')}${metricsCard('Publisher revision', time(record.modified_at), '')}
 ${metricsCard('Received by OMG', time(record.fetched_at), '')}${metricsCard('Intake lag', duration(lagMinutes(record)), '')}</dl>
@@ -572,6 +563,6 @@ export function message(title: string, description: string) {
     title,
     '/',
     `<section class="subpage"><a class="text-link" href="/">← Dashboard</a><h1>${escape(title)}</h1><p class="lede">${escape(description)}</p>
-<a class="button subtle" href="/archive">Browse the CVE archive</a>${lookup()}</section>`
+<a class="button subtle" href="/archive">Browse recent CVE revisions</a>${lookup()}</section>`
   );
 }

@@ -36,11 +36,6 @@ export const recordDetails = Schema.Struct({
   kev_checked_at: Schema.optional(optionalTime),
   kev_complete: Schema.Boolean,
 });
-const publicationSummary = Schema.Struct({
-  count: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
-  lowerBound: Schema.Boolean,
-});
-
 export const recentPage = Schema.Struct({
   schema_version: Schema.Literal(1),
   as_of: timestamp,
@@ -49,7 +44,6 @@ export const recentPage = Schema.Struct({
   complete: Schema.Boolean,
   next_cursor: Schema.NullOr(Schema.String.pipe(Schema.pattern(cursorPattern))),
   records: Schema.Array(revision).pipe(Schema.maxItems(100)),
-  publications_24h: Schema.optional(publicationSummary),
 });
 export const scoredEpss = Schema.Struct({
   schema_version: Schema.Literal(1),
@@ -88,10 +82,10 @@ export type EpssScore = (typeof scoredEpss.Type)['score'];
 export type RecentPage = typeof recentPage.Type;
 export type FeedStatus = typeof feedStatus.Type;
 
-export function freshAt(checkedAt: string | null, now: number) {
+export function freshAt(checkedAt: string | null, now: number, maxAge = freshnessWindow) {
   if (checkedAt === null) return false;
   const age = now - Date.parse(checkedAt);
-  return age >= 0 && age < freshnessWindow;
+  return age >= 0 && age < maxAge;
 }
 
 export function lagMinutes(record: Revision) {
@@ -99,55 +93,8 @@ export function lagMinutes(record: Revision) {
   return milliseconds >= 0 ? milliseconds / 60_000 : null;
 }
 
-function publishedInWindow(record: Revision, published: number | null, start: number, end: number) {
-  return (
-    record.state === 'PUBLISHED' && published !== null && published >= start && published <= end
-  );
-}
-
-export async function countDailyPublications(
-  firstPage: RecentPage,
-  loadPage: (cursor: string, signal: AbortSignal) => Promise<RecentPage>
-): Promise<typeof publicationSummary.Type> {
-  const end = Date.parse(firstPage.as_of);
-  const start = end - 24 * hour;
-  const deadline = AbortSignal.timeout(10_000);
-  const publications = new Set<string>();
-  const visited = new Set<string>();
-  let complete = firstPage.complete;
-  let page = firstPage;
-
-  // Only the shared snapshot follows cursors. Bound both API calls and elapsed time.
-  for (let index = 0; index < 32; index += 1) {
-    for (const record of page.records) {
-      const published = record.published_at === null ? null : Date.parse(record.published_at);
-      if (publishedInWindow(record, published, start, end)) publications.add(record.id);
-    }
-
-    const last = page.records.at(-1);
-    const cursor = page.next_cursor;
-    if (cursor === null || (last && Date.parse(last.modified_at) < start)) {
-      return { count: publications.size, lowerBound: !complete };
-    }
-
-    if (!last || index === 31 || visited.has(cursor) || deadline.aborted) break;
-    visited.add(cursor);
-
-    try {
-      page = await loadPage(cursor, deadline);
-      if (page.as_of !== firstPage.as_of || page.window_start !== firstPage.window_start) break;
-      complete &&= page.complete && page.checked_at === firstPage.checked_at;
-    } catch {
-      break;
-    }
-  }
-
-  return { count: publications.size, lowerBound: true };
-}
-
 export function sampleMetrics(page: RecentPage) {
   const end = Date.parse(page.as_of);
-  const dayStart = end - 24 * hour;
   const buckets = Array.from({ length: 12 }, () => ({ published: 0, revised: 0 }));
   const last = page.records.at(-1);
   const oldest = last ? Date.parse(last.modified_at) : end;
@@ -158,16 +105,12 @@ export function sampleMetrics(page: RecentPage) {
   const chartStart = end - chartHours * hour;
   const bucketWidth = (chartHours * hour) / buckets.length;
   const lags: number[] = [];
-  let newlyPublished = 0;
 
   for (const record of page.records) {
     const lag = lagMinutes(record);
     if (lag !== null && Date.parse(record.fetched_at) <= end) lags.push(lag);
 
     const published = record.published_at === null ? null : Date.parse(record.published_at);
-    if (publishedInWindow(record, published, dayStart, end)) {
-      newlyPublished += 1;
-    }
 
     const modified = Date.parse(record.modified_at);
     if (modified < chartStart || modified > end) continue;
@@ -180,10 +123,7 @@ export function sampleMetrics(page: RecentPage) {
   }
 
   const sorted = lags.toSorted((a, b) => a - b);
-  const lowerBound = !page.complete || (page.next_cursor !== null && oldest >= dayStart);
   return {
-    newlyPublished,
-    lowerBound,
     median: sorted.length
       ? ((sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) +
           (sorted[Math.floor(sorted.length / 2)] ?? 0)) /
