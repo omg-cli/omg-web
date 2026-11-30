@@ -73,6 +73,43 @@ test('accepts the expected version immediately', async t => {
   assert.equal(server.requests(), 1);
 });
 
+test('reports a Cloudflare challenge without consuming its HTML body', async () => {
+  const observations = [];
+  let cancelled = false;
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('<html>challenge page</html>'));
+      controller.close();
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+
+  await assert.rejects(
+    waitForHealth({
+      origin: 'https://worker.test',
+      fetchHealth: () =>
+        Promise.resolve(
+          new Response(body, {
+            status: 403,
+            headers: { 'cf-mitigated': 'challenge', 'content-type': 'text/html' },
+          })
+        ),
+      revision,
+      versionId,
+      previous,
+      onObservation: observation => observations.push(observation),
+    }),
+    /Health did not return 200 \(HTTP 403, Cloudflare challenge\)/
+  );
+  assert.equal(cancelled, true);
+  assert.deepEqual(
+    observations.map(({ status }) => status),
+    [403]
+  );
+});
+
 for (const [name, response, error] of [
   ['unhealthy previous version', { status: 503, body: oldBody }, /Health did not return 200/],
   ['unhealthy new version', { status: 503, body: newBody }, /Health did not return 200/],

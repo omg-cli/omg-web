@@ -188,7 +188,7 @@ test.describe('Svelte public surfaces', () => {
     if (olderReleaseData === undefined) {
       throw new Error('Release note navigation requires an older release');
     }
-    const olderRelease = page.locator('.updates-shell details').nth(1);
+    const olderRelease = page.locator(`.updates-shell details[id="${olderReleaseData.version}"]`);
     const notesLink = olderRelease.getByRole('link', {
       name: `Full ${olderReleaseData.version} release notes`,
     });
