@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import { reportError, reportWarning } from '../../../shared/observability.ts';
+import { reportError, reportInfo, reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
 import { collectEuvd } from './euvd.ts';
 import { collectMsrc } from './msrc.ts';
@@ -305,14 +305,11 @@ export default {
           due
             ? publishAfter([
                 collectPackageAdvisories(sql).then(complete => {
-                  if (complete) {
-                    console.info(
-                      JSON.stringify({
-                        event: 'github_package_timer_complete',
-                        scheduled_at: new Date(event.scheduledTime).toISOString(),
-                      })
+                  if (complete)
+                    reportInfo(
+                      'github_package_timer_complete',
+                      new Date(event.scheduledTime).toISOString()
                     );
-                  }
                 }),
               ])
             : undefined
