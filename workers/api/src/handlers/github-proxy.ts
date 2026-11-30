@@ -82,7 +82,7 @@ export async function handleGitHubProxy(
       headers.set('X-Cache-Age', ageSeconds.toString());
       return new Response(cachedResponse.body, { headers });
     }
-    await cachedResponse.body?.cancel();
+    void cachedResponse.body?.cancel().catch(() => undefined);
   }
 
   return refreshCache(cache, cacheKey);
@@ -134,7 +134,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (ghResponse.status === 202) {
-    await ghResponse.body?.cancel();
+    void ghResponse.body?.cancel().catch(() => undefined);
     return new Response(
       JSON.stringify({
         computing: true,
@@ -154,10 +154,9 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (!ghResponse.ok) {
-    await ghResponse.body?.cancel();
+    void ghResponse.body?.cancel().catch(() => undefined);
     // Keep the real upstream status server-side; visitors get a generic
     // gateway error so provider coupling and auth states are not leaked.
-    await ghResponse.body?.cancel();
     reportError(`GitHub API error: ${ghResponse.status}`);
     return errorResponse('GitHub API unavailable', 502);
   }

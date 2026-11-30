@@ -1,5 +1,5 @@
 import '../src/cloudflare-test.d.ts';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ACCOUNT_ORIGIN } from '../../../shared/public-site';
 import { fetchWorker } from './test-utils';
 
@@ -95,5 +95,29 @@ describe('GET /api/github-stats CORS', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ALLOWED_ORIGIN);
+  });
+
+  it('returns the provider error while body cancellation is still pending', async () => {
+    await caches.default.delete(new Request(STATS_URL));
+    const cleanup = Promise.withResolvers<void>();
+    const body = new ReadableStream<Uint8Array>({ cancel: () => cleanup.promise });
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(body, { status: 503 }));
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      const response = await Promise.race([
+        fetchWorker(getStatsRequest(null)),
+        new Promise<null>(resolve => {
+          deadline = setTimeout(() => resolve(null), 250);
+        }),
+      ]);
+      expect(response?.status).toBe(502);
+    } finally {
+      cleanup.resolve();
+      clearTimeout(deadline);
+      fetchMock.mockRestore();
+    }
   });
 });
