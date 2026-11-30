@@ -1,5 +1,5 @@
 import postgres from 'postgres';
-import { reportError, reportWarning } from '../../../shared/observability.ts';
+import { reportError, reportInfo, reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
 import { collectEuvd } from './euvd.ts';
 import { collectMsrc } from './msrc.ts';
@@ -255,10 +255,10 @@ async function refreshPackages(request: Request, env: Environment) {
 }
 
 async function packagesDue(sql: postgres.Sql, minute: number) {
-  if (minute % 15 === 0) {
+  if (minute % 15 === 4) {
     const [healthy] = await sql<{ count: number }[]>`
       SELECT count(*)::int AS count FROM public.cve_package_advisory_source
-       WHERE complete AND successful_at = checked_at AND checked_at > now() - interval '20 minutes'
+       WHERE complete AND successful_at = checked_at AND checked_at > now() - interval '12 minutes'
     `;
     return (healthy?.count ?? 0) < 2;
   }
@@ -302,7 +302,17 @@ export default {
       const work = [
         publishAfter([persist(sql), collectChrome(sql)]),
         packagesDue(sql, minute).then(due =>
-          due ? publishAfter([collectPackageAdvisories(sql).then(() => undefined)]) : undefined
+          due
+            ? publishAfter([
+                collectPackageAdvisories(sql).then(complete => {
+                  if (complete)
+                    reportInfo(
+                      'github_package_timer_complete',
+                      new Date(event.scheduledTime).toISOString()
+                    );
+                }),
+              ])
+            : undefined
         ),
         osvDue(sql, minute).then(due =>
           due ? publishAfter([collectOsvPackages(sql)]) : undefined
