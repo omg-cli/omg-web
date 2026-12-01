@@ -496,7 +496,11 @@ export default Sentry.withSentry(
       ctx: ExecutionContext
     ): Promise<void> {
       await withPostgres(env, ctx, 'cron:' + controller.cron, resolved =>
-        runScheduledJobs(resolved.DB, controller)
+        runScheduledJobs(
+          resolved.DB,
+          controller,
+          resolved.DB_BACKEND === 'postgres' ? 'postgres' : 'd1'
+        )
       );
     },
   }

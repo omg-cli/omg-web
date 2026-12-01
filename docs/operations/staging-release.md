@@ -26,6 +26,42 @@ password `local-fixture`, then run `npm run test:postgres`. Each run needs a fre
 database. The fixture covers the schema used by these tests and local equivalents
 of the SQL compatibility helpers.
 
+### Docs analytics UTM migration
+
+Apply the PostgreSQL migration in each target database before promoting the API
+Worker that changes the docs rollups. PostgreSQL 15 or later is required. The
+existing UTM primary key must be the one in the integration schema. Check for
+foreign keys that reference it and logical publications that publish updates or
+deletes from the rollup table. Resolve those dependencies before starting. The
+cutover refuses to proceed for those publications, and PostgreSQL rejects a
+primary-key drop with dependent foreign keys. Physical replicas need no schema
+step of their own. Keep the same replica identity settings.
+
+1. Run [001_docs_utm_nullable_index.sql](../../tools/postgres/migrations/001_docs_utm_nullable_index.sql)
+   on the database primary in its own session outside any transaction wrapper.
+   Confirm that `docs_analytics_utm_daily_group_uidx` is valid before proceeding.
+   A failed concurrent build can leave an invalid index. Inspect it, remove the
+   invalid index concurrently, and retry the build.
+2. Run [002_docs_utm_nullable_cutover.sql](../../tools/postgres/migrations/002_docs_utm_nullable_cutover.sql)
+   with error stopping enabled. It swaps the old primary key for the prepared
+   unique index and allows `NULL` in the two optional dimensions. The cutover
+   locks the table briefly and rolls back on a lock timeout. The date and source
+   stay required. The index treats `NULL` keys as equal and keeps blank strings
+   distinct.
+3. Promote the API Worker and check `/health/scheduled` after the next aggregate.
+   A Worker rollback can use the migrated schema. Restoring the old primary key
+   is only possible when there are no rows with `NULL` in either dimension. Once
+   such rows exist, restoring the old key requires an approved data recovery plan.
+
+### SQLite-compatible PostgreSQL timestamps
+
+[003_sqlite_time_helpers_utc.sql](../../tools/postgres/migrations/003_sqlite_time_helpers_utc.sql)
+sets UTC on the timestamp parser and modifier functions. The migration is
+independent of the UTM schema migration. Offset-free timestamps are interpreted
+as UTC and date arithmetic stays in UTC even when the calling role uses a
+different time zone. Explicit input offsets still identify their original
+instant. The migration changes function settings without rewriting any rows.
+
 Before publishing, the command verifies the two fixed staging Worker targets,
 their remote D1/service/rate bindings, the production GitHub OAuth client ID, the
 absence of a staging GitHub secret and email binding, required secret names, and

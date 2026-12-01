@@ -1,24 +1,54 @@
 -- Local equivalents of the compatibility functions used by the Worker queries.
-CREATE FUNCTION fixture_time(value text, modifier text DEFAULT NULL)
-RETURNS timestamptz LANGUAGE plpgsql STABLE SET TimeZone = 'UTC' AS $$
-DECLARE base timestamptz;
+CREATE OR REPLACE FUNCTION public.sqlite_apply_modifier(ts timestamp with time zone, mod text)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+DECLARE
+  m TEXT[];
 BEGIN
-  IF modifier = 'unixepoch' THEN
-    RETURN to_timestamp(value::double precision);
-  ELSIF value = 'now' THEN
-    base := statement_timestamp();
-  ELSIF value ~ '^[0-9]{13}$' THEN
-    base := to_timestamp(value::double precision / 1000);
-  ELSE
-    base := value::timestamptz;
+  IF ts IS NULL OR mod IS NULL THEN RETURN ts; END IF;
+  IF lower(mod) = 'unixepoch' THEN RETURN ts; END IF;
+  -- Match SQLite modifiers like '-30 days', '+5 minutes', '-6 months', '-1 year', '-24 hours'
+  m := regexp_match(lower(trim(mod)), '^([+-]?\d+(?:\.\d+)?)\s*(second|minute|hour|day|month|year)s?$');
+  IF m IS NOT NULL THEN
+    RETURN ts + (m[1] || ' ' || m[2])::interval;
   END IF;
-  IF modifier IS NULL THEN RETURN base; END IF;
-  IF modifier = 'start of day' THEN RETURN date_trunc('day', base, 'UTC'); END IF;
-  IF modifier = 'start of month' THEN RETURN date_trunc('month', base, 'UTC'); END IF;
-  RETURN base + modifier::interval;
-EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow OR invalid_text_representation THEN
-  RETURN NULL;
-END $$;
+  IF lower(trim(mod)) = 'start of day' THEN RETURN date_trunc('day', ts AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'; END IF;
+  IF lower(trim(mod)) = 'start of month' THEN RETURN date_trunc('month', ts AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'; END IF;
+  IF lower(trim(mod)) = 'start of year' THEN RETURN date_trunc('year', ts AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'; END IF;
+  RETURN ts;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.sqlite_parse_ts(val text)
+ RETURNS timestamp with time zone
+ LANGUAGE plpgsql
+ STABLE
+AS $function$
+BEGIN
+  IF val IS NULL THEN RETURN NULL; END IF;
+  IF lower(val) = 'now' THEN RETURN clock_timestamp(); END IF;
+  -- Pure numeric epoch ms or seconds
+  IF val ~ '^\d{13}$' THEN
+    RETURN to_timestamp(val::double precision / 1000.0);
+  ELSIF val ~ '^\d{10}$' THEN
+    RETURN to_timestamp(val::double precision);
+  END IF;
+  BEGIN
+    RETURN val::timestamptz;
+  EXCEPTION WHEN others THEN
+    RETURN NULL;
+  END;
+END;
+$function$;
+
+-- The timestamp helpers above mirror the live definitions before the UTC migration.
+CREATE FUNCTION fixture_time(value text, modifier text DEFAULT NULL)
+RETURNS timestamptz LANGUAGE SQL STABLE AS $$
+  SELECT CASE WHEN modifier = 'unixepoch' THEN to_timestamp(value::double precision)
+         ELSE sqlite_apply_modifier(sqlite_parse_ts(value), modifier) END
+$$;
 
 CREATE FUNCTION datetime(value text DEFAULT 'now', modifier text DEFAULT NULL)
 RETURNS text LANGUAGE SQL STABLE AS $$
