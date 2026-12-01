@@ -1,3 +1,15 @@
+-- D1 baseline equivalent for the docs dashboard's optional performance samples.
+CREATE TABLE docs_analytics_performance_daily (
+  date text NOT NULL,
+  path text NOT NULL,
+  avg_load_time_ms bigint DEFAULT 0,
+  p50_load_time_ms bigint DEFAULT 0,
+  p95_load_time_ms bigint DEFAULT 0,
+  p99_load_time_ms bigint DEFAULT 0,
+  sample_count bigint DEFAULT 0,
+  PRIMARY KEY (date, path)
+);
+
 -- PostgreSQL equivalent of the view in 027_scheduled_health_and_docs_source.sql.
 CREATE VIEW docs_analytics_source_events AS
 SELECT id, event_type, event_name, properties, timestamp, session_id, duration_ms
