@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { createTestHarness, unstable_readConfig as readConfig } from 'wrangler';
@@ -354,6 +355,52 @@ function rollupMetrics(rows) {
     duration,
   }));
 }
+
+test('overlapping docs rollups wait for the reporting day lock before reading events', async () => {
+  const scheduledTime = Date.now();
+  const day = new Date(scheduledTime).toISOString().slice(0, 10);
+  const path = '/docs/rollup-wait-proof/';
+  let completion;
+  try {
+    await pg.begin(async sql => {
+      await sql`SELECT pg_advisory_xact_lock(hashtext('omg-saas/docs-analytics'), hashtext(${day}))`;
+      completion = server
+        .getWorker()
+        .scheduled({ cron: '*/5 * * * *', scheduledTime: new Date(scheduledTime) });
+
+      const deadline = Date.now() + 5_000;
+      for (;;) {
+        const [{ blocked }] = await sql`
+          SELECT EXISTS (
+            SELECT 1
+              FROM pg_locks
+             WHERE locktype = 'advisory' AND NOT granted
+               AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+          ) AS blocked
+        `;
+        if (blocked) break;
+        assert.ok(
+          Date.now() < deadline,
+          'The scheduled rollup did not wait on the reporting day lock'
+        );
+        await delay(25);
+      }
+
+      await sql`
+        INSERT INTO docs_analytics_events (id, event_type, event_name, properties, timestamp, session_id)
+        VALUES ('rollup-wait-proof', 'pageview', 'page_read', ${JSON.stringify({ url: path })},
+                ${new Date(scheduledTime).toISOString()}, 'fixture-wait')
+      `;
+    });
+  } finally {
+    if (completion) assert.equal((await completion).outcome, 'ok');
+  }
+
+  const [rollup] = await pg`
+    SELECT views FROM docs_analytics_pageviews_daily WHERE date = ${day} AND path = ${path}
+  `;
+  assert.equal(Number(rollup?.views), 1);
+});
 
 test('docs rollups preserve unchanged tuples and remove groups whose source was deleted', async () => {
   const properties = {
