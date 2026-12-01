@@ -53,6 +53,15 @@ step of their own. Keep the same replica identity settings.
    is only possible when there are no rows with `NULL` in either dimension. Once
    such rows exist, restoring the old key requires an approved data recovery plan.
 
+### SQLite-compatible PostgreSQL timestamps
+
+[003_sqlite_time_helpers_utc.sql](../../tools/postgres/migrations/003_sqlite_time_helpers_utc.sql)
+sets UTC on the timestamp parser and modifier functions. The migration is
+independent of the UTM schema migration. Offset-free timestamps are interpreted
+as UTC and date arithmetic stays in UTC even when the calling role uses a
+different time zone. Explicit input offsets still identify their original
+instant. The migration changes function settings without rewriting any rows.
+
 Before publishing, the command verifies the two fixed staging Worker targets,
 their remote D1/service/rate bindings, the production GitHub OAuth client ID, the
 absence of a staging GitHub secret and email binding, required secret names, and

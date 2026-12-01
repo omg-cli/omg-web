@@ -69,7 +69,11 @@ before(async () => {
       VALUES ('2000-01-01', 'legacy-utm', 'email', 'initial', 3, 7)
     `;
   });
-  for (const file of ['001_docs_utm_nullable_index.sql', '002_docs_utm_nullable_cutover.sql']) {
+  for (const file of [
+    '001_docs_utm_nullable_index.sql',
+    '002_docs_utm_nullable_cutover.sql',
+    '003_sqlite_time_helpers_utc.sql',
+  ]) {
     const migration = await readFile(new URL(`migrations/${file}`, import.meta.url), 'utf8');
     await pg.unsafe(migration).simple();
   }
@@ -109,11 +113,13 @@ test('SQLite-compatible dates use UTC in a non-UTC PostgreSQL session', async ()
     const [dates] = await sql`
       SELECT sqlite_date('2026-11-30 23:24:00') AS utc_wall_time,
              sqlite_date('2026-11-30T23:24:00-06:00') AS offset_instant,
+             datetime('2026-03-07T12:00:00Z', '+1 day') AS across_dst,
              current_setting('TimeZone') AS session_timezone
     `;
     assert.deepEqual(dates, {
       utc_wall_time: '2026-11-30',
       offset_instant: '2026-12-01',
+      across_dst: '2026-03-08 12:00:00',
       session_timezone: 'America/Chicago',
     });
   });
