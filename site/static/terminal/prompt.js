@@ -16,6 +16,15 @@ const INITIAL_COMPLETIONS = [
   'omg run test',
   'omg list',
   'omg audit',
+  'omg audit sbom',
+  'omg audit log',
+  'omg audit verify',
+  'omg snapshot create pre-upgrade',
+  'omg history',
+  'omg size',
+  'omg why ripgrep',
+  'omg tool list',
+  'omg --all-commands',
   'omg --help',
   'cat omg.lock',
   'node --version',
@@ -209,6 +218,14 @@ class OmgTerminal extends HTMLElement {
       return;
     }
     if (!value || this.#active) return;
+    if (value === '!!') {
+      const previous = this.#history.at(-1);
+      if (!previous) {
+        this.#line('bash: !!: event not found');
+        return;
+      }
+      value = previous;
+    }
     if (value === 'reset') {
       this.#resetSession();
       return;
@@ -397,6 +414,42 @@ class OmgTerminal extends HTMLElement {
           this.#updateGhost();
         }
         return;
+      }
+      if (event.target === this.input && !this.#active) {
+        const lowerKey = event.key.toLowerCase();
+        const pos = this.input.selectionStart ?? this.input.value.length;
+        if (lowerKey === 'u') {
+          event.preventDefault();
+          this.input.value = this.input.value.slice(pos);
+          this.input.setSelectionRange(0, 0);
+          this.#updateGhost();
+          return;
+        }
+        if (lowerKey === 'k') {
+          event.preventDefault();
+          this.input.value = this.input.value.slice(0, pos);
+          this.#updateGhost();
+          return;
+        }
+        if (lowerKey === 'w') {
+          event.preventDefault();
+          const before = this.input.value.slice(0, pos).replace(/\S+\s*$/u, '');
+          this.input.value = before + this.input.value.slice(pos);
+          this.input.setSelectionRange(before.length, before.length);
+          this.#updateGhost();
+          return;
+        }
+        if (lowerKey === 'a') {
+          event.preventDefault();
+          this.input.setSelectionRange(0, 0);
+          return;
+        }
+        if (lowerKey === 'e') {
+          event.preventDefault();
+          const end = this.input.value.length;
+          this.input.setSelectionRange(end, end);
+          return;
+        }
       }
     }
 

@@ -4,12 +4,14 @@ import recording from './recordings.json' with { type: 'json' };
 /** @typedef {keyof typeof recording.install} RecordedPackage */
 /** @typedef {keyof typeof recording.node} NodeRequest */
 /** @typedef {(typeof recording.search)[keyof typeof recording.search]} Search */
-/** @typedef {'node' | 'python' | 'rust' | 'go' | 'bun' | 'zig'} RuntimeName */
+/** @typedef {'node' | 'python' | 'rust' | 'go' | 'bun' | 'zig' | 'deno' | 'ruby' | 'java' | 'php' | 'swift' | 'dotnet' | 'erlang'} RuntimeName */
 /** @typedef {{name: string, version: string, source: 'Official' | 'AUR', repo: string, description: string, size: string, deps?: readonly string[], binary?: string, grade?: string}} CatalogPackage */
 /** @typedef {{kind: 'install', package: string, tip: string, aur?: boolean} | {kind: 'search', search: Search}} TerminalPrompt */
 /** @typedef {{text: string, prompt?: TerminalPrompt, stream?: boolean}} TerminalOutput */
 /** @typedef {{node: string, explicit: ReadonlySet<string>, runtimes: Readonly<Record<RuntimeName, string | null>>}} Environment */
 /** @typedef {{node: string, inSync: boolean, explicitCount: number, installedCount: number, dirty: boolean}} SessionState */
+/** @typedef {{seq: number, action: string, detail: string, hash: string}} AuditEvent */
+/** @typedef {{id: string, message: string, env: Environment}} SnapshotRecord */
 
 const searches = new Map(Object.entries(recording.search));
 const information = new Map(Object.entries(recording.info));
@@ -178,7 +180,139 @@ const EXTRA_RUNTIMES = {
     binary: 'zig',
     archive: v => `zig-linux-x86_64-${v}.tar.xz`,
   },
+  deno: {
+    label: 'Deno',
+    available: ['2.2.8', '2.1.10'],
+    aliases: { 2.2: '2.2.8', 2.1: '2.1.10', 2: '2.2.8', latest: '2.2.8' },
+    binary: 'deno',
+    archive: v => `deno-x86_64-unknown-linux-gnu-${v}.zip`,
+  },
+  ruby: {
+    label: 'Ruby',
+    available: ['3.4.2', '3.3.7'],
+    aliases: { 3.4: '3.4.2', 3.3: '3.3.7', latest: '3.4.2' },
+    binary: 'ruby',
+    archive: v => `ruby-${v}-x86_64-linux.tar.zst`,
+  },
+  java: {
+    label: 'Java',
+    available: ['21.0.6', '17.0.14'],
+    aliases: { 21: '21.0.6', 17: '17.0.14', lts: '21.0.6', latest: '21.0.6' },
+    binary: 'java',
+    archive: v => `OpenJDK-jdk_x64_linux_hotspot_${v}.tar.gz`,
+  },
+  php: {
+    label: 'PHP',
+    available: ['8.4.4', '8.3.17'],
+    aliases: { 8.4: '8.4.4', 8.3: '8.3.17', latest: '8.4.4' },
+    binary: 'php',
+    archive: v => `php-${v}-x86_64-linux.tar.zst`,
+  },
+  swift: {
+    label: 'Swift',
+    available: ['6.0.3', '5.10.1'],
+    aliases: { 6: '6.0.3', '6.0': '6.0.3', 5.1: '5.10.1', latest: '6.0.3' },
+    binary: 'swift',
+    archive: v => `swift-${v}-RELEASE-ubuntu24.04.tar.gz`,
+  },
+  dotnet: {
+    label: '.NET SDK',
+    available: ['9.0.201', '8.0.407'],
+    aliases: { 9: '9.0.201', '9.0': '9.0.201', 8: '8.0.407', lts: '8.0.407', latest: '9.0.201' },
+    binary: 'dotnet',
+    archive: v => `dotnet-sdk-${v}-linux-x64.tar.gz`,
+  },
+  erlang: {
+    label: 'Erlang/OTP',
+    available: ['27.3.0', '26.2.5'],
+    aliases: { 27: '27.3.0', 26: '26.2.5', latest: '27.3.0' },
+    binary: 'erl',
+    archive: v => `otp-${v}-x86_64-linux.tar.zst`,
+  },
 };
+
+/** @type {readonly Exclude<RuntimeName, 'node'>[]} */
+const EXTRA_RUNTIME_NAMES = [
+  'python',
+  'rust',
+  'go',
+  'bun',
+  'zig',
+  'deno',
+  'ruby',
+  'java',
+  'php',
+  'swift',
+  'dotnet',
+  'erlang',
+];
+
+/** @type {readonly RuntimeName[]} */
+const ALL_RUNTIME_NAMES = ['node', ...EXTRA_RUNTIME_NAMES];
+
+/** @type {Readonly<Record<string, {ecosystem: string, version: string, check: string, description: string}>>} */
+const MANAGED_TOOLS = {
+  oxlint: {
+    ecosystem: 'npm',
+    version: '1.82.0',
+    check: 'sigstore + sha256',
+    description: 'Fast JavaScript/TypeScript linter',
+  },
+  biome: {
+    ecosystem: 'npm',
+    version: '1.9.4',
+    check: 'sigstore + sha256',
+    description: 'Toolchain for formatting and linting web projects',
+  },
+  ruff: {
+    ecosystem: 'PyPI',
+    version: '0.11.2',
+    check: 'wheel-only + sha256',
+    description: 'Extremely fast Python linter and formatter',
+  },
+  uv: {
+    ecosystem: 'PyPI',
+    version: '0.6.9',
+    check: 'wheel-only + sha256',
+    description: 'Fast Python package and project manager',
+  },
+  hyperfine: {
+    ecosystem: 'Cargo',
+    version: '1.19.0',
+    check: 'locked build + sha256',
+    description: 'Command-line benchmarking tool',
+  },
+};
+
+/** @type {readonly string[]} */
+const KNOWN_VERBS = [
+  'install',
+  'remove',
+  'search',
+  'info',
+  'update',
+  'outdated',
+  'why',
+  'size',
+  'explicit',
+  'clean',
+  'use',
+  'list',
+  'which',
+  'env',
+  'snapshot',
+  'diff',
+  'history',
+  'audit',
+  'doctor',
+  'status',
+  'run',
+  'tool',
+  'config',
+  'hook',
+  'privacy',
+  'daemon-status',
+];
 
 /** @type {readonly string[]} */
 export const COMPLETE_COMMANDS = [
@@ -199,13 +333,25 @@ export const COMPLETE_COMMANDS = [
   'omg info ripgrep',
   'omg info fd',
   'omg info bat',
+  'omg why ripgrep',
+  'omg size',
+  'omg explicit',
+  'omg update --dry-run',
+  'omg clean --dry-run',
   'omg use node 22',
   'omg use node 20',
   'omg use python 3.13',
   'omg use rust 1.86',
   'omg use go 1.24',
   'omg use bun 1.2',
+  'omg use deno 2.2',
   'omg use zig 0.14',
+  'omg use ruby 3.4',
+  'omg use java 21',
+  'omg use php 8.4',
+  'omg use swift 6',
+  'omg use dotnet 9',
+  'omg use erlang 27',
   'omg list',
   'omg list node --available',
   'omg list python --available',
@@ -213,8 +359,23 @@ export const COMPLETE_COMMANDS = [
   'omg which python',
   'omg env check',
   'omg env capture',
+  'omg diff',
+  'omg snapshot create pre-upgrade',
+  'omg snapshot list',
+  'omg snapshot restore snap-1',
+  'omg history',
+  'omg audit',
+  'omg audit scan --fail-on-findings',
+  'omg audit sbom',
+  'omg audit secrets',
+  'omg audit policy',
+  'omg audit licenses',
+  'omg audit log',
+  'omg audit verify',
+  'omg audit eol',
   'omg doctor',
   'omg doctor --network',
+  'omg doctor --eol',
   'omg status',
   'omg status --fast',
   'omg outdated',
@@ -222,7 +383,18 @@ export const COMPLETE_COMMANDS = [
   'omg run test',
   'omg run build',
   'omg run lint',
-  'omg audit',
+  'omg tool list',
+  'omg tool install ruff',
+  'omg tool install uv',
+  'omg config list',
+  'omg config validate',
+  'omg config path',
+  'omg hook zsh',
+  'omg hook bash',
+  'omg hook fish',
+  'omg privacy status',
+  'omg daemon-status',
+  'omg --all-commands',
   'omg --help',
   'omg --version',
   'node --version',
@@ -298,6 +470,13 @@ export class TerminalSession {
       go: null,
       bun: null,
       zig: null,
+      deno: null,
+      ruby: null,
+      java: null,
+      php: null,
+      swift: null,
+      dotnet: null,
+      erlang: null,
     },
   };
   /** @type {Environment} */
@@ -311,9 +490,37 @@ export class TerminalSession {
     ['go', new Set()],
     ['bun', new Set()],
     ['zig', new Set()],
+    ['deno', new Set()],
+    ['ruby', new Set()],
+    ['java', new Set()],
+    ['php', new Set()],
+    ['swift', new Set()],
+    ['dotnet', new Set()],
+    ['erlang', new Set()],
   ]);
+  /** @type {Set<string>} */
+  #tools = new Set(['oxlint', 'biome']);
+  /** @type {AuditEvent[]} */
+  #events = [
+    {
+      seq: 1,
+      action: 'env.sync',
+      detail: `initial omg.lock verified (node ${recording.node['20'].version}, python 3.12.9)`,
+      hash: simpleHash('genesis:1'),
+    },
+  ];
+  /** @type {SnapshotRecord[]} */
+  #snapshots = [];
   #showTip = true;
   #commandsRun = 0;
+
+  /** @param {string} action @param {string} detail */
+  #recordEvent(action, detail) {
+    const prev = this.#events.at(-1)?.hash ?? '0000000000000000';
+    const seq = this.#events.length + 1;
+    const hash = simpleHash(`${prev}:${seq}:${action}:${detail}`);
+    this.#events.push({ seq, action, detail, hash });
+  }
 
   /** @returns {SessionState} */
   stateSummary() {
@@ -384,6 +591,9 @@ export class TerminalSession {
       case 'omg -h':
       case 'omg --help':
         return { text: recording.help };
+      case 'omg --all-commands':
+      case 'omg --help --all-commands':
+        return { text: this.#allCommands(), stream: true };
       case 'omg -V':
       case 'omg --version':
         return { text: `omg ${recording.release}` };
@@ -414,6 +624,43 @@ export class TerminalSession {
         return this.#current.runtimes.zig
           ? { text: this.#current.runtimes.zig }
           : { text: `bash: zig: command not found\n${DIM}Tip: run \`omg use zig 0.14\`${RESET}` };
+      case 'deno --version':
+      case 'deno -V':
+        return this.#current.runtimes.deno
+          ? {
+              text: `deno ${this.#current.runtimes.deno} (stable, release, x86_64-unknown-linux-gnu)`,
+            }
+          : { text: `bash: deno: command not found\n${DIM}Tip: run \`omg use deno 2.2\`${RESET}` };
+      case 'ruby -v':
+      case 'ruby --version':
+        return this.#current.runtimes.ruby
+          ? { text: `ruby ${this.#current.runtimes.ruby} [x86_64-linux]` }
+          : { text: `bash: ruby: command not found\n${DIM}Tip: run \`omg use ruby 3.4\`${RESET}` };
+      case 'java --version':
+      case 'java -version':
+        return this.#current.runtimes.java
+          ? { text: `openjdk ${this.#current.runtimes.java} (omg-managed)` }
+          : { text: `bash: java: command not found\n${DIM}Tip: run \`omg use java 21\`${RESET}` };
+      case 'php -v':
+      case 'php --version':
+        return this.#current.runtimes.php
+          ? { text: `PHP ${this.#current.runtimes.php} (cli) (omg-managed)` }
+          : { text: `bash: php: command not found\n${DIM}Tip: run \`omg use php 8.4\`${RESET}` };
+      case 'swift --version':
+        return this.#current.runtimes.swift
+          ? { text: `Swift version ${this.#current.runtimes.swift} (x86_64-unknown-linux-gnu)` }
+          : { text: `bash: swift: command not found\n${DIM}Tip: run \`omg use swift 6\`${RESET}` };
+      case 'dotnet --version':
+        return this.#current.runtimes.dotnet
+          ? { text: this.#current.runtimes.dotnet }
+          : {
+              text: `bash: dotnet: command not found\n${DIM}Tip: run \`omg use dotnet 9\`${RESET}`,
+            };
+      case 'erl --version':
+      case 'erl -version':
+        return this.#current.runtimes.erlang
+          ? { text: `Erlang/OTP ${this.#current.runtimes.erlang} [64-bit]` }
+          : { text: `bash: erl: command not found\n${DIM}Tip: run \`omg use erlang 27\`${RESET}` };
       case 'rg --version':
       case 'rg -V':
         return this.#installed('ripgrep') || this.#installed('ripgrep-git')
@@ -469,6 +716,27 @@ export class TerminalSession {
     if (verb === 'list' || verb === 'ls') return this.#handleList(rest);
     if (verb === 'which') return this.#handleWhich(rest);
     if (verb === 'run') return this.#handleRun(rest);
+    if (verb === 'audit') return this.#handleAudit(rest);
+    if (verb === 'why') return this.#handleWhy(rest);
+    if (verb === 'size') return { text: this.#handleSize(), stream: true };
+    if (verb === 'explicit') return { text: this.#handleExplicit() };
+    if (verb === 'update' || verb === 'u') return this.#handleUpdate(rest);
+    if (verb === 'clean') return this.#handleClean(rest);
+    if (verb === 'history') return { text: this.#handleHistory(), stream: true };
+    if (verb === 'snapshot') return this.#handleSnapshot(rest);
+    if (verb === 'diff') return { text: this.#handleDiff(), stream: true };
+    if (verb === 'config') return this.#handleConfig(rest);
+    if (verb === 'tool') return this.#handleTool(rest);
+    if (verb === 'hook') return this.#handleHook(rest);
+    if (verb === 'privacy') return this.#handlePrivacy(rest);
+    if (verb === 'daemon-status') return { text: this.#daemonStatus(), stream: true };
+
+    const suggestion = this.#suggestVerb(verb);
+    if (suggestion) {
+      return {
+        text: `${RED}error:${RESET} unrecognized subcommand '${verb}'\n\n  ${DIM}tip: a similar subcommand exists: '${BOLD_CYAN}omg ${suggestion}${RESET}${DIM}'${RESET}\n  ${DIM}Run \`omg --all-commands\` to see all available commands.${RESET}`,
+      };
+    }
 
     return { text: outsideRecording };
   }
@@ -481,13 +749,16 @@ export class TerminalSession {
     if (isRecordedPackage(pkg)) {
       const transaction = recording.install[pkg];
       const cached = this.#installed(pkg);
-      if (!cached)
+      if (!cached) {
         this.#current = { ...this.#current, explicit: new Set([...this.#current.explicit, pkg]) };
+        this.#recordEvent('package.install', `${pkg} (official)`);
+      }
       return {
         text: lead + (cached ? transaction.repeat : transaction.first),
         stream: true,
       };
     }
+    this.#recordEvent('package.install', `${pkg} (${catalogByName.get(pkg)?.source ?? 'catalog'})`);
     return {
       text: lead + this.#installCatalogPackage(pkg),
       stream: true,
@@ -873,10 +1144,8 @@ export class TerminalSession {
 
   /** @returns {string} */
   #listRuntimes() {
-    /** @type {RuntimeName[]} */
-    const names = ['node', 'python', 'rust', 'go', 'bun', 'zig'];
     const lines = [`${OMG_BADGE} OMG ${RESET} ${BOLD}Installed runtime versions${RESET}`, ''];
-    for (const rt of names) {
+    for (const rt of ALL_RUNTIME_NAMES) {
       const versions = [...(this.#installedRuntimes.get(rt) ?? [])];
       if (versions.length === 0) continue;
       const active = this.#current.runtimes[rt];
@@ -885,7 +1154,10 @@ export class TerminalSession {
         .join(', ');
       lines.push(`  ${BOLD_WHITE}${rt.padEnd(8)}${RESET} ${formatted}`);
     }
-    lines.push('', `${DIM}Run \`omg list <runtime> --available\` or \`omg use rust 1.86\`${RESET}`);
+    lines.push(
+      '',
+      `${DIM}13 runtimes supported · try \`omg use deno 2.2\` or \`omg list node --available\`${RESET}`
+    );
     return lines.join('\n');
   }
 
@@ -976,10 +1248,7 @@ export class TerminalSession {
     const onlyRecorded = [...this.#current.explicit].every(isRecordedPackage);
     const sameExtraRuntimes =
       this.#current.runtimes.python === '3.12.9' &&
-      !this.#current.runtimes.rust &&
-      !this.#current.runtimes.go &&
-      !this.#current.runtimes.bun &&
-      !this.#current.runtimes.zig;
+      EXTRA_RUNTIME_NAMES.filter(rt => rt !== 'python').every(rt => !this.#current.runtimes[rt]);
     let hash;
     if (onlyRecorded && sameExtraRuntimes) {
       const mask =
@@ -999,6 +1268,7 @@ export class TerminalSession {
       explicit: new Set(this.#current.explicit),
       runtimes: { ...this.#current.runtimes },
     };
+    this.#recordEvent('env.capture', `captured omg.lock (${hash})`);
     return {
       text: recording.environment.capture
         .replace('{hash}', hash)
@@ -1011,11 +1281,9 @@ export class TerminalSession {
 
   #renderLockfile() {
     const explicit = ['base', 'curl', 'gh', 'git', 'jq', ...[...this.#lock.explicit].toSorted()];
-    /** @type {RuntimeName[]} */
-    const rtNames = ['node', 'python', 'rust', 'go', 'bun', 'zig'];
-    const rtLines = rtNames
-      .filter(rt => this.#lock.runtimes[rt])
-      .map(rt => `${rt} = "${this.#lock.runtimes[rt]}"`);
+    const rtLines = ALL_RUNTIME_NAMES.filter(rt => this.#lock.runtimes[rt]).map(
+      rt => `${rt} = "${this.#lock.runtimes[rt]}"`
+    );
     return [
       `${DIM}# omg.lock — captured by omg ${recording.release}${RESET}`,
       '[platform]',
@@ -1068,9 +1336,7 @@ export class TerminalSession {
 
   #hasDrift() {
     if (this.#current.node !== this.#lock.node) return true;
-    /** @type {RuntimeName[]} */
-    const extraRts = ['python', 'rust', 'go', 'bun', 'zig'];
-    for (const rt of extraRts) {
+    for (const rt of EXTRA_RUNTIME_NAMES) {
       if (this.#current.runtimes[rt] !== this.#lock.runtimes[rt]) return true;
     }
     for (const pkg of this.#current.explicit) {
@@ -1092,9 +1358,7 @@ export class TerminalSession {
         env.versions.replace('{expected}', this.#lock.node).replace('{actual}', this.#current.node)
       );
     }
-    /** @type {Exclude<RuntimeName, 'node'>[]} */
-    const extraRts = ['python', 'rust', 'go', 'bun', 'zig'];
-    for (const rt of extraRts) {
+    for (const rt of EXTRA_RUNTIME_NAMES) {
       if (this.#current.runtimes[rt] !== this.#lock.runtimes[rt]) {
         const exp = this.#lock.runtimes[rt] ?? 'none';
         const act = this.#current.runtimes[rt] ?? 'none';
@@ -1124,5 +1388,459 @@ export class TerminalSession {
     return differences.length
       ? [env.driftHead, ...differences].join('\n\n') + '\n' + env.driftError
       : env.sync;
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleAudit(args) {
+    const sub = args[0] ?? 'scan';
+    if (sub === 'scan' || sub === '--fail-on-findings') {
+      const failFlag = args.includes('--fail-on-findings');
+      const base = this.#audit();
+      const extra = failFlag
+        ? `\n  ${BOLD_GREEN}✓${RESET} Finding gate passed (0 critical/high findings, exit 0)`
+        : '';
+      return { text: base + extra, stream: true };
+    }
+    if (sub === 'sbom') {
+      const inventoryOnly = args.includes('--inventory-only');
+      const count = 164 + this.#current.explicit.size;
+      const runtimes = ALL_RUNTIME_NAMES.filter(rt => this.#current.runtimes[rt]).map(
+        rt => `${rt}@${this.#current.runtimes[rt]}`
+      );
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}CycloneDX 1.5 SBOM${RESET} ${DIM}(arch-x86_64)${RESET}`,
+          `  ${DIM_WHITE}   Components${RESET}: ${BOLD_WHITE}${count}${RESET} ALPM packages + ${runtimes.length} runtimes`,
+          `  ${DIM_WHITE}     Runtimes${RESET}: ${runtimes.join(', ')}`,
+          `  ${DIM_WHITE}   Advisories${RESET}: ${inventoryOnly ? `${YELLOW}omitted (--inventory-only)${RESET}` : `${GREEN}matched against Arch Security Tracker + OSV (0 findings)${RESET}`}`,
+          `  ${BOLD_GREEN}✓${RESET} Ready to write with \`omg audit sbom -o sbom.json\``,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'secrets') {
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Secret Scan${RESET} ${DIM}(~/project)${RESET}`,
+          `  ${BOLD_GREEN}✓${RESET} Scanned 14 tracked files against 24 credential patterns`,
+          `  ${BOLD_GREEN}✓${RESET} 0 secrets or private keys detected`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'policy') {
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Security Policy${RESET} ${DIM}(~/.config/omg/policy.toml)${RESET}`,
+          `  ${DIM_WHITE}  Minimum grade${RESET}: ${GREEN}Community${RESET} ${DIM}(Risk < Community < Verified < Locked)${RESET}`,
+          `  ${DIM_WHITE}    AUR sandbox${RESET}: ${GREEN}bubblewrap${RESET} ${DIM}(private /home, --unshare-net)${RESET}`,
+          `  ${DIM_WHITE}    Cache reuse${RESET}: ${GREEN}disabled${RESET} ${DIM}(cache_builds = false)${RESET}`,
+          `  ${DIM_WHITE}   Consent gate${RESET}: ${GREEN}enforced${RESET} ${DIM}(--yes never bypasses findings)${RESET}`,
+        ].join('\n'),
+      };
+    }
+    if (sub === 'licenses') {
+      const count = 164 + this.#current.explicit.size;
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}License Inventory${RESET} ${DIM}(${count} Arch packages)${RESET}`,
+          `  ${BOLD_WHITE}MIT${RESET}            54 packages`,
+          `  ${BOLD_WHITE}GPL-3.0-or-later${RESET} 48 packages`,
+          `  ${BOLD_WHITE}Apache-2.0${RESET}     36 packages`,
+          `  ${BOLD_WHITE}BSD-3-Clause${RESET}   26 packages`,
+          `  ${BOLD_GREEN}✓${RESET} Policy check: 0 restricted license violations`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'log') {
+      const lines = [
+        `  ${BAR}│${RESET} ${BOLD_BLUE}Audit Log${RESET} ${DIM}(~/.local/share/omg/audit/audit.jsonl)${RESET}`,
+        ...this.#events.map(
+          ev =>
+            `  ${DIM}#${String(ev.seq).padStart(2, '0')}${RESET} ${CYAN}${ev.action.padEnd(16)}${RESET} ${ev.detail} ${DIM}[${ev.hash.slice(0, 8)}]${RESET}`
+        ),
+      ];
+      return { text: lines.join('\n'), stream: true };
+    }
+    if (sub === 'verify') {
+      const head = this.#events.at(-1)?.hash ?? '00000000';
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Audit Chain Verification${RESET}`,
+          `  ${BOLD_GREEN}✓${RESET} Verified ${this.#events.length} hash-chained entries`,
+          `  ${DIM_WHITE}   Chain head${RESET}: ${CYAN}${head}${RESET}`,
+        ].join('\n'),
+      };
+    }
+    if (sub === 'eol') {
+      const active = ALL_RUNTIME_NAMES.filter(rt => this.#current.runtimes[rt]).map(
+        rt =>
+          `  ${BOLD_GREEN}✓${RESET} ${BOLD_WHITE}${rt.padEnd(8)}${RESET} ${this.#current.runtimes[rt]} ${DIM}· Active support${RESET}`
+      );
+      return {
+        text: [`  ${BAR}│${RESET} ${BOLD_BLUE}Runtime EOL Check${RESET}`, ...active].join('\n'),
+        stream: true,
+      };
+    }
+    return {
+      text: `${DIM}Audit subcommands: scan, sbom, secrets, policy, licenses, log, verify, eol${RESET}`,
+    };
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleWhy(args) {
+    const pkg = args[0] ?? '';
+    if (!pkg) return { text: `${DIM}Usage: omg why <package>${RESET}` };
+    if (this.#current.explicit.has(pkg)) {
+      return {
+        text: `  ${BOLD_GREEN}●${RESET} ${BOLD_WHITE}${pkg}${RESET} is ${GREEN}explicitly installed${RESET} in this session.`,
+      };
+    }
+    if (pkg === 'ripgrep' && this.#current.explicit.has('ripgrep-all')) {
+      return {
+        text: `  ${CYAN}↳${RESET} ${BOLD_WHITE}ripgrep${RESET} is installed as a dependency of ${BOLD_WHITE}ripgrep-all${RESET} (explicit).`,
+      };
+    }
+    if (['base', 'curl', 'gh', 'git', 'jq'].includes(pkg)) {
+      return {
+        text: `  ${BOLD_GREEN}●${RESET} ${BOLD_WHITE}${pkg}${RESET} is explicitly listed in ${CYAN}omg.lock${RESET} (base platform).`,
+      };
+    }
+    return {
+      text: `  ${YELLOW}⚠${RESET} Package '${pkg}' is not currently installed.`,
+    };
+  }
+
+  /** @returns {string} */
+  #handleSize() {
+    /** @type {Array<{name: string, mib: number}>} */
+    const rows = [
+      { name: 'git', mib: 42.1 },
+      { name: 'gh', mib: 38.4 },
+      { name: 'curl', mib: 4.2 },
+      { name: 'jq', mib: 1.1 },
+      ...[...this.#current.explicit].map(name => ({
+        name,
+        mib: Number.parseFloat(catalogByName.get(name)?.size ?? '1.8') || 1.8,
+      })),
+    ].toSorted((a, b) => b.mib - a.mib);
+    const max = rows[0]?.mib ?? 1;
+    const total = rows.reduce((sum, item) => sum + item.mib, 0);
+    return [
+      `  ${BAR}│${RESET} ${BOLD_BLUE}Installed Package Footprint${RESET}`,
+      ...rows.map(item => {
+        const bars = '█'.repeat(Math.max(1, Math.round((item.mib / max) * 16)));
+        return `  ${BOLD_WHITE}${item.name.padEnd(14)}${RESET} ${CYAN}${bars.padEnd(16)}${RESET} ${item.mib.toFixed(1).padStart(5)} MiB`;
+      }),
+      `  ${DIM}Total tracked explicit: ${total.toFixed(1)} MiB${RESET}`,
+    ].join('\n');
+  }
+
+  /** @returns {string} */
+  #handleExplicit() {
+    const items = ['base', 'curl', 'gh', 'git', 'jq', ...[...this.#current.explicit].toSorted()];
+    return [
+      `  ${BAR}│${RESET} ${BOLD_BLUE}Explicitly Installed Packages${RESET} ${DIM}(${items.length})${RESET}`,
+      `  ${items.join('  ')}`,
+    ].join('\n');
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleUpdate(args) {
+    const dryRun = args.includes('--dry-run');
+    return {
+      text: [
+        `  ${BAR}│${RESET} ${BOLD_BLUE}System Update${RESET}${dryRun ? ` ${DIM}(--dry-run)${RESET}` : ''}`,
+        `  ${BOLD_GREEN}✓${RESET} Synchronized core + extra databases`,
+        `  ${BOLD_GREEN}✓${RESET} 0 packages to upgrade · advisory pre-check clean`,
+      ].join('\n'),
+      stream: true,
+    };
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleClean(args) {
+    const dryRun = args.includes('--dry-run');
+    return {
+      text: dryRun
+        ? `  ${BOLD_BLUE}ℹ${RESET} Dry run: would reclaim ${BOLD_WHITE}42.6 MiB${RESET} across pacman cache and runtime archives.`
+        : `  ${BOLD_GREEN}✓${RESET} Reclaimed ${BOLD_WHITE}42.6 MiB${RESET} of cached archives (active versions preserved).`,
+    };
+  }
+
+  /** @returns {string} */
+  #handleHistory() {
+    return [
+      `  ${BAR}│${RESET} ${BOLD_BLUE}Session History${RESET} ${DIM}(${this.#events.length} transactions)${RESET}`,
+      ...this.#events.map(
+        ev =>
+          `  ${DIM}#${String(ev.seq).padStart(2, '0')}${RESET} ${BOLD_WHITE}${ev.action.padEnd(16)}${RESET} ${ev.detail}`
+      ),
+    ].join('\n');
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleSnapshot(args) {
+    const sub = args[0] ?? 'list';
+    if (sub === 'create') {
+      const msg =
+        args
+          .slice(1)
+          .join(' ')
+          .replace(/^--message\s+|-m\s+/u, '') || 'manual snapshot';
+      const id = `snap-${this.#snapshots.length + 1}`;
+      this.#snapshots.push({
+        id,
+        message: msg,
+        env: {
+          node: this.#current.node,
+          explicit: new Set(this.#current.explicit),
+          runtimes: { ...this.#current.runtimes },
+        },
+      });
+      this.#recordEvent('snapshot.create', `${id} (${msg})`);
+      return {
+        text: `  ${BOLD_GREEN}✓${RESET} Created snapshot ${BOLD_CYAN}${id}${RESET} ${DIM}— "${msg}"${RESET}\n  ${DIM}Restore anytime with \`omg snapshot restore ${id}\`${RESET}`,
+      };
+    }
+    if (sub === 'list') {
+      if (this.#snapshots.length === 0) {
+        return {
+          text: `  ${DIM}No snapshots yet. Run \`omg snapshot create pre-upgrade\`${RESET}`,
+        };
+      }
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Snapshots${RESET}`,
+          ...this.#snapshots.map(
+            s =>
+              `  ${BOLD_CYAN}${s.id.padEnd(8)}${RESET} node ${s.env.node} · ${s.env.explicit.size} extra pkg(s) · ${DIM}${s.message}${RESET}`
+          ),
+        ].join('\n'),
+      };
+    }
+    if (sub === 'restore') {
+      const targetId = args[1] ?? '';
+      const found = this.#snapshots.find(s => s.id === targetId);
+      if (!found) {
+        return {
+          text: `  ${BOLD_RED}✗${RESET} Snapshot '${targetId || '(missing)'}' not found. Run \`omg snapshot list\`.`,
+        };
+      }
+      this.#current = {
+        node: found.env.node,
+        explicit: new Set(found.env.explicit),
+        runtimes: { ...found.env.runtimes },
+      };
+      this.#recordEvent('snapshot.restore', targetId);
+      return {
+        text: `  ${BOLD_GREEN}✓${RESET} Restored environment to ${BOLD_CYAN}${targetId}${RESET} (node ${found.env.node}, ${found.env.explicit.size} extra pkg(s)).`,
+        stream: true,
+      };
+    }
+    if (sub === 'delete') {
+      const targetId = args[1] ?? '';
+      const idx = this.#snapshots.findIndex(s => s.id === targetId);
+      if (idx === -1) return { text: `  ${BOLD_RED}✗${RESET} Snapshot '${targetId}' not found.` };
+      this.#snapshots.splice(idx, 1);
+      return { text: `  ${BOLD_GREEN}✓${RESET} Deleted snapshot ${BOLD_CYAN}${targetId}${RESET}.` };
+    }
+    return { text: `${DIM}Usage: omg snapshot <create|list|restore|delete>${RESET}` };
+  }
+
+  /** @returns {string} */
+  #handleDiff() {
+    if (!this.#hasDrift()) {
+      return `  ${BOLD_GREEN}✓${RESET} Working system matches ${CYAN}omg.lock${RESET} (0 differences).`;
+    }
+    /** @type {string[]} */
+    const lines = [`  ${BAR}│${RESET} ${BOLD_BLUE}Diff vs omg.lock${RESET}`];
+    if (this.#current.node !== this.#lock.node) {
+      lines.push(
+        `  ${RED}- node = "${this.#lock.node}"${RESET}`,
+        `  ${GREEN}+ node = "${this.#current.node}"${RESET}`
+      );
+    }
+    for (const rt of EXTRA_RUNTIME_NAMES) {
+      if (this.#current.runtimes[rt] !== this.#lock.runtimes[rt]) {
+        if (this.#lock.runtimes[rt])
+          lines.push(`  ${RED}- ${rt} = "${this.#lock.runtimes[rt]}"${RESET}`);
+        if (this.#current.runtimes[rt])
+          lines.push(`  ${GREEN}+ ${rt} = "${this.#current.runtimes[rt]}"${RESET}`);
+      }
+    }
+    for (const pkg of this.#current.explicit) {
+      if (!this.#lock.explicit.has(pkg)) lines.push(`  ${GREEN}+ package ${pkg}${RESET}`);
+    }
+    for (const pkg of this.#lock.explicit) {
+      if (!this.#current.explicit.has(pkg)) lines.push(`  ${RED}- package ${pkg}${RESET}`);
+    }
+    return lines.join('\n');
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleConfig(args) {
+    const sub = args[0] ?? 'list';
+    if (sub === 'path') {
+      return {
+        text: `  config: ~/.config/omg/config.toml\n  policy: ~/.config/omg/policy.toml`,
+      };
+    }
+    if (sub === 'validate') {
+      return {
+        text: `  ${BOLD_GREEN}✓${RESET} config.toml and policy.toml are valid (0 warnings).`,
+      };
+    }
+    return {
+      text: [
+        `  ${BAR}│${RESET} ${BOLD_BLUE}Configuration${RESET} ${DIM}(~/.config/omg/config.toml)${RESET}`,
+        `  ${DIM_WHITE}  security_profile${RESET} = ${GREEN}"standard"${RESET}`,
+        `  ${DIM_WHITE}      cache_builds${RESET} = ${GREEN}false${RESET}`,
+        `  ${DIM_WHITE}       aur_sandbox${RESET} = ${GREEN}"bubblewrap"${RESET}`,
+        `  ${DIM_WHITE}         telemetry${RESET} = ${GREEN}false${RESET}`,
+      ].join('\n'),
+    };
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleTool(args) {
+    const sub = args[0] ?? 'list';
+    if (sub === 'list') {
+      const lines = [`  ${BAR}│${RESET} ${BOLD_BLUE}OMG-Managed Tools${RESET}`];
+      for (const name of this.#tools) {
+        const meta = MANAGED_TOOLS[name];
+        if (!meta) continue;
+        lines.push(
+          `  ${BOLD_WHITE}${name.padEnd(10)}${RESET} ${GREEN}${meta.version.padEnd(8)}${RESET} ${DIM}${meta.ecosystem} · ${meta.check}${RESET}`
+        );
+      }
+      lines.push('', `  ${DIM}Try \`omg tool install ruff\` or \`omg tool search\`${RESET}`);
+      return { text: lines.join('\n') };
+    }
+    if (sub === 'search') {
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Available Managed Tools${RESET}`,
+          ...Object.entries(MANAGED_TOOLS).map(
+            ([name, meta]) =>
+              `  ${BOLD_WHITE}${name.padEnd(10)}${RESET} ${GREEN}${meta.version.padEnd(8)}${RESET} ${DIM}${meta.ecosystem} — ${meta.description}${RESET}`
+          ),
+        ].join('\n'),
+      };
+    }
+    if (sub === 'install') {
+      const name = args[1] ?? '';
+      const meta = MANAGED_TOOLS[name];
+      if (!meta) {
+        return {
+          text: `  ${YELLOW}⚠${RESET} Unknown tool '${name}'. Available: ${Object.keys(MANAGED_TOOLS).join(', ')}`,
+        };
+      }
+      if (this.#tools.has(name)) {
+        return {
+          text: `  ${BOLD_GREEN}✓${RESET} ${BOLD_WHITE}${name}${RESET} ${meta.version} is already installed.`,
+        };
+      }
+      this.#tools.add(name);
+      this.#recordEvent('tool.install', `${name}@${meta.version} (${meta.check})`);
+      return {
+        text: [
+          `  ${BLUE}→${RESET} Installing ${BOLD_WHITE}${name}${RESET} ${meta.version} (${meta.ecosystem})...`,
+          `  ${BOLD_GREEN}✓${RESET} Verified ${meta.check}`,
+          `  ${BOLD_GREEN}✓${RESET} Installed receipt written · ready on PATH`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'remove') {
+      const name = args[1] ?? '';
+      if (!this.#tools.delete(name)) {
+        return { text: `  ${YELLOW}⚠${RESET} Tool '${name}' is not installed.` };
+      }
+      this.#recordEvent('tool.remove', name);
+      return {
+        text: `  ${BOLD_GREEN}✓${RESET} Removed managed tool ${BOLD_WHITE}${name}${RESET}.`,
+      };
+    }
+    return { text: `${DIM}Usage: omg tool <list|search|install|remove>${RESET}` };
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handleHook(args) {
+    const shell = args[0] ?? 'zsh';
+    if (shell === 'zsh') {
+      return {
+        text: `${DIM}# Add to ~/.zshrc (zero shims — direct PATH)${RESET}\neval "$(omg hook zsh)"`,
+      };
+    }
+    if (shell === 'bash') {
+      return {
+        text: `${DIM}# Add to ~/.bashrc (zero shims — direct PATH)${RESET}\neval "$(omg hook bash)"`,
+      };
+    }
+    if (shell === 'fish') {
+      return {
+        text: `${DIM}# Add to ~/.config/fish/config.fish (zero shims — direct PATH)${RESET}\nomg hook fish | source`,
+      };
+    }
+    return {
+      text: `${BOLD_RED}✗${RESET} Unsupported shell '${shell}'. Supported: zsh, bash, fish.`,
+    };
+  }
+
+  /** @param {string[]} args @returns {TerminalOutput} */
+  #handlePrivacy(args) {
+    const sub = args[0] ?? 'status';
+    if (sub === 'status') {
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Privacy Status${RESET}`,
+          `  ${BOLD_GREEN}✓${RESET} Runtime telemetry: ${BOLD_WHITE}disabled${RESET} (opt-in only)`,
+          `  ${BOLD_GREEN}✓${RESET} Account required: ${BOLD_WHITE}no${RESET}`,
+        ].join('\n'),
+      };
+    }
+    return { text: `${DIM}Usage: omg privacy status${RESET}` };
+  }
+
+  /** @returns {string} */
+  #daemonStatus() {
+    return [
+      `  ${BAR}│${RESET} ${BOLD_BLUE}omgd Daemon Status${RESET}`,
+      `  ${BOLD_GREEN}●${RESET} Running on unix:///run/user/1000/omgd.sock`,
+      `  ${DIM_WHITE}  Advisory cache${RESET}: Arch Security Tracker + OSV ${GREEN}(current · 4m ago)${RESET}`,
+      `  ${DIM_WHITE}    IPC requests${RESET}: ${this.#commandsRun} served · 0 errors`,
+    ].join('\n');
+  }
+
+  /** @returns {string} */
+  #allCommands() {
+    return [
+      `${OMG_BADGE} OMG ${RESET} ${BOLD}All Interactive Commands${RESET}`,
+      '',
+      `  ${BOLD_CYAN}Packages${RESET}     search, install, remove, info, update, outdated, why, size, explicit, clean`,
+      `  ${BOLD_CYAN}Runtimes${RESET}     use, list, which ${DIM}(node, python, rust, go, bun, deno, zig, ruby, java, php, swift, dotnet, erlang)${RESET}`,
+      `  ${BOLD_CYAN}Security${RESET}     audit [scan|sbom|secrets|policy|licenses|log|verify|eol], doctor, status`,
+      `  ${BOLD_CYAN}Environment${RESET}  env [check|capture], diff, snapshot [create|list|restore|delete], history`,
+      `  ${BOLD_CYAN}Workflow${RESET}     run [test|build|lint], tool [list|search|install|remove], config, hook, privacy, daemon-status`,
+    ].join('\n');
+  }
+
+  /** @param {string} verb @returns {string | null} */
+  #suggestVerb(verb) {
+    if (verb.length < 2) return null;
+    const lower = verb.toLowerCase();
+    for (const candidate of KNOWN_VERBS) {
+      if (candidate.startsWith(lower) || lower.startsWith(candidate)) return candidate;
+      let diff = Math.abs(candidate.length - lower.length);
+      if (diff > 2) continue;
+      const len = Math.min(candidate.length, lower.length);
+      for (let i = 0; i < len; i++) {
+        if (candidate[i] !== lower[i]) diff++;
+      }
+      if (diff <= 2) return candidate;
+    }
+    return null;
   }
 }
