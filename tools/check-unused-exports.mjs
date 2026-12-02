@@ -5,14 +5,8 @@ import { posix } from 'node:path';
 const workspaceRoot = new URL('../', import.meta.url);
 const requireFromSite = createRequire(new URL('../site/package.json', import.meta.url));
 const ts = requireFromSite('typescript');
-const productionRoots = ['shared', 'site/src', 'workers/api/src', 'workers/cve/src'];
-const consumerRoots = [
-  ...productionRoots,
-  'site/e2e',
-  'site/tools',
-  'workers/api/tests',
-  'workers/cve/test',
-];
+const productionRoots = ['shared', 'site/src', 'workers/api/src'];
+const consumerRoots = [...productionRoots, 'site/e2e', 'site/tools', 'workers/api/tests'];
 const consumerEntryFiles = [
   'site/alchemy.run.ts',
   'site/worker.js',
@@ -20,12 +14,7 @@ const consumerEntryFiles = [
 ];
 const sourceExtensions = ['.js', '.mjs', '.svelte', '.ts'];
 const sourceExtensionSet = new Set(sourceExtensions);
-const frameworkEntries = new Set([
-  'site/src/hooks.server.ts',
-  'workers/api/src/worker.ts',
-  'workers/cve/src/index.ts',
-  'workers/cve/src/enrichment-worker.ts',
-]);
+const frameworkEntries = new Set(['site/src/hooks.server.ts', 'workers/api/src/worker.ts']);
 
 async function sourceFiles(directory) {
   const entries = await readdir(new URL(`${directory}/`, workspaceRoot), { withFileTypes: true });
