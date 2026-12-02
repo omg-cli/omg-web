@@ -150,11 +150,7 @@
       "href": "/docs/containers/",
       "metadataPath": "src/routes/docs/containers/+page.md",
       "documentationPath": "docs/containers.md",
-      "implementationPaths": [
-        "src/cli/container.rs",
-        "src/core/container.rs",
-        "src/cli/args.rs"
-      ]
+      "implementationPaths": ["src/cli/container.rs", "src/core/container.rs", "src/cli/args.rs"]
     },
     {
       "href": "/docs/daemon/",
@@ -205,11 +201,7 @@
       "href": "/docs/shell/",
       "metadataPath": "src/routes/docs/shell/+page.md",
       "documentationPath": "docs/shell-integration.md",
-      "implementationPaths": [
-        "src/hooks/mod.rs",
-        "src/hooks/completions.rs",
-        "src/cli/args.rs"
-      ]
+      "implementationPaths": ["src/hooks/mod.rs", "src/hooks/completions.rs", "src/cli/args.rs"]
     },
     {
       "href": "/docs/tasks/",
@@ -225,11 +217,7 @@
       "href": "/docs/tools/",
       "metadataPath": "src/routes/docs/tools/+page.md",
       "documentationPath": "docs/cli.md",
-      "implementationPaths": [
-        "src/cli/tool.rs",
-        "src/cli/args.rs",
-        "src/core/paths.rs"
-      ]
+      "implementationPaths": ["src/cli/tool.rs", "src/cli/args.rs", "src/core/paths.rs"]
     },
     {
       "href": "/docs/updates/",
