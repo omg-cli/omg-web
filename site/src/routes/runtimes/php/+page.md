@@ -4,12 +4,12 @@ description: 'Install PHP prebuilts on Debian/Ubuntu, understand rolling minor-c
 navLabel: 'PHP'
 section: Runtimes
 order: 107
-release: v0.1.224
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/runtimes/php.rs
   - src/runtimes/common.rs
@@ -19,7 +19,7 @@ implementation:
 
 ## Understand the rolling-channel contract
 
-OMG v0.1.224 installs PHP prebuilts from `shivammathur/php-builder` GitHub releases. Each upstream `major.minor` tag is a rolling channel; rebuilt assets can replace the previous patch within that channel.
+OMG v0.2.0 installs PHP prebuilts from `shivammathur/php-builder` GitHub releases. Each upstream `major.minor` tag is a rolling channel; rebuilt assets can replace the previous patch within that channel.
 
 Use a channel such as `8.3`, not an exact patch such as `8.3.1`. The managed directory records the channel, while `php -v` reports the actual interpreter build. A channel pin does not provide immutable patch-level reproducibility.
 
@@ -97,4 +97,4 @@ Checksums verify the current rolling asset metadata without freezing the channel
 
 Read [runtime management](/docs/runtimes/), [configuration](/docs/configuration/), and [project tasks](/docs/tasks/).
 
-Source: [PHP rolling-channel provider](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/runtimes/php.rs), [runtime command dispatch](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/cli/runtimes.rs), and [pin detection](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/hooks/mod.rs).
+Source: [PHP rolling-channel provider](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/runtimes/php.rs), [runtime command dispatch](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/cli/runtimes.rs), and [pin detection](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/hooks/mod.rs).

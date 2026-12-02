@@ -4,12 +4,12 @@ description: 'Install Zig from the official release index, verify SHA-256 downlo
 navLabel: 'Zig'
 section: Runtimes
 order: 104
-release: v0.1.224
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/runtimes/zig.rs
   - src/runtimes/common.rs
@@ -19,7 +19,7 @@ implementation:
 
 ## Choose a Zig toolchain
 
-OMG v0.1.224 downloads Zig toolchains from the official `ziglang.org/download/index.json` release index. The index supplies each target's archive URL and SHA-256 digest.
+OMG v0.2.0 downloads Zig toolchains from the official `ziglang.org/download/index.json` release index. The index supplies each target's archive URL and SHA-256 digest.
 
 The provider maps Linux and macOS on x86_64 and aarch64. Each requested version must still contain the matching target entry. OMG's published CLI binaries support Linux x86_64 and Apple Silicon macOS; the provider map does not create additional OMG release targets. Native Windows is unsupported, while WSL uses a supported Linux guest.
 
@@ -102,4 +102,4 @@ omg config get data_dir
 
 Read [runtime management](/docs/runtimes/), [configuration](/docs/configuration/), and [project tasks](/docs/tasks/).
 
-Source: [Zig provider](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/runtimes/zig.rs), [runtime CLI](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/cli/runtimes.rs), and [pin detection](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/hooks/mod.rs).
+Source: [Zig provider](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/runtimes/zig.rs), [runtime CLI](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/cli/runtimes.rs), and [pin detection](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/hooks/mod.rs).

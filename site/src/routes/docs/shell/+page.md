@@ -4,12 +4,12 @@ description: Add Bash, Zsh, or Fish hooks, inspect project pin precedence, insta
 navLabel: Shell integration
 section: Guides
 order: 30
-release: v0.1.224
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/shell-integration.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/hooks/mod.rs
   - src/hooks/completions.rs

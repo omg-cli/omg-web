@@ -30,7 +30,7 @@ export const architectureTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'Current Linux and macOS release archives include both binaries. Archives from v0.1.222 and earlier omit omgd on non-Arch targets. The CLI talks to the daemon over a Unix socket when omgd is running. Bash and Zsh hooks provide prompt count helpers that read the fixed-size omg.status snapshot beside the socket. The v0.1.224 CLI also provides omg ec, omg tc, omg oc, and omg uc with daemon and backend fallbacks.',
+            'Current Linux and macOS release archives include both binaries. Archives from v0.1.222 and earlier omit omgd on non-Arch targets. The CLI talks to the daemon over a Unix socket when omgd is running. Bash and Zsh hooks provide prompt count helpers that read the fixed-size omg.status snapshot beside the socket. The v0.2.0 CLI also provides omg ec, omg tc, omg oc, and omg uc with daemon and backend fallbacks.',
           ],
         },
       ],
@@ -254,7 +254,7 @@ export const architectureTopic: DocsTopic = {
               text: 'omg audit slsa verifies a Sigstore hashedrekord artifact signature and Rekor signed entry timestamp. It does not verify a Merkle inclusion proof or establish build provenance.',
             },
             {
-              text: 'In v0.1.224, omg audit prefers omgd and can fall back to a direct scan. Arch and Fedora use native advisory paths; Debian and Ubuntu use OSV.',
+              text: 'In v0.2.0 (public beta), omg audit prefers omgd and can fall back to a direct scan. Package admission uses batch POST /v2/packages/assess/local (with policy_verdict and OSV fallback), Arch and Fedora keep native advisory paths, and Debian, Ubuntu, and Homebrew installs enforce PackageReview.',
             },
             {
               text: 'Arch installs and updates check policy.toml against prepared transactions. Native APT, DNF, and Homebrew mutations refuse explicit policy.',

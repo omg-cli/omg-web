@@ -171,9 +171,9 @@ test.describe('Svelte public surfaces', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/docs/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('link', { name: 'release v0.1.224' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'release v0.2.0' })).toHaveAttribute(
       'href',
-      'https://github.com/omg-cli/omg/releases/tag/v0.1.224'
+      'https://github.com/omg-cli/omg/releases/tag/v0.2.0'
     );
     await page.getByRole('link', { name: 'Browse project updates' }).click();
     await expect(page).toHaveURL(/\/updates\/$/);
