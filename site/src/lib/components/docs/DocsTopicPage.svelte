@@ -76,7 +76,7 @@
         <h1>{topic.title}</h1>
         <p class="topic-summary">{topic.summary}</p>
         <p class="applicability">
-          <span>v0.1.224</span>
+          <span>v0.2.0</span>
           <span aria-hidden="true">&middot;</span>
           <span
             >reviewed <time datetime={topic.source.reviewedAt}>{topic.source.reviewedAt}</time

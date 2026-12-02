@@ -3,7 +3,7 @@ import { SITE_ORIGIN } from '../../../../shared/public-site';
 import { documentationEntries } from './documentation.server';
 
 const RELEASE_SOURCE =
-  'https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/';
+  'https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/';
 const runtimeNames = [
   'node',
   'bun',
@@ -58,7 +58,7 @@ describe('assembled documentation catalog and agent exports', () => {
     expect(entries).toHaveLength(43);
     expect(entries.filter(entry => entry.category === 'Handbook')).toHaveLength(8);
     expect(entries.filter(entry => entry.category === 'Runtime guides')).toHaveLength(14);
-    expect(entries.filter(entry => entry.release === 'v0.1.224')).toHaveLength(26);
+    expect(entries.filter(entry => entry.release === 'v0.2.0')).toHaveLength(26);
     for (const runtime of runtimeNames) {
       expect(await documentAt(`/runtimes/${runtime}/`)).toMatchObject({
         category: 'Runtime guides',
@@ -67,7 +67,7 @@ describe('assembled documentation catalog and agent exports', () => {
     }
     for (const name of [...handbookNames, ...operationalNames]) {
       const document = await documentAt(`/docs/${name}/`);
-      expect(document.release).toBe('v0.1.224');
+      expect(document.release).toBe('v0.2.0');
       expect(document.sections.length).toBeGreaterThan(0);
     }
     expect(await documentAt('/guides/task-runner/')).toBeDefined();
@@ -97,9 +97,9 @@ describe('assembled documentation catalog and agent exports', () => {
     const released = (await documentationEntries()).filter(entry => entry.release !== null);
     expect(released.length).toBeGreaterThan(0);
     for (const entry of released) {
-      expect(entry.release).toBe('v0.1.224');
-      expect(entry.updated).toBe('2026-11-11');
-      expect(entry.markdown).toContain('Release baseline: v0.1.224');
+      expect(entry.release).toBe('v0.2.0');
+      expect(entry.updated).toBe('2026-12-01');
+      expect(entry.markdown).toContain('Release baseline: v0.2.0');
       expect(entry.sources.length).toBeGreaterThan(0);
       for (const source of entry.sources) {
         expect(source.href.startsWith(RELEASE_SOURCE)).toBe(true);
@@ -110,7 +110,7 @@ describe('assembled documentation catalog and agent exports', () => {
 
   it('preserves paragraphs, commands, tables, diagrams, steps, bullets, and notes', async () => {
     const cli = await markdownAt('/docs/cli/');
-    expect(cli).toContain('This reference targets v0.1.224.');
+    expect(cli).toContain('This reference targets v0.2.0.');
     expect(cli).toContain('```sh\nomg --help\nomg --all-commands --help');
     expect(cli).toContain('| Option | Effect |');
     expect(cli).toContain('| --all-commands | Include advanced commands in top-level help |');
@@ -145,7 +145,7 @@ describe('assembled documentation catalog and agent exports', () => {
   it('describes shipped APT 7 archives and daemon-free audit rather than future features', async () => {
     const installation = await markdownAt('/docs/installation/');
     expect(installation).toContain('Debian 13 and Ubuntu 26.04 use the APT 7');
-    expect(installation).toContain('`debian-trixie` release pair, published in v0.1.224');
+    expect(installation).toContain('`debian-trixie` release pair, published in v0.2.0');
     expect(installation).not.toContain('installation cannot complete there');
     const security = await markdownAt('/docs/security/');
     expect(security).toContain('falls back to direct package-backend scanning');
@@ -181,8 +181,8 @@ describe('assembled documentation catalog and agent exports', () => {
 
   it('keeps automation and recovery caveats visible in agent-readable exports', async () => {
     const cli = await markdownAt('/docs/cli/');
-    expect(cli).toContain('Exit status and automation contracts in v0.1.224');
-    expect(cli).toContain('v0.1.224 can report validation issues and still exit successfully');
+    expect(cli).toContain('Exit status and automation contracts in v0.2.0');
+    expect(cli).toContain('v0.2.0 can report validation issues and still exit successfully');
     expect(cli).toContain('omg env export --source-target <platform>');
     expect(cli).toContain('omg env plan --target <platform>');
     expect(cli).toContain('omg ec / tc / oc / uc');

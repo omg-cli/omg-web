@@ -19,7 +19,7 @@ export const cliTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'This reference targets v0.1.224. The CLI has one parser for package operations, runtime managers, project tasks, environment records, and team or enterprise workflows. `omg --help` shows the public command list. Add `--all-commands` to include advanced commands, and add `--help` after any command or subcommand for its exact arguments.',
+            'This reference targets v0.2.0. The CLI has one parser for package operations, runtime managers, project tasks, environment records, and team or enterprise workflows. `omg --help` shows the public command list. Add `--all-commands` to include advanced commands, and add `--help` after any command or subcommand for its exact arguments.',
             'Package commands use the native backend of the host: ALPM and the AUR on Arch, APT on Debian or Ubuntu, DNF and RPM on Fedora, and Homebrew on Apple Silicon macOS. Native Windows has no backend; use OMG inside WSL so the Linux guest supplies the backend. Runtime and audit coverage still varies by provider and platform.',
             '`omg completions` supports Bash, Zsh, Fish, PowerShell (`pwsh`), and Elvish. The directory-change PATH hook currently emits Bash, Zsh, and Fish scripts; PowerShell and Elvish are completion-only values and return an unsupported-shell error when passed to `omg hook`.',
           ],
@@ -83,7 +83,7 @@ export const cliTopic: DocsTopic = {
         },
         {
           kind: 'table',
-          title: 'Exit status and automation contracts in v0.1.224',
+          title: 'Exit status and automation contracts in v0.2.0',
           columns: ['Command or option', 'What an agent or CI job can rely on'],
           rows: [
             [
@@ -100,7 +100,7 @@ export const cliTopic: DocsTopic = {
             ],
             [
               'omg config validate',
-              'Read its output: v0.1.224 can report validation issues and still exit successfully',
+              'Read its output: v0.2.0 can report validation issues and still exit successfully',
             ],
             [
               '--json',
@@ -209,7 +209,7 @@ export const cliTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'warning',
-          text: 'Package operations are backend-specific. AUR recipes execute community build code, and rollback depends on the backend, cached archives, or reachable source history. Keep the native package manager available for recovery. The Bash and Zsh hooks provide omg-ec, omg-tc, omg-oc, and omg-uc count helpers. The v0.1.224 CLI also provides omg ec, omg tc, omg oc, and omg uc.',
+          text: 'Package operations are backend-specific. AUR recipes execute community build code, and rollback depends on the backend, cached archives, or reachable source history. Keep the native package manager available for recovery. The Bash and Zsh hooks provide omg-ec, omg-tc, omg-oc, and omg-uc count helpers. The v0.2.0 CLI also provides omg ec, omg tc, omg oc, and omg uc.',
         },
       ],
     },
@@ -395,7 +395,7 @@ export const cliTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'info',
-          text: 'These audit options ship in v0.1.224. A failure to collect required inventory or advisories is an error, not an empty successful scan. An inventory-only SBOM marks advisory matching as skipped; it is not a vulnerability verdict.',
+          text: 'These audit options ship in v0.2.0. A failure to collect required inventory or advisories is an error, not an empty successful scan. An inventory-only SBOM marks advisory matching as skipped; it is not a vulnerability verdict.',
         },
       ],
     },

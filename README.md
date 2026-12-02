@@ -12,7 +12,7 @@ Licensed under the [MIT License](LICENSE).
 
 ## Documentation development
 
-The site uses SveltePress for Markdown guides alongside its typed handbook. See [the platform decision](docs/decisions/2026-11-11-documentation-platform.md) for architecture and [documentation maintenance](docs/operations/documentation-maintenance.md) for source review, validation and publishing checks.
+The site targets **OMG v0.2.0 (public beta)** and uses SveltePress for Markdown guides alongside its typed handbook. AI-friendly endpoints are served at `/llms.txt`, `/llms-full.txt`, `/docs/manifest.json`, and `/mcp`. See [the platform decision](docs/decisions/2026-11-11-documentation-platform.md) for architecture and [documentation maintenance](docs/operations/documentation-maintenance.md) for source review, validation and publishing checks.
 
 ## Related Repository
 

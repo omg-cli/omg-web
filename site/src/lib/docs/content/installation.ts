@@ -61,7 +61,7 @@ export const installationTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'info',
-          text: 'Native Windows is not supported. Run the installer inside a supported WSL2 Linux guest so OMG uses its package backend. The v0.1.224 release publishes APT 6 archives for Debian 12 and Ubuntu 24.04, plus an APT 7 debian-trixie archive for Debian 13 and Ubuntu 26.04.',
+          text: 'Native Windows is not supported. Run the installer inside a supported WSL2 Linux guest so OMG uses its package backend. The v0.2.0 release publishes APT 6 archives for Debian 12 and Ubuntu 24.04, plus an APT 7 debian-trixie archive for Debian 13 and Ubuntu 26.04.',
         },
       ],
     },
@@ -91,7 +91,7 @@ export const installationTopic: DocsTopic = {
           kind: 'paragraphs',
           paragraphs: [
             'Release binaries support x86_64 Linux and Apple Silicon macOS. Linux archives are backend-specific for Arch, Debian/Ubuntu, and Fedora. Intel macOS, Linux ARM64, 32-bit x86, ARMv7 release installs, and native Windows are unsupported. The installer maps RHEL/CentOS-family identification to the Fedora artifact as a best-effort fallback, but Fedora evidence does not establish RHEL compatibility. The supported installation channels are the universal installer and GitHub release downloads.',
-            'Debian 12 and Ubuntu 24.04 use the APT 6 archives. Debian 13 and Ubuntu 26.04 use the APT 7 `debian-trixie` release pair, published in v0.1.224. The installer checks the native APT library ABI; do not substitute an archive built for a different ABI. Published assets establish availability, not execution verification on every host configuration.',
+            'Debian 12 and Ubuntu 24.04 use the APT 6 archives. Debian 13 and Ubuntu 26.04 use the APT 7 `debian-trixie` release pair, published in v0.2.0. The installer checks the native APT library ABI; do not substitute an archive built for a different ABI. Published assets establish availability, not execution verification on every host configuration.',
           ],
         },
         {
@@ -169,7 +169,7 @@ export const installationTopic: DocsTopic = {
           rows: [
             ['OMG_NO_TELEMETRY=1', 'Skip the telemetry consent prompt and keep telemetry disabled'],
             ['OMG_SKIP_SHELL=1', 'Skip shell integration setup'],
-            ['OMG_VERSION=v0.1.224', 'Install a specific release'],
+            ['OMG_VERSION=v0.2.0', 'Install a specific release'],
             ['INSTALL_DIR=~/.omg/bin', 'Install to a custom directory'],
           ],
         },
@@ -254,7 +254,7 @@ export const installationTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'Release archives pair `omg` with `omgd` on supported Linux and macOS targets. Restart a running daemon after `omg self-update` so it loads the new binary. In v0.1.224, vulnerability audits can use the direct package backend when no daemon is available. Metrics still need daemon support.',
+            'Release archives pair `omg` with `omgd` on supported Linux and macOS targets. Restart a running daemon after `omg self-update` so it loads the new binary. In v0.2.0, vulnerability audits can use the direct package backend when no daemon is available. Metrics still need daemon support.',
           ],
         },
       ],

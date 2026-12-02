@@ -37,7 +37,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'In v0.1.224, omg audit scan prefers a running omgd and falls back to direct package-backend scanning when the daemon is unavailable. It uses Arch Linux advisories on Arch, native DNF advisories on Fedora, and OSV on Debian and Ubuntu. Effective Homebrew finding coverage has not been verified. A scan with no findings is not proof that every package is safe. Findings are reported without failing by default; use omg audit scan --fail-on-findings for a nonzero exit when vulnerabilities are found.',
+            'In v0.2.0 (public beta), omg audit scan prefers a running omgd and falls back to direct package-backend scanning when the daemon is unavailable. Package admission and advisory scans use the batch POST /v2/packages/assess/local endpoint (up to 32 coordinates per batch, with Cache-Control: no-cache on admission) returning deterministic policy_verdict values (reject_malware, reject_exploited, warn_vulnerable, warn_partial, allow) alongside zero-day, CISA KEV, EUVD, and EPSS signals, with automatic OSV fallback. Debian and Ubuntu installs simulate full transitive changes via apt-get -s before PackageReview, and macOS Homebrew installs screen DistributionPackage coordinates through PackageReview. A scan with no findings is not proof that every package is safe. Findings are reported without failing by default; use omg audit scan --fail-on-findings for a nonzero exit when vulnerabilities are found.',
           ],
         },
         {
@@ -112,7 +112,7 @@ export const securityTopic: DocsTopic = {
             'Runtime installers and self-update compare downloaded bytes with the expected SHA-256 digest when that digest is available.',
             'AUR key preparation invokes gpg to inspect and import keys required by a build.',
             'omg audit slsa verifies a Sigstore hashedrekord artifact signature and Rekor signed entry timestamp (SET) against the pinned log key. It does not independently verify a Merkle inclusion proof or checkpoint.',
-            'Supply an independently trusted publisher email or OIDC URI with `--certificate-identity`. The v0.1.224 parser requires this option; choosing an identity from the untrusted artifact itself does not establish trust.',
+            'Supply an independently trusted publisher email or OIDC URI with `--certificate-identity`. The v0.2.0 parser requires this option; choosing an identity from the untrusted artifact itself does not establish trust.',
             'The current hashedrekord check does not establish build provenance or assign a SLSA level. It is a standalone audit and does not gate installation.',
           ],
         },
@@ -159,7 +159,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'In v0.1.224, the CLI writes a CycloneDX 1.5 system-package SBOM on Arch, Debian, Ubuntu, and Fedora when inventory and advisory data are available; Homebrew is unsupported. The SBOM contains installed package identities and matched findings, not application dependency graphs. An inventory or advisory failure stops default generation. If the installed inventory changes during collection, generation also fails rather than combining inconsistent snapshots.',
+            'In v0.2.0, the CLI writes a CycloneDX 1.5 system-package SBOM on Arch, Debian, Ubuntu, and Fedora when inventory and advisory data are available; Homebrew is unsupported. The SBOM contains installed package identities and matched findings, not application dependency graphs. An inventory or advisory failure stops default generation. If the installed inventory changes during collection, generation also fails rather than combining inconsistent snapshots.',
           ],
         },
         {
@@ -170,7 +170,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'info',
-          text: 'Use omg audit sbom --inventory-only -o inventory.json when you need package inventory without advisory matching. v0.1.224 labels that omission in the SBOM; the result cannot be read as a clean vulnerability scan. Inventory failures still stop generation. The default command requires advisory matching.',
+          text: 'Use omg audit sbom --inventory-only -o inventory.json when you need package inventory without advisory matching. v0.2.0 labels that omission in the SBOM; the result cannot be read as a clean vulnerability scan. Inventory failures still stop generation. The default command requires advisory matching.',
         },
       ],
     },
@@ -190,7 +190,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'The installed-package license report and automatic vulnerability fix require the Arch backend. On Debian, Ubuntu, Fedora, and macOS they return an unsupported-backend error. In v0.1.224, --check-policy evaluates the complete installed Arch inventory and exits nonzero on violations, even when --filter narrows the displayed report. A successful check only establishes that the configured local license restrictions were satisfied. omg audit fix upgrades affected Arch packages when updates are available; review the dry run first.',
+            'The installed-package license report and automatic vulnerability fix require the Arch backend. On Debian, Ubuntu, Fedora, and macOS they return an unsupported-backend error. In v0.2.0, --check-policy evaluates the complete installed Arch inventory and exits nonzero on violations, even when --filter narrows the displayed report. A successful check only establishes that the configured local license restrictions were satisfied. omg audit fix upgrades affected Arch packages when updates are available; review the dry run first.',
           ],
         },
         {

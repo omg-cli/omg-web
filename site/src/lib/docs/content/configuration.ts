@@ -138,8 +138,8 @@ export const configurationTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'The TOML telemetry key is telemetry_enabled, while config get and config set use telemetry.enabled. In v0.1.224, writable CLI keys are telemetry.enabled, aur.build_concurrency, aur.enable_ccache, aur.enable_sccache, aur.secure_makepkg, and aur.makeflags. The data_dir and socket keys are read-only. Edit the file printed by omg config path for other supported TOML settings.',
-            'Inspect validation output: v0.1.224 can print configuration issues and still return exit status 0. Do not use that status alone as a CI policy gate. Unknown current-schema keys and invalid values can also fail settings loading in commands that consume them. Configuration files larger than 1 MiB are rejected.',
+            'The TOML telemetry key is telemetry_enabled, while config get and config set use telemetry.enabled. In v0.2.0, writable CLI keys are telemetry.enabled, aur.build_concurrency, aur.enable_ccache, aur.enable_sccache, aur.secure_makepkg, and aur.makeflags. The data_dir and socket keys are read-only. Edit the file printed by omg config path for other supported TOML settings.',
+            'Inspect validation output: v0.2.0 can print configuration issues and still return exit status 0. Do not use that status alone as a CI policy gate. Unknown current-schema keys and invalid values can also fail settings loading in commands that consume them. Configuration files larger than 1 MiB are rejected.',
           ],
         },
       ],
@@ -266,7 +266,7 @@ export const configurationTopic: DocsTopic = {
             ],
             ['OMG_SKIP_SHELL=1', 'Installer-only control to skip shell integration'],
             [
-              'OMG_VERSION=v0.1.224',
+              'OMG_VERSION=v0.2.0',
               'Installer-only release selection; unset defaults to its latest release marker',
             ],
             [

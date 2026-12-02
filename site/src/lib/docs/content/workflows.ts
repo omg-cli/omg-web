@@ -150,7 +150,7 @@ export const workflowsTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'In v0.1.224, SBOM generation supports Arch, Debian, Ubuntu, and Fedora when inventory and advisory data are available, and vulnerability scans can run without a daemon. Ordinary scans report findings; use omg audit scan --fail-on-findings when CI must fail on vulnerabilities. Inventory-only SBOMs explicitly omit advisory matching and are not clean scan results. The secret scan covers your project directory. audit verify checks the retained log for local consistency; filesystem access can still delete, truncate, or rewrite it. Review the results before changing packages.',
+            'In v0.2.0, SBOM generation supports Arch, Debian, Ubuntu, and Fedora when inventory and advisory data are available, and vulnerability scans can run without a daemon. Ordinary scans report findings; use omg audit scan --fail-on-findings when CI must fail on vulnerabilities. Inventory-only SBOMs explicitly omit advisory matching and are not clean scan results. The secret scan covers your project directory. audit verify checks the retained log for local consistency; filesystem access can still delete, truncate, or rewrite it. Review the results before changing packages.',
           ],
         },
       ],

@@ -4,12 +4,12 @@ description: Search, preview, install, update, remove, and clean system packages
 navLabel: Packages
 section: Guides
 order: 20
-release: v0.1.224
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/packages.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/cli/args.rs
   - src/cli/packages/mod.rs
@@ -37,7 +37,7 @@ The `debian-pure` build feature supports index and test work. It refuses live De
 omg search ripgrep
 ```
 
-The first three matches in the recorded Arch Linux session on OMG v0.1.224 were:
+The first three matches in the recorded Arch Linux session on OMG v0.2.0 were:
 
 ```text
   ripgrep 15.2.0-1  ℹ Official
