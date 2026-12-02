@@ -29,6 +29,10 @@
     color: var(--ink-muted);
     font-size: 0.8125rem;
     cursor: pointer;
+    transition:
+      color 0.14s ease,
+      border-color 0.14s ease,
+      background-color 0.14s ease;
   }
   :global(:root[data-theme]) .theme-toggle {
     visibility: visible;

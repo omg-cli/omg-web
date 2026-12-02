@@ -27,6 +27,7 @@ export const recordDetails = Schema.Struct({
     ...revision.fields,
     payload_sha256: Schema.String.pipe(Schema.pattern(/^[0-9a-f]{64}$/u)),
   }),
+  payload_json: Schema.optional(Schema.String),
   kev: Schema.NullOr(
     Schema.Struct({
       cveID: Schema.String.pipe(Schema.pattern(cveId)),

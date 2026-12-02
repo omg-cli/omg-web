@@ -62,3 +62,32 @@ test('intake publication reports the queue error even when body cleanup fails', 
     /Could not queue advisory dashboard update/u
   );
 });
+
+test('redirects legacy cve.getomg.dev requests to security.getomg.dev with 301', async () => {
+  const environment = {
+    ASSETS: { fetch: async () => new Response(null) },
+    ADVISORY_STREAM: {
+      getByName: () => ({ fetch: async () => new Response(null) }),
+    },
+  };
+  const context = { waitUntil() {} };
+
+  const redirected = await worker.fetch(
+    new Request('https://cve.getomg.dev/cves/CVE-2026-12345?from=bookmark'),
+    environment,
+    context
+  );
+  assert.equal(redirected.status, 301);
+  assert.equal(
+    redirected.headers.get('Location'),
+    'https://security.getomg.dev/cves/CVE-2026-12345?from=bookmark'
+  );
+
+  const robots = await worker.fetch(
+    new Request('https://security.getomg.dev/robots.txt'),
+    environment,
+    context
+  );
+  assert.equal(robots.status, 200);
+  assert.ok((await robots.text()).includes('Disallow: /api/'));
+});

@@ -21,13 +21,14 @@ interface ScheduledTask {
 
 export async function runScheduledJobs(
   db: D1Database,
-  controller: ScheduledController
+  controller: ScheduledController,
+  backend: 'postgres' | 'd1'
 ): Promise<void> {
   const tasks: ScheduledTask[] = [
     { name: 'stripe_inbox.health', run: () => checkStripeInboxHealth(db) },
     {
       name: 'docs_analytics.aggregate',
-      run: () => refreshDocsAnalyticsAggregates(db, controller.scheduledTime),
+      run: () => refreshDocsAnalyticsAggregates(db, controller.scheduledTime, backend),
     },
   ];
   if (controller.cron === '0 2 * * *') {

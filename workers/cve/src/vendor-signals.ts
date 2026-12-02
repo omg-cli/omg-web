@@ -3,7 +3,7 @@ import { cveId } from './advisories.ts';
 import { discardResponseBody, readLimitedText } from './sources.ts';
 
 export const chromeProvider = 'Chrome Releases';
-export const chromeSite = 'https://chromereleases.googleblog.com/';
+const chromeSite = 'https://chromereleases.googleblog.com/';
 const chromeFeed = new URL(
   'feeds/posts/default/-/Desktop%20Update/Stable%20updates?alt=json&max-results=15',
   chromeSite

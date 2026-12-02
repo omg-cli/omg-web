@@ -1,5 +1,5 @@
 import { Schema } from 'effect';
-import { SITE_HOSTNAME } from '../../../shared/public-site.ts';
+import { SECURITY_ORIGIN, SITE_HOSTNAME } from '../../../shared/public-site.ts';
 import { applySecurityHeaders } from '../../../shared/security-headers.ts';
 import {
   advisoryOrigin,
@@ -20,7 +20,17 @@ import {
   type EvidenceBinding,
   type TailEvent,
 } from './stream.ts';
-import { archive, detail, home, message, renderLive } from './views.ts';
+import { normalizeSearchQuery, packageDetailResponse, searchResponse } from './search.ts';
+import {
+  archive,
+  detail,
+  home,
+  message,
+  packageView,
+  renderLive,
+  searchResultsPage,
+  type DashboardTab,
+} from './views.ts';
 import { exploitationReport, type ExploitationReport } from './zero-days.ts';
 
 export { AdvisoryStream } from './stream.ts';
@@ -39,21 +49,27 @@ interface DashboardContext {
 
 declare const caches: CacheStorage;
 
-const assetPaths = new Set([
-  '/dashboard.css',
-  '/dashboard.js',
-  '/logo.svg',
-  '/archivo.woff2',
-  '/plex-mono.woff2',
-]);
+const fontPaths = new Set(['/archivo.woff2', '/plex-mono.woff2']);
+const assetPaths = new Set(['/dashboard.css', '/dashboard.js', '/logo.svg', ...fontPaths]);
 const notFound = 404;
+const robotsTxt = [
+  'User-agent: *',
+  'Allow: /',
+  'Disallow: /api/',
+  'Disallow: /live',
+  'Disallow: /lookup',
+  '',
+].join('\n');
 
 function respond(body: BodyInit | null, status = 200, headers = new Headers()) {
   applySecurityHeaders(headers);
   const policy = headers.get('Content-Security-Policy') ?? '';
   headers.set(
     'Content-Security-Policy',
-    policy.replace("connect-src 'self'", `connect-src 'self' wss://cve.${SITE_HOSTNAME}`)
+    policy.replace(
+      "connect-src 'self'",
+      `connect-src 'self' wss://security.${SITE_HOSTNAME} wss://cve.${SITE_HOSTNAME}`
+    )
   );
   headers.set('Cache-Control', 'no-store');
   return new Response(body, { status, headers });
@@ -114,11 +130,15 @@ async function readEvidence(
   return { zeroDay: snapshot?.zeroDays.entries.find(item => item.id === id) ?? null, vendor: [] };
 }
 
-async function dashboard(environment: DashboardEnvironment, fragments: boolean) {
+async function dashboard(
+  environment: DashboardEnvironment,
+  fragments: boolean,
+  tab: DashboardTab = 'threats'
+) {
   const state = await readSnapshot(environment);
   const now = Date.now();
   const status = state?.status || state?.recent ? 200 : 503;
-  return html(fragments ? renderLive(state, now) : home(state, now), status);
+  return html(fragments ? renderLive(state, now, tab) : home(state, now, tab), status);
 }
 
 async function browse(url: URL, context: DashboardContext) {
@@ -151,6 +171,134 @@ async function browse(url: URL, context: DashboardContext) {
       503
     );
   }
+}
+
+async function apiSearch(url: URL, environment: DashboardEnvironment, context: DashboardContext) {
+  const q = normalizeSearchQuery(url.searchParams.get('q'));
+  if (!q) {
+    return respond(
+      JSON.stringify({ query: '', packages: [], advisories: [] }),
+      200,
+      new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+    );
+  }
+  const cacheKey = new Request(
+    `https://cve-search-cache.internal/search?q=${encodeURIComponent(q.toLowerCase())}`
+  );
+  const cache = await caches.open('omg-cve-search-v2').catch(() => null);
+  const cached = await cache?.match(cacheKey).catch(() => undefined);
+  if (cached) {
+    return respond(
+      await cached.text(),
+      200,
+      new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+    );
+  }
+  try {
+    const upstream = await environment.EVIDENCE_ARCHIVE?.fetch(
+      new Request(`${archiveOrigin}/search?q=${encodeURIComponent(q)}`)
+    );
+    if (!upstream?.ok) {
+      discardResponseBody(upstream);
+      return respond(
+        JSON.stringify({ query: q, packages: [], advisories: [] }),
+        200,
+        new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+      );
+    }
+    const decoded = Schema.decodeUnknownSync(searchResponse)(await upstream.json());
+    const payload = JSON.stringify(decoded);
+    if (cache) {
+      context.waitUntil(
+        cache
+          .put(
+            cacheKey,
+            new Response(payload, {
+              headers: {
+                'Content-Type': 'application/json; charset=utf-8',
+                'Cache-Control': 'public, max-age=30',
+              },
+            })
+          )
+          .catch(() => undefined)
+      );
+    }
+    return respond(
+      payload,
+      200,
+      new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+    );
+  } catch {
+    return respond(
+      JSON.stringify({ query: q, packages: [], advisories: [] }),
+      200,
+      new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+    );
+  }
+}
+
+async function packagePage(url: URL, environment: DashboardEnvironment) {
+  const ecosystem = (url.searchParams.get('ecosystem') ?? '').trim();
+  const name = (url.searchParams.get('name') ?? '').trim();
+  if (!ecosystem || !name || ecosystem.length > 64 || name.length > 214) {
+    return html(message('Invalid package', 'Specify both ecosystem and package name.'), 400);
+  }
+  try {
+    const upstream = await environment.EVIDENCE_ARCHIVE?.fetch(
+      new Request(
+        `${archiveOrigin}/package?ecosystem=${encodeURIComponent(ecosystem)}&name=${encodeURIComponent(name)}`
+      )
+    );
+    if (!upstream?.ok) {
+      discardResponseBody(upstream);
+      return html(
+        message('Package unavailable', 'Could not load advisories for this package.'),
+        503
+      );
+    }
+    const data = Schema.decodeUnknownSync(packageDetailResponse)(await upstream.json());
+    return html(packageView(data));
+  } catch {
+    return html(message('Package unavailable', 'Could not load advisories for this package.'), 503);
+  }
+}
+
+async function lookupRoute(url: URL, environment: DashboardEnvironment) {
+  const raw = (url.searchParams.get('id') ?? url.searchParams.get('q') ?? '').trim();
+  const upper = raw.toUpperCase();
+  if (cveId.test(upper)) {
+    return respond(null, 303, new Headers({ Location: `/cves/${upper}` }));
+  }
+  const q = normalizeSearchQuery(raw);
+  if (!q) {
+    return html(
+      message('Enter a CVE or package name', 'Try CVE-2026-12345, lodash, curl, or openssl.'),
+      400
+    );
+  }
+  try {
+    const upstream = await environment.EVIDENCE_ARCHIVE?.fetch(
+      new Request(`${archiveOrigin}/search?q=${encodeURIComponent(q)}`)
+    );
+    if (upstream?.ok) {
+      const results = Schema.decodeUnknownSync(searchResponse)(await upstream.json());
+      if (results.packages.length === 1 && results.advisories.length === 0) {
+        const only = results.packages[0]!;
+        return respond(
+          null,
+          303,
+          new Headers({
+            Location: `/package?ecosystem=${encodeURIComponent(only.ecosystem)}&name=${encodeURIComponent(only.name)}`,
+          })
+        );
+      }
+      return html(searchResultsPage(results));
+    }
+    discardResponseBody(upstream);
+  } catch {
+    // Fall through to empty results view
+  }
+  return html(searchResultsPage({ query: q, packages: [], advisories: [] }));
 }
 
 async function record(id: string, environment: DashboardEnvironment) {
@@ -187,10 +335,36 @@ async function route(
     return respond(null, 405, new Headers({ Allow: 'GET, HEAD' }));
   }
 
+  if (url.hostname === `cve.${SITE_HOSTNAME}`) {
+    const headers = new Headers({
+      Location: `${SECURITY_ORIGIN}${url.pathname}${url.search}`,
+      'Cache-Control': 'public, max-age=3600',
+    });
+    applySecurityHeaders(headers);
+    return new Response(null, { status: 301, headers });
+  }
+
+  if (url.pathname === '/robots.txt') {
+    const headers = new Headers({
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    });
+    applySecurityHeaders(headers);
+    return new Response(robotsTxt, { status: 200, headers });
+  }
+
   if (assetPaths.has(url.pathname)) {
     const response = await environment.ASSETS.fetch(request);
     const headers = new Headers(response.headers);
     applySecurityHeaders(headers);
+    if (response.ok) {
+      headers.set(
+        'Cache-Control',
+        fontPaths.has(url.pathname)
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=300, stale-while-revalidate=86400'
+      );
+    }
     return new Response(response.body, { status: response.status, headers });
   }
 
@@ -201,16 +375,20 @@ async function route(
     if (request.headers.get('Origin') !== url.origin) return respond(null, 403);
     return stream(environment).fetch(new Request(streamPath + '/subscribe', request));
   }
-  if (url.pathname === '/live/sections') return dashboard(environment, true);
-  if (url.pathname === '/') return dashboard(environment, false);
-  if (url.pathname === '/archive') return browse(url, context);
-  if (url.pathname === '/lookup') {
-    const id = url.searchParams.get('id')?.trim().toUpperCase() ?? '';
-    if (!cveId.test(id)) {
-      return html(message('Enter a CVE ID', 'Use the format CVE-2026-12345.'), 400);
-    }
-    return respond(null, 303, new Headers({ Location: `/cves/${id}` }));
+  if (url.pathname === '/live/sections') {
+    const rawTab = url.searchParams.get('tab');
+    const tab: DashboardTab =
+      rawTab === 'packages' || rawTab === 'sources' || rawTab === 'protection' ? rawTab : 'threats';
+    return dashboard(environment, true, tab);
   }
+  if (url.pathname === '/api/search') return apiSearch(url, environment, context);
+  if (url.pathname === '/package') return packagePage(url, environment);
+  if (url.pathname === '/') return dashboard(environment, false, 'threats');
+  if (url.pathname === '/packages') return dashboard(environment, false, 'packages');
+  if (url.pathname === '/protection') return dashboard(environment, false, 'protection');
+  if (url.pathname === '/sources') return dashboard(environment, false, 'sources');
+  if (url.pathname === '/archive') return browse(url, context);
+  if (url.pathname === '/lookup') return lookupRoute(url, environment);
 
   const id = url.pathname.slice('/cves/'.length);
   if (url.pathname.startsWith('/cves/') && cveId.test(id)) return record(id, environment);

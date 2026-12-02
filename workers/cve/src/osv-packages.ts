@@ -7,10 +7,34 @@ import { discardResponseBody, readLimitedText } from './sources.ts';
 
 const origin = 'https://osv-vulnerabilities.storage.googleapis.com/';
 const evidenceUrl = 'https://osv.dev/vulnerability/';
-const ecosystems = ['npm', 'PyPI', '[EMPTY]'] as const;
+export const osvEcosystems = [
+  'npm',
+  'PyPI',
+  'crates.io',
+  'Go',
+  'RubyGems',
+  'Packagist',
+  'NuGet',
+  'Maven',
+  'Hex',
+  'SwiftURL',
+  'Debian',
+  'Ubuntu',
+  'Alpine',
+  'Red Hat',
+  'Rocky Linux',
+  'AlmaLinux',
+  'SUSE',
+  'openSUSE',
+  'Wolfi',
+  'Chainguard',
+  'Linux',
+  '[EMPTY]',
+] as const;
+const ecosystems = osvEcosystems;
 const manifestBytes = 32 * 1024;
 const monitoredRecords = 200;
-const batchSize = 6;
+const batchSize = 4;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/u;
 const timestampPattern = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,9}))?Z$/u;
 
@@ -65,8 +89,17 @@ function sourceTime(value: string) {
 }
 
 export function parseOsvManifest(body: string, partial: boolean): Revision[] {
+  return parseOsvManifestSlice(body, false, partial);
+}
+
+export function parseOsvManifestSlice(
+  body: string,
+  dropFirst: boolean,
+  dropLast: boolean
+): Revision[] {
   const lines = body.split(/\r?\n/u);
-  if (partial && !body.endsWith('\n')) lines.pop();
+  if (dropFirst && lines.length) lines.shift();
+  if (dropLast && !body.endsWith('\n')) lines.pop();
   const revisions = new Map<string, Revision>();
   let previous: string | undefined;
   for (const line of lines) {
@@ -182,12 +215,45 @@ async function readRecord(ecosystem: Ecosystem, revision: Revision) {
   return record;
 }
 
+async function readManifestRange(
+  ecosystem: Ecosystem,
+  offset: number
+): Promise<{ entries: Revision[]; eof: boolean; nextOffset: number }> {
+  const end = offset + manifestBytes - 1;
+  const response = await fetch(resource(ecosystem, 'modified_id.csv'), {
+    headers: { Range: `bytes=${offset}-${end}` },
+    signal: AbortSignal.timeout(6_000),
+    redirect: 'manual',
+  });
+  if (response.status === 416) {
+    discardResponseBody(response);
+    return { entries: [], eof: true, nextOffset: offset };
+  }
+  if (response.status !== 200 && response.status !== 206) {
+    discardResponseBody(response);
+    throw new Error('OSV manifest range failed');
+  }
+  const range = /^bytes (\d+)-(\d+)\/(\d+)$/u.exec(response.headers.get('Content-Range') ?? '');
+  const totalSize = range?.[3] ? Number(range[3]) : null;
+  const rangeEnd = range?.[2] ? Number(range[2]) : null;
+  const partial = Boolean(totalSize !== null && rangeEnd !== null && rangeEnd + 1 < totalSize);
+  const raw = await readLimitedText(response, manifestBytes);
+  const entries = parseOsvManifestSlice(raw, offset > 0, partial);
+  const overlap = 256;
+  const nextOffset =
+    !partial || response.status === 200
+      ? offset + raw.length
+      : Math.max(offset + 1, offset + manifestBytes - overlap);
+  return { entries, eof: !partial || response.status === 200, nextOffset };
+}
+
 async function saveRecords(
   sql: postgres.Sql,
   ecosystem: Ecosystem,
   captured: Date,
   complete: boolean,
-  records: readonly ReturnType<typeof parseOsvPackage>[]
+  records: readonly ReturnType<typeof parseOsvPackage>[],
+  backfill?: { offset: number; complete: boolean }
 ) {
   await sql.begin(async transaction => {
     await transaction`SET LOCAL statement_timeout = '8s'`;
@@ -207,14 +273,33 @@ async function saveRecords(
         WHERE excluded.revision > stored.revision
       `;
     }
-    await transaction`
-      INSERT INTO public.cve_osv_package_source AS stored (ecosystem, checked_at, successful_at, complete)
-      VALUES (${ecosystem}, ${captured}, CASE WHEN ${complete} THEN ${captured}::timestamptz END, ${complete})
-      ON CONFLICT (ecosystem) DO UPDATE SET
-        checked_at = excluded.checked_at, successful_at = coalesce(excluded.successful_at, stored.successful_at),
-        complete = excluded.complete
-      WHERE excluded.checked_at >= stored.checked_at
-    `;
+    if (backfill) {
+      await transaction`
+        INSERT INTO public.cve_osv_package_source AS stored (
+          ecosystem, checked_at, successful_at, complete, backfill_offset, backfill_complete
+        )
+        VALUES (
+          ${ecosystem}, ${captured}, CASE WHEN ${complete} THEN ${captured}::timestamptz END,
+          ${complete}, ${backfill.offset}, ${backfill.complete}
+        )
+        ON CONFLICT (ecosystem) DO UPDATE SET
+          checked_at = excluded.checked_at,
+          successful_at = coalesce(excluded.successful_at, stored.successful_at),
+          complete = excluded.complete,
+          backfill_offset = excluded.backfill_offset,
+          backfill_complete = excluded.backfill_complete
+        WHERE excluded.checked_at >= stored.checked_at
+      `;
+    } else {
+      await transaction`
+        INSERT INTO public.cve_osv_package_source AS stored (ecosystem, checked_at, successful_at, complete)
+        VALUES (${ecosystem}, ${captured}, CASE WHEN ${complete} THEN ${captured}::timestamptz END, ${complete})
+        ON CONFLICT (ecosystem) DO UPDATE SET
+          checked_at = excluded.checked_at, successful_at = coalesce(excluded.successful_at, stored.successful_at),
+          complete = excluded.complete
+        WHERE excluded.checked_at >= stored.checked_at
+      `;
+    }
   });
 }
 
@@ -233,13 +318,53 @@ async function collectEcosystem(sql: postgres.Sql, ecosystem: Ecosystem) {
        ORDER BY candidate.modified COLLATE "C" DESC, candidate.id
        LIMIT ${batchSize + 1}
     `;
+    const headBatch = pending.slice(0, batchSize);
     const results = await Promise.allSettled(
-      pending.slice(0, batchSize).map(revision => readRecord(ecosystem, revision))
+      headBatch.map(revision => readRecord(ecosystem, revision))
     );
     const records = results.flatMap(result =>
       result.status === 'fulfilled' ? [result.value] : []
     );
-    await saveRecords(sql, ecosystem, captured, records.length === pending.length, records);
+    const headComplete = records.length === pending.length;
+
+    // Automatic background historical backfill when head has spare capacity.
+    let backfillUpdate: { offset: number; complete: boolean } | undefined;
+    const remainingBudget = batchSize - headBatch.length;
+    if (!knownOnly && headComplete && remainingBudget > 0) {
+      const [cursor] = await sql<{ offset: string | number; complete: boolean }[]>`
+        SELECT backfill_offset AS offset, backfill_complete AS complete
+          FROM public.cve_osv_package_source
+         WHERE ecosystem = ${ecosystem}
+      `;
+      if (cursor && !cursor.complete) {
+        const offset = Number(cursor.offset);
+        const slice = await readManifestRange(ecosystem, offset);
+        if (slice.entries.length) {
+          const histPending = await sql<Revision[]>`
+            SELECT candidate.id, candidate.modified
+              FROM jsonb_to_recordset(${JSON.stringify(slice.entries)}::text::jsonb) AS candidate(id text, modified text)
+              LEFT JOIN public.cve_osv_package_advisory stored ON stored.id = candidate.id
+             WHERE stored.revision IS NULL OR candidate.modified COLLATE "C" > stored.revision
+             ORDER BY candidate.modified COLLATE "C" DESC, candidate.id
+             LIMIT ${remainingBudget + 1}
+          `;
+          const histResults = await Promise.allSettled(
+            histPending.slice(0, remainingBudget).map(revision => readRecord(ecosystem, revision))
+          );
+          const histRecords = histResults.flatMap(result =>
+            result.status === 'fulfilled' ? [result.value] : []
+          );
+          records.push(...histRecords);
+          if (histRecords.length === histPending.length) {
+            backfillUpdate = { offset: slice.nextOffset, complete: slice.eof };
+          }
+        } else {
+          backfillUpdate = { offset: slice.nextOffset, complete: slice.eof };
+        }
+      }
+    }
+
+    await saveRecords(sql, ecosystem, captured, headComplete, records, backfillUpdate);
     if (records.length < results.length) reportWarning('osv_package_documents_failed', ecosystem);
   } catch (error) {
     await saveRecords(sql, ecosystem, captured, false, []);
@@ -247,9 +372,21 @@ async function collectEcosystem(sql: postgres.Sql, ecosystem: Ecosystem) {
   }
 }
 
-export async function collectOsvPackages(sql: postgres.Sql) {
+const ecosystemShards: readonly (readonly Ecosystem[])[] = [
+  ['npm', 'PyPI', 'crates.io', 'Go', 'Debian', 'Ubuntu', 'Alpine', '[EMPTY]'],
+  ['RubyGems', 'Packagist', 'NuGet', 'Maven', 'Hex', 'SwiftURL', 'Linux'],
+  ['Red Hat', 'Rocky Linux', 'AlmaLinux', 'SUSE', 'openSUSE', 'Wolfi', 'Chainguard'],
+];
+
+export async function collectOsvPackages(sql: postgres.Sql, shard?: number) {
+  const target =
+    shard === undefined
+      ? ecosystems
+      : (ecosystemShards[
+          ((shard % ecosystemShards.length) + ecosystemShards.length) % ecosystemShards.length
+        ] ?? ecosystems);
   const results = await Promise.allSettled(
-    ecosystems.map(ecosystem => collectEcosystem(sql, ecosystem))
+    target.map(ecosystem => collectEcosystem(sql, ecosystem))
   );
   if (results.some(result => result.status === 'rejected')) {
     throw new Error('OSV package collection incomplete');
@@ -260,7 +397,7 @@ export async function osvPackageFeed(sql: postgres.Sql) {
   const [sources, recent] = await Promise.all([
     sql<(PackageFeed['sources'][number] & { provider: 'OSV' })[]>`
       WITH status AS (
-        SELECT min(checked_at) AS checked_at, count(*) = 3 AND bool_and(complete) AS complete
+        SELECT min(checked_at) AS checked_at, count(*) = ${ecosystems.length} AND bool_and(complete) AS complete
           FROM public.cve_osv_package_source
       )
       SELECT feed.kind, 'OSV' AS provider,
@@ -288,7 +425,7 @@ export async function osvPackageFeed(sql: postgres.Sql) {
              AND NOT EXISTS (SELECT 1 FROM public.cve_package_advisory ghsa
                               WHERE ghsa.id = osv.id AND ghsa.withdrawn_at IS NOT NULL)
            ORDER BY osv.published_at DESC, osv.id DESC
-           LIMIT 4
+           LIMIT 12
         ) a
        ORDER BY a.published_at DESC, a.id DESC
     `,

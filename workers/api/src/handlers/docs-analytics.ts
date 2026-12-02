@@ -118,9 +118,9 @@ export async function handleDocsAnalytics(
              VALUES (?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 1, ?, ?, ?, ?, ?, ?, 0)
              ON CONFLICT(session_id) DO UPDATE SET
                last_seen_at = excluded.last_seen_at,
-               page_count = page_count + 1,
+               page_count = docs_analytics_sessions.page_count + 1,
                exit_page = excluded.exit_page,
-               total_time_ms = total_time_ms + ?`
+               total_time_ms = docs_analytics_sessions.total_time_ms + ?`
           ).bind(
             event.session_id,
             props['utm']?.source || null,
@@ -151,54 +151,40 @@ export async function handleDocsAnalytics(
   }
 }
 
-/**
- * Refresh the current and previous UTC reporting day from the scheduled job.
- * Ingestion uses server timestamps, so delayed client batches enter today;
- * yesterday is rebuilt too for writes crossing midnight. Replacing each day's
- * rows atomically also keeps nullable aggregate keys idempotent.
- *
- * @param db - Analytics database.
- * @param now - Scheduled execution time in milliseconds.
- */
-export async function refreshDocsAnalyticsAggregates(db: D1Database, now: number): Promise<void> {
-  for (const offset of [0, 86_400_000]) {
-    const day = new Date(now - offset).toISOString().slice(0, 10);
-    const statements = [
-      'docs_analytics_pageviews_daily',
-      'docs_analytics_referrers_daily',
-      'docs_analytics_utm_daily',
-      'docs_analytics_interactions_daily',
-      'docs_analytics_geo_daily',
-    ].map(table => db.prepare(`DELETE FROM ${table} WHERE date = ?`).bind(day));
-    for (const query of [
-      `INSERT INTO docs_analytics_pageviews_daily (date, path, views, unique_sessions, avg_time_on_page_ms)
-             SELECT
+const docsRollups = [
+  {
+    table: 'docs_analytics_pageviews_daily',
+    dimensions: ['path'],
+    metrics: ['views', 'unique_sessions', 'avg_time_on_page_ms', 'bounce_rate'],
+    select: `SELECT
                DATE(timestamp) as date,
                JSON_EXTRACT(properties, '$.url') as path,
                COUNT(*) as views,
                COUNT(DISTINCT session_id) as unique_sessions,
-               AVG(COALESCE(duration_ms, 0)) as avg_time_on_page_ms
+               AVG(COALESCE(duration_ms, 0)) as avg_time_on_page_ms,
+               0.0 as bounce_rate
              FROM docs_analytics_source_events
              WHERE event_type = 'pageview' AND DATE(timestamp) = ?
-             GROUP BY date, path
-             ON CONFLICT(date, path) DO UPDATE SET
-               views = excluded.views,
-               unique_sessions = excluded.unique_sessions,
-               avg_time_on_page_ms = excluded.avg_time_on_page_ms`,
-      `INSERT INTO docs_analytics_referrers_daily (date, referrer, sessions, pageviews)
-             SELECT
+             GROUP BY date, path`,
+  },
+  {
+    table: 'docs_analytics_referrers_daily',
+    dimensions: ['referrer'],
+    metrics: ['sessions', 'pageviews'],
+    select: `SELECT
                DATE(timestamp) as date,
                COALESCE(JSON_EXTRACT(properties, '$.referrer'), 'direct') as referrer,
                COUNT(DISTINCT session_id) as sessions,
                COUNT(*) as pageviews
              FROM docs_analytics_source_events
              WHERE event_type = 'pageview' AND DATE(timestamp) = ?
-             GROUP BY date, referrer
-             ON CONFLICT(date, referrer) DO UPDATE SET
-               sessions = excluded.sessions,
-               pageviews = excluded.pageviews`,
-      `INSERT INTO docs_analytics_utm_daily (date, utm_source, utm_medium, utm_campaign, sessions, pageviews)
-             SELECT
+             GROUP BY date, referrer`,
+  },
+  {
+    table: 'docs_analytics_utm_daily',
+    dimensions: ['utm_source', 'utm_medium', 'utm_campaign'],
+    metrics: ['sessions', 'pageviews'],
+    select: `SELECT
                DATE(timestamp) as date,
                JSON_EXTRACT(properties, '$.utm.source') as utm_source,
                JSON_EXTRACT(properties, '$.utm.medium') as utm_medium,
@@ -209,35 +195,118 @@ export async function refreshDocsAnalyticsAggregates(db: D1Database, now: number
              WHERE event_type = 'pageview'
                AND DATE(timestamp) = ?
                AND JSON_EXTRACT(properties, '$.utm.source') IS NOT NULL
-             GROUP BY date, utm_source, utm_medium, utm_campaign
-             ON CONFLICT(date, utm_source, utm_medium, utm_campaign) DO UPDATE SET
-               sessions = excluded.sessions,
-               pageviews = excluded.pageviews`,
-      `INSERT INTO docs_analytics_interactions_daily (date, interaction_type, target, count)
-             SELECT
+             GROUP BY date, utm_source, utm_medium, utm_campaign`,
+  },
+  {
+    table: 'docs_analytics_interactions_daily',
+    dimensions: ['interaction_type', 'target'],
+    metrics: ['count'],
+    select: `SELECT
                DATE(timestamp) as date,
                event_name as interaction_type,
                JSON_EXTRACT(properties, '$.target') as target,
                COUNT(*) as count
              FROM docs_analytics_source_events
              WHERE event_type = 'interaction' AND DATE(timestamp) = ?
-             GROUP BY date, interaction_type, target
-             ON CONFLICT(date, interaction_type, target) DO UPDATE SET
-               count = excluded.count`,
-      `INSERT INTO docs_analytics_geo_daily (date, country_code, sessions, pageviews)
-             SELECT
+             GROUP BY date, interaction_type, target`,
+  },
+  {
+    table: 'docs_analytics_geo_daily',
+    dimensions: ['country_code'],
+    metrics: ['sessions', 'pageviews'],
+    select: `SELECT
                DATE(timestamp) as date,
                JSON_EXTRACT(properties, '$.country') as country_code,
                COUNT(DISTINCT session_id) as sessions,
                COUNT(*) as pageviews
              FROM docs_analytics_source_events
              WHERE event_type = 'pageview' AND DATE(timestamp) = ?
-             GROUP BY date, country_code
-             ON CONFLICT(date, country_code) DO UPDATE SET
-               sessions = excluded.sessions,
-               pageviews = excluded.pageviews`,
-    ]) {
-      statements.push(db.prepare(query).bind(day));
+             GROUP BY date, country_code`,
+  },
+];
+
+const nullableRollupDimensions = new Set(['utm_medium', 'utm_campaign']);
+
+function refreshRollup(
+  db: D1Database,
+  day: string,
+  rollup: (typeof docsRollups)[number],
+  backend: 'postgres' | 'd1'
+): D1PreparedStatement[] {
+  const { table, dimensions, metrics, select } = rollup;
+  const key = ['date', ...dimensions];
+  const columns = [...key, ...metrics];
+  const append = `INSERT INTO ${table} (${columns.join(', ')})`;
+  const upsert = `ON CONFLICT (${key.join(', ')}) DO UPDATE SET
+    ${metrics.map(column => `${column} = excluded.${column}`).join(', ')}`;
+
+  if (backend === 'd1') {
+    return [
+      db.prepare(`DELETE FROM ${table} WHERE date = ?`).bind(day),
+      db.prepare(`${append} ${select} ${upsert}`).bind(day),
+    ];
+  }
+
+  const matches = dimensions
+    .map(column => {
+      const operator = nullableRollupDimensions.has(column) ? 'IS NOT DISTINCT FROM' : '=';
+      return `stored.${column} ${operator} next.${column}`;
+    })
+    .join(' AND ');
+  // An event may qualify for other rollups even if this rollup's required dimension is absent.
+  const requiredDimensions = dimensions
+    .filter(column => !nullableRollupDimensions.has(column))
+    .map(column => `grouped.${column} IS NOT NULL`)
+    .join(' AND ');
+  // Compare values in their persisted types. PostgreSQL rounds the fractional average on insert.
+  const selection = columns
+    .map(column =>
+      column === 'avg_time_on_page_ms'
+        ? `CAST(grouped.${column} AS bigint) AS ${column}`
+        : `grouped.${column}`
+    )
+    .join(', ');
+  const changed = metrics
+    .map(column => `stored.${column} IS DISTINCT FROM next.${column}`)
+    .join(' OR ');
+
+  // Both writes use the same source groups and snapshot. The delete and upsert touch disjoint keys.
+  return [
+    db
+      .prepare(
+        `WITH next AS MATERIALIZED (
+      SELECT ${selection} FROM (${select}) AS grouped WHERE ${requiredDimensions}
+    ),
+    removed AS (
+      DELETE FROM ${table} AS stored
+      WHERE stored.date = ? AND NOT EXISTS (SELECT 1 FROM next WHERE ${matches})
+    )
+    ${append}
+    SELECT ${columns.map(column => `next.${column}`).join(', ')}
+    FROM next LEFT JOIN ${table} AS stored ON stored.date = ? AND ${matches}
+    WHERE stored.date IS NULL OR ${changed}
+    ${upsert}`
+      )
+      .bind(day, day, day),
+  ];
+}
+
+/** Refresh the current and previous UTC reporting day, including writes crossing midnight. */
+export async function refreshDocsAnalyticsAggregates(
+  db: D1Database,
+  now: number,
+  backend: 'postgres' | 'd1' = 'd1'
+): Promise<void> {
+  for (const offset of [0, 86_400_000]) {
+    const day = new Date(now - offset).toISOString().slice(0, 10);
+    const statements = docsRollups.flatMap(rollup => refreshRollup(db, day, rollup, backend));
+    if (backend === 'postgres') {
+      // The daily and frequent schedules can overlap. Serialize writers for this UTC day.
+      statements.unshift(
+        db
+          .prepare("SELECT pg_advisory_xact_lock(hashtext('omg-saas/docs-analytics'), hashtext(?))")
+          .bind(day)
+      );
     }
     await db.batch(statements);
     reportInfo(`Successfully aggregated docs analytics for ${day}`);

@@ -87,9 +87,24 @@
     font-size: 0.8125rem;
     font-weight: 600;
     text-decoration: none;
+    transition: color 0.14s ease;
+  }
+  a :global(svg) {
+    transition: transform 0.14s ease;
   }
   a:hover {
     color: var(--signal);
+  }
+  a:hover :global(svg) {
+    transform: translateX(2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    a :global(svg) {
+      transition: none;
+    }
+    a:hover :global(svg) {
+      transform: none;
+    }
   }
   .command-diff {
     margin-top: 1.25rem;

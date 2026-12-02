@@ -50,3 +50,18 @@ test('keeps OSV malware without a CVE and preserves exact versions over unbounde
     ],
   });
 });
+
+test('parseOsvManifestSlice drops split leading and trailing lines safely on ranged backfill', async () => {
+  const { parseOsvManifestSlice } = await import('../src/osv-packages.ts');
+  const slice = [
+    '3:12:00Z,MAL-2026-0001',
+    '2026-11-30T12:00:00Z,MAL-2026-0002',
+    '2026-11-29T08:30:00Z,DSA-5514-1',
+    '2026-11-28T04:00:00Z,USN-64',
+  ].join('\n');
+
+  assert.deepEqual(parseOsvManifestSlice(slice, true, true), [
+    { id: 'MAL-2026-0002', modified: '2026-11-30T12:00:00.000000000Z' },
+    { id: 'DSA-5514-1', modified: '2026-11-29T08:30:00.000000000Z' },
+  ]);
+});

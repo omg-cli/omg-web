@@ -1,11 +1,17 @@
 import postgres from 'postgres';
 import { reportError, reportWarning } from '../../../shared/observability.ts';
 import { cveId } from './advisories.ts';
+import { collectCertCc } from './cert-cc.ts';
+import { collectCertFr } from './cert-fr.ts';
 import { collectEuvd } from './euvd.ts';
+import { collectFedoraBodhi } from './fedora-bodhi.ts';
 import { collectMsrc } from './msrc.ts';
+import { collectNcscNl } from './ncsc-nl.ts';
 import { collectOsvPackages, osvPackageFeed } from './osv-packages.ts';
 import { mergePackageFeeds } from './package-advisories.ts';
 import { collectPackageAdvisories, packageFeed } from './package-store.ts';
+import { collectRedHatCsaf } from './redhat-csaf.ts';
+import { normalizeSearchQuery, packageDetails, searchIntelligence } from './search.ts';
 import { discardResponseBody } from './sources.ts';
 import { streamName, streamPath, type DashboardBinding } from './stream.ts';
 import { loadEvidence, type ZeroDay, type ZeroDayView } from './zero-days.ts';
@@ -274,11 +280,16 @@ export default {
           due ? publishAfter([collectPackageAdvisories(sql)]) : undefined
         ),
         osvDue(sql, minute).then(due =>
-          due ? publishAfter([collectOsvPackages(sql)]) : undefined
+          due ? publishAfter([collectOsvPackages(sql, Math.floor(minute / 5))]) : undefined
         ),
       ];
       if (minute % 2 === 0) work.push(publishAfter([collectMsrc(sql)]));
-      if (minute % 10 === 0) work.push(publishAfter([collectEuvd(sql)]));
+      if (minute % 10 === 0) {
+        work.push(publishAfter([collectEuvd(sql), collectNcscNl(sql), collectRedHatCsaf(sql)]));
+      }
+      if (minute % 15 === 0) {
+        work.push(publishAfter([collectCertCc(sql), collectCertFr(sql), collectFedoraBodhi(sql)]));
+      }
       const results = await Promise.allSettled(work);
       if (results.some(result => result.status === 'rejected'))
         throw new Error('Advisory publication failed');
@@ -287,11 +298,51 @@ export default {
     }
   },
   async fetch(request: Request, env: Environment) {
-    const path = new URL(request.url).pathname;
+    const url = new URL(request.url);
+    const path = url.pathname;
     const read = request.method === 'GET' && path === '/zero-days';
     const id = path.startsWith('/records/') && path.slice('/records/'.length);
     const record = request.method === 'GET' && id && cveId.test(id);
-    if (!read && !record) return new Response(null, { status: 404 });
+    const isSearch = request.method === 'GET' && path === '/search';
+    const isPackage = request.method === 'GET' && path === '/package';
+    if (!read && !record && !isSearch && !isPackage) return new Response(null, { status: 404 });
+
+    if (isSearch) {
+      const q = normalizeSearchQuery(url.searchParams.get('q'));
+      if (!q) return Response.json({ query: '', packages: [], advisories: [] });
+      const sql = client(env.ADVISORY_DATABASE.connectionString);
+      try {
+        return Response.json(await searchIntelligence(sql, q), {
+          headers: { 'Cache-Control': 'public, max-age=15' },
+        });
+      } catch (error) {
+        const kind = error instanceof Error ? error.name : 'Unexpected failure';
+        reportError('advisory_search_failed', kind);
+        return new Response(null, { status: 503 });
+      } finally {
+        await sql.end({ timeout: 1 });
+      }
+    }
+
+    if (isPackage) {
+      const eco = (url.searchParams.get('ecosystem') ?? '').trim();
+      const name = (url.searchParams.get('name') ?? '').trim();
+      if (!eco || !name || eco.length > 64 || name.length > 214) {
+        return new Response(null, { status: 400 });
+      }
+      const sql = client(env.ADVISORY_DATABASE.connectionString);
+      try {
+        return Response.json(await packageDetails(sql, eco, name), {
+          headers: { 'Cache-Control': 'public, max-age=30' },
+        });
+      } catch (error) {
+        const kind = error instanceof Error ? error.name : 'Unexpected failure';
+        reportError('advisory_package_read_failed', kind);
+        return new Response(null, { status: 503 });
+      } finally {
+        await sql.end({ timeout: 1 });
+      }
+    }
 
     const sql = client(env.ADVISORY_DATABASE.connectionString);
     try {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { SECURITY_ORIGIN } from '../../../../shared/public-site';
   import BrandMark from './BrandMark.svelte';
   import Icon from './Icon.svelte';
 </script>
@@ -16,7 +17,8 @@
         <li><a href="/compare/">Comparisons</a></li>
         <li><a href="/docs/">Docs</a></li>
         <li><a href="/updates/">Updates</a></li>
-        <li><a href="/security/">Security</a></li>
+        <li><a href={SECURITY_ORIGIN}>Security</a></li>
+        <li><a href="/security/">Security updates</a></li>
         <li><a href="/privacy/">Privacy</a></li>
         <li><a href="/terms/">Terms</a></li>
       </ul>
@@ -96,6 +98,7 @@
     color: var(--ink-muted);
     font-size: 0.6875rem;
     text-decoration: none;
+    transition: color 0.14s ease;
   }
   .footer-links a:hover {
     color: var(--signal);

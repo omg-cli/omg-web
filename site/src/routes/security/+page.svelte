@@ -4,7 +4,7 @@
   import { onMount } from 'svelte';
   import { invalidate } from '$app/navigation';
   import { SECURITY_CATEGORIES, commitHref } from '../../lib/security-updates';
-  import { SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
+  import { SECURITY_ORIGIN, SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -126,6 +126,9 @@
     </p>
     <p class="hero-meta">
       <a href="#updates">View recent commits <Icon name="down" size={14} /></a>
+      <a href={SECURITY_ORIGIN}
+        >Live CVE &amp; threat intelligence <Icon name="external" size={14} /></a
+      >
       <span class="status-line">{recentCount} commits · last 28 days · 2 repositories</span>
     </p>
   </header>

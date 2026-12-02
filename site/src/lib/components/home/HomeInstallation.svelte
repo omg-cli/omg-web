@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import Icon from '../Icon.svelte';
   import { InstallationView } from '../../installation.svelte';
   import { trackInstallCommandCopied } from '../../site-analytics.svelte';
 
   const installation = new InstallationView(trackInstallCommandCopied);
+  onDestroy(() => installation.dispose());
 </script>
 
 <section id="install" class="installation home-shell" aria-labelledby="install-title">
@@ -17,8 +19,11 @@
       <button
         type="button"
         aria-label="Copy install command"
+        data-copied={installation.copied ? 'true' : undefined}
         disabled={installation.pending}
-        onclick={() => installation.copy()}><Icon name="copy" size={16} /> Copy</button
+        onclick={() => installation.copy()}
+        ><Icon name={installation.copied ? 'check' : 'copy'} size={16} />
+        {installation.copied ? 'Copied' : 'Copy'}</button
       >
     </div>
     <p class="prerequisite">
@@ -65,8 +70,14 @@
     align-items: center;
     gap: 1rem;
     padding: 0.75rem 0.75rem 0.75rem 1.25rem;
+    border: 1px solid var(--rule);
     border-radius: 6px;
     background: var(--paper-raised);
+    transition: border-color 0.14s ease;
+  }
+  .command-row:hover,
+  .command-row:focus-within {
+    border-color: var(--rule-strong);
   }
   code {
     font-family: var(--font-mono);
@@ -96,7 +107,11 @@
     font: inherit;
     font-size: 0.8125rem;
     cursor: pointer;
+    transition:
+      background-color 0.14s ease,
+      color 0.14s ease;
   }
+  button[data-copied='true'],
   button:hover:not(:disabled) {
     background: var(--signal);
     color: var(--signal-ink);

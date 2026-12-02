@@ -1,21 +1,38 @@
 <script lang="ts">
+  import { SECURITY_ORIGIN } from '../../../../shared/public-site';
   import BrandMark from './BrandMark.svelte';
   import { page } from '$app/state';
   import Icon from './Icon.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
 
-  function closeMenu(event: MouseEvent): void {
-    if (event.currentTarget instanceof HTMLAnchorElement) {
-      event.currentTarget.closest('details')?.removeAttribute('open');
+  let mobileMenu: HTMLDetailsElement | undefined;
+
+  function closeMenu(): void {
+    mobileMenu?.removeAttribute('open');
+  }
+
+  function handleWindowKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && mobileMenu?.open) {
+      mobileMenu.open = false;
+      mobileMenu.querySelector('summary')?.focus();
     }
   }
+
+  function handleWindowClick(event: MouseEvent): void {
+    if (mobileMenu?.open && event.target instanceof Node && !mobileMenu.contains(event.target)) {
+      mobileMenu.open = false;
+    }
+  }
+
   const links = [
     { href: '/runtimes/', label: 'Runtimes' },
     { href: '/guides/', label: 'Guides' },
     { href: '/docs/', label: 'Docs' },
-    { href: '/security/', label: 'Security' },
+    { href: SECURITY_ORIGIN, label: 'Security' },
   ];
 </script>
+
+<svelte:window onkeydown={handleWindowKeydown} onclick={handleWindowClick} />
 
 <header class="site-header">
   <nav class="header-shell" aria-label="Primary navigation">
@@ -29,8 +46,9 @@
           <li>
             <a
               href={link.href}
-              aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}
-              >{link.label}</a
+              aria-current={link.href.startsWith('/') && page.url.pathname.startsWith(link.href)
+                ? 'page'
+                : undefined}>{link.label}</a
             >
           </li>
         {/each}
@@ -42,21 +60,30 @@
       </ul>
     </div>
 
-    <details class="mobile-menu">
+    <details class="mobile-menu" bind:this={mobileMenu}>
       <summary>Menu</summary>
       <ul>
         {#each links as link (link.href)}
           <li>
             <a
               href={link.href}
-              aria-current={page.url.pathname.startsWith(link.href) ? 'page' : undefined}
+              aria-current={link.href.startsWith('/') && page.url.pathname.startsWith(link.href)
+                ? 'page'
+                : undefined}
               onclick={closeMenu}>{link.label}</a
             >
           </li>
         {/each}
         <li><a href="/compare/" onclick={closeMenu}>Comparisons</a></li>
         <li><a href="/dashboard/" onclick={closeMenu}>Account</a></li>
-        <li><a href="https://github.com/omg-cli/omg/">GitHub</a></li>
+        <li>
+          <a
+            href="https://github.com/omg-cli/omg/"
+            target="_blank"
+            rel="noopener noreferrer"
+            onclick={closeMenu}>GitHub</a
+          >
+        </li>
         <li class="mobile-theme"><ThemeToggle showLabel /></li>
       </ul>
     </details>
@@ -114,6 +141,7 @@
     color: var(--ink-muted);
     font-size: 0.8125rem;
     font-weight: 500;
+    transition: color 0.14s ease;
   }
   .primary-links a:hover,
   .account-link:hover,
@@ -139,6 +167,10 @@
     color: var(--ink);
     font-size: 0.75rem;
     font-weight: 600;
+    transition:
+      border-color 0.14s ease,
+      background-color 0.14s ease,
+      color 0.14s ease;
   }
   .primary-action:hover {
     border-color: var(--signal);

@@ -24,7 +24,8 @@ const publicAdvisory = Schema.Struct({
   kind,
   advisoryUrl: Schema.Union(
     Schema.String.pipe(Schema.startsWith(githubAdvisory)),
-    Schema.String.pipe(Schema.startsWith('https://osv.dev/vulnerability/'))
+    Schema.String.pipe(Schema.startsWith('https://osv.dev/vulnerability/')),
+    Schema.String.pipe(Schema.startsWith('https://bodhi.fedoraproject.org/updates/'))
   ),
   publishedAt: timestamp,
   observedAt: timestamp,
@@ -54,7 +55,7 @@ export function mergePackageFeeds(github: PackageFeed, osv: PackageFeed): Packag
   return {
     sources: [...github.sources, ...osv.sources],
     recent: (['malware', 'reviewed'] as const).flatMap(feedKind =>
-      ordered.filter(advisory => advisory.kind === feedKind).slice(0, 4)
+      ordered.filter(advisory => advisory.kind === feedKind).slice(0, 12)
     ),
   };
 }

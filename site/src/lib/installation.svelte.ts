@@ -16,6 +16,8 @@ class ClipboardUnavailable extends Data.TaggedError('ClipboardUnavailable')<{
 export class InstallationView {
   readonly command = `curl -fsSL ${SITE_ORIGIN}/install.sh | bash`;
   #state = $state<keyof typeof COPY_MESSAGES>('idle');
+  #justCopied = $state(false);
+  #resetTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly onCopied: () => void) {}
 
@@ -23,8 +25,19 @@ export class InstallationView {
     return this.#state === 'copying';
   }
 
+  get copied(): boolean {
+    return this.#justCopied;
+  }
+
   get message(): string {
     return COPY_MESSAGES[this.#state];
+  }
+
+  dispose(): void {
+    if (this.#resetTimer !== undefined) {
+      clearTimeout(this.#resetTimer);
+      this.#resetTimer = undefined;
+    }
   }
 
   copy(): void {
@@ -38,9 +51,16 @@ export class InstallationView {
         Effect.match({
           onFailure: () => {
             this.#state = 'failed';
+            this.#justCopied = false;
           },
           onSuccess: () => {
             this.#state = 'copied';
+            this.#justCopied = true;
+            this.dispose();
+            this.#resetTimer = setTimeout(() => {
+              this.#justCopied = false;
+              this.#resetTimer = undefined;
+            }, 2200);
             this.onCopied();
           },
         })

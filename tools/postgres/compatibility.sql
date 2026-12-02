@@ -1,6 +1,6 @@
 -- Local equivalents of the compatibility functions used by the Worker queries.
 CREATE FUNCTION fixture_time(value text, modifier text DEFAULT NULL)
-RETURNS timestamptz LANGUAGE plpgsql STABLE AS $$
+RETURNS timestamptz LANGUAGE plpgsql STABLE SET TimeZone = 'UTC' AS $$
 DECLARE base timestamptz;
 BEGIN
   IF modifier = 'unixepoch' THEN

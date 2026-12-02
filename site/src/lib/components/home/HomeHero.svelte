@@ -96,9 +96,24 @@
     font-size: 0.875rem;
     font-weight: 600;
     text-decoration: none;
+    transition: color 0.14s ease;
+  }
+  .hero-actions a :global(svg) {
+    transition: transform 0.14s ease;
   }
   .hero-actions a:hover {
     color: var(--signal);
+  }
+  .hero-actions a:hover :global(svg) {
+    transform: translateX(2px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-actions a :global(svg) {
+      transition: none;
+    }
+    .hero-actions a:hover :global(svg) {
+      transform: none;
+    }
   }
   @media (min-width: 64rem) {
     .hero {

@@ -6,7 +6,10 @@
   "compatibility_date": "2026-10-13",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "cve.getomg.dev", "custom_domain": true }],
+  "routes": [
+    { "pattern": "security.getomg.dev", "custom_domain": true },
+    { "pattern": "cve.getomg.dev", "custom_domain": true },
+  ],
   "durable_objects": {
     "bindings": [{ "name": "ADVISORY_STREAM", "class_name": "AdvisoryStream" }],
   },
