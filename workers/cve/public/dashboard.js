@@ -275,12 +275,13 @@ document.addEventListener('click', event => {
   const copyButton = event.target instanceof Element ? event.target.closest('[data-copy]') : null;
   if (copyButton instanceof HTMLButtonElement && copyButton.dataset.copy) {
     const value = copyButton.dataset.copy;
+    const defaultLabel = copyButton.dataset.copyLabel || 'Copy ID';
     void navigator.clipboard?.writeText(value).then(
       () => {
         copyButton.textContent = 'Copied';
         copyButton.dataset.copied = 'true';
         setTimeout(() => {
-          copyButton.textContent = 'Copy ID';
+          copyButton.textContent = defaultLabel;
           delete copyButton.dataset.copied;
         }, 1800);
       },

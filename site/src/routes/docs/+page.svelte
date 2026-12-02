@@ -53,6 +53,7 @@
       '/docs/environments/#detect-drift-without-repairing-it',
     ],
     ['Diagnose a setup problem', 'omg doctor', '/docs/troubleshooting/'],
+    ['Scan installed packages for CVEs', 'omg audit scan', '/docs/security/'],
   ];
 </script>
 

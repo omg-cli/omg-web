@@ -6,6 +6,12 @@
     headings: readonly { id: string; title: string }[];
     variant?: 'inline' | 'rail';
   } = $props();
+
+  function closeOutline(event: MouseEvent): void {
+    if (event.currentTarget instanceof HTMLAnchorElement) {
+      event.currentTarget.closest('details')?.removeAttribute('open');
+    }
+  }
 </script>
 
 {#if headings.length > 0}
@@ -14,7 +20,7 @@
       <summary>On this page</summary>
       <ul>
         {#each headings as heading (heading.id)}
-          <li><a href={`#${heading.id}`}>{heading.title}</a></li>
+          <li><a href={`#${heading.id}`} onclick={closeOutline}>{heading.title}</a></li>
         {/each}
       </ul>
     </details>

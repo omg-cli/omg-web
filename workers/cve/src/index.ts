@@ -58,8 +58,18 @@ const robotsTxt = [
   'Disallow: /api/',
   'Disallow: /live',
   'Disallow: /lookup',
+  `Sitemap: ${SECURITY_ORIGIN}/sitemap.xml`,
   '',
 ].join('\n');
+const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
+  '/',
+  '/packages',
+  '/protection',
+  '/archive',
+  '/sources',
+]
+  .map(path => `  <url><loc>${SECURITY_ORIGIN}${path}</loc></url>`)
+  .join('\n')}\n</urlset>\n`;
 
 function respond(body: BodyInit | null, status = 200, headers = new Headers()) {
   applySecurityHeaders(headers);
@@ -351,6 +361,15 @@ async function route(
     });
     applySecurityHeaders(headers);
     return new Response(robotsTxt, { status: 200, headers });
+  }
+
+  if (url.pathname === '/sitemap.xml') {
+    const headers = new Headers({
+      'Content-Type': 'application/xml; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    });
+    applySecurityHeaders(headers);
+    return new Response(sitemapXml, { status: 200, headers });
   }
 
   if (assetPaths.has(url.pathname)) {

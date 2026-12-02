@@ -617,3 +617,29 @@ html:not([data-doc-copy='ready']) .docs-code .code-actions {
     scrollbar-color: var(--rule-strong) var(--paper-raised);
   }
 }
+
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    --paper: #ffffff;
+    --paper-raised: #f5f5f5;
+    --ink: #111111;
+    --ink-body: #222222;
+    --ink-muted: #555555;
+    --rule: #cccccc;
+    --rule-strong: #999999;
+  }
+  .site-header,
+  .site-footer,
+  .skip-link,
+  .code-actions,
+  .page-outline,
+  .rail-outline,
+  form[role='search'] {
+    display: none !important;
+  }
+  pre {
+    white-space: pre-wrap !important;
+    word-break: break-word;
+  }
+}

@@ -50,10 +50,12 @@
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.75rem;
+    transition: color 0.14s ease;
   }
   .title {
     font-size: 0.9375rem;
     font-weight: 600;
+    transition: color 0.14s ease;
   }
   .cmd {
     color: var(--ink-muted);

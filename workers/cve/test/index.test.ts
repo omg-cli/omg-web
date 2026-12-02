@@ -89,5 +89,18 @@ test('redirects legacy cve.getomg.dev requests to security.getomg.dev with 301',
     context
   );
   assert.equal(robots.status, 200);
-  assert.ok((await robots.text()).includes('Disallow: /api/'));
+  const robotsBody = await robots.text();
+  assert.ok(robotsBody.includes('Disallow: /api/'));
+  assert.ok(robotsBody.includes('Sitemap: https://security.getomg.dev/sitemap.xml'));
+
+  const sitemap = await worker.fetch(
+    new Request('https://security.getomg.dev/sitemap.xml'),
+    environment,
+    context
+  );
+  assert.equal(sitemap.status, 200);
+  assert.equal(sitemap.headers.get('Content-Type'), 'application/xml; charset=utf-8');
+  const sitemapBody = await sitemap.text();
+  assert.ok(sitemapBody.includes('<loc>https://security.getomg.dev/</loc>'));
+  assert.ok(sitemapBody.includes('<loc>https://security.getomg.dev/packages</loc>'));
 });

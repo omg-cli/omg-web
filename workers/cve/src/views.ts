@@ -784,7 +784,7 @@ export function packageView(data: PackageDetailResponse) {
     `<section class="subpage">
 <a class="text-link" href="/packages">← Packages &amp; Distros</a>
 <div class="page-head">
-<div><div class="row-title"><h1>${escape(data.name)}</h1>${statusPills}</div>
+<div><div class="row-title"><h1>${escape(data.name)}</h1><button type="button" class="copy-id-btn" data-copy="${escape(data.name)}" data-copy-label="Copy" aria-label="Copy ${escape(data.name)}">Copy</button>${statusPills}</div>
 <p class="lede">${data.advisories.length ? `${number.format(data.advisories.length)} indexed ${data.advisories.length === 1 ? 'advisory' : 'advisories'} for ${escape(data.ecosystem)}/${escape(data.name)}.` : `No advisories indexed for ${escape(data.ecosystem)}/${escape(data.name)} across OMG’s local store.`}</p></div>
 <div class="head-search">${lookup(true, data.name)}</div>
 </div>
