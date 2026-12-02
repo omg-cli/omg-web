@@ -3,6 +3,7 @@
     { label: 'Install ripgrep', command: 'omg install ripgrep' },
     { label: 'Node 22', command: 'omg use node 22' },
     { label: 'Check drift', command: 'omg env check' },
+    { label: 'Audit', command: 'omg audit' },
     { label: 'Doctor', command: 'omg doctor' },
     { label: 'Run tests', command: 'omg run test' },
     { label: 'omg.lock', command: 'cat omg.lock' },

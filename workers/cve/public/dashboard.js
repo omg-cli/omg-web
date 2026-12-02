@@ -261,6 +261,17 @@ function applyEcosystemFilter(root = document) {
 }
 
 document.addEventListener('click', event => {
+  const quickSearch =
+    event.target instanceof Element ? event.target.closest('[data-quick-search]') : null;
+  if (quickSearch instanceof HTMLButtonElement && quickSearch.dataset.quickSearch) {
+    const input = document.querySelector('[data-omni-search] input[type="search"]');
+    if (input instanceof HTMLInputElement) {
+      input.value = quickSearch.dataset.quickSearch;
+      input.focus();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    return;
+  }
   const copyButton = event.target instanceof Element ? event.target.closest('[data-copy]') : null;
   if (copyButton instanceof HTMLButtonElement && copyButton.dataset.copy) {
     const value = copyButton.dataset.copy;

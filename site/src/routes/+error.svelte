@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { SECURITY_ORIGIN } from '../../../shared/public-site';
   import Icon from '../lib/components/Icon.svelte';
 </script>
 
@@ -22,6 +23,7 @@
   <nav class="error-links" aria-label="Recovery links">
     <a href="/"><Icon name="left" size={15} /> Back to home</a>
     <a href="/docs/">Read the docs <Icon name="right" size={15} /></a>
+    <a href={SECURITY_ORIGIN}>Security intelligence <Icon name="external" size={14} /></a>
   </nav>
 </main>
 

@@ -14,6 +14,10 @@
     <p>x86_64 Linux and Apple Silicon macOS. On Windows, use a supported WSL2 distribution.</p>
   </div>
   <div class="install-details">
+    <p class="prerequisite">
+      Requires GitHub CLI (<code>gh</code>) for release verification.
+      <a href="/docs/installation/">Installation guide <Icon name="right" size={14} /></a>
+    </p>
     <div class="command-row">
       <pre><code>{installation.command}</code></pre>
       <button
@@ -26,10 +30,6 @@
         {installation.copied ? 'Copied' : 'Copy'}</button
       >
     </div>
-    <p class="prerequisite">
-      Requires GitHub CLI (<code>gh</code>) for release verification.
-      <a href="/docs/installation/">Installation guide <Icon name="right" size={14} /></a>
-    </p>
     <div class="install-links">
       <a href="/install.sh">Read install.sh <Icon name="external" size={14} /></a>
       <a href="https://github.com/omg-cli/omg/releases"
@@ -121,7 +121,7 @@
     cursor: wait;
   }
   .prerequisite {
-    margin: 0.75rem 0 0;
+    margin: 0 0 0.65rem;
     color: var(--ink-muted);
     font-size: 0.8125rem;
     line-height: 1.65;

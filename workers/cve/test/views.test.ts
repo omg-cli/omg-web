@@ -108,6 +108,9 @@ test('header and footer use security.getomg.dev canonical and link to security d
   assert.ok(html.includes('<link rel="canonical" href="https://security.getomg.dev/">'));
   assert.ok(html.includes('href="https://getomg.dev/docs/security/">Security docs</a>'));
   assert.ok(html.includes('href="https://getomg.dev/security/">Security updates</a>'));
+  assert.ok(html.includes('application/ld+json'));
+  assert.ok(html.includes('SearchAction'));
+  assert.ok(html.includes('data-quick-search="openssl"'));
   assert.ok(!html.includes('aria-current="false"'));
 });
 

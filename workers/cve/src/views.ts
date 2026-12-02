@@ -20,7 +20,7 @@ import {
   type ZeroDay,
   type ZeroDayView,
 } from './zero-days.ts';
-import { SECURITY_ORIGIN, SITE_ORIGIN } from '../../../shared/public-site.ts';
+import { SECURITY_ORIGIN, SITE_ORIGIN, serializeJsonLd } from '../../../shared/public-site.ts';
 import { type VendorSignal } from './vendor-signals.ts';
 
 export type DashboardTab = 'threats' | 'packages' | 'protection' | 'sources';
@@ -205,6 +205,18 @@ function normalizeEcosystemFilter(ecosystem: string): string {
 
 const defaultDescription =
   'Real-time CVEs, zero-days, package malware, and Linux distro advisories powering OMG CLI install-time protection.';
+const websiteStructuredData = serializeJsonLd({
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'OMG Security Intelligence',
+  url: `${canonical}/`,
+  description: defaultDescription,
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: `${canonical}/lookup?q={search_term_string}`,
+    'query-input': 'required name=search_term_string',
+  },
+});
 
 function layout(
   title: string,
@@ -216,6 +228,8 @@ function layout(
 ) {
   const fullTitle = `${title} · OMG Security`;
   const canonicalUrl = `${canonical}${path}`;
+  const structuredDataTag =
+    path === '/' ? `\n<script type="application/ld+json">${websiteStructuredData}</script>` : '';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -238,7 +252,7 @@ function layout(
 <meta name="twitter:description" content="${escape(description)}">
 <link rel="preload" href="/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/dashboard.css">
-<script src="/dashboard.js" defer></script>
+<script src="/dashboard.js" defer></script>${structuredDataTag}
 </head>
 <body${refresh ? ' data-live-page="true"' : ''}>
 <a class="skip" href="#main">Skip to content</a>
@@ -629,7 +643,7 @@ ${sourceCatalogSection()}
 <p class="lede">Active exploitation, package malware, and recent CVEs backing OMG install-time security.</p>
 <div class="hero-meta"><span id="stream-status" role="status" hidden></span><span id="cve-status" data-live-region><span class="status-label ${complete ? 'ok' : 'warn'}">${complete ? 'CVE feed current' : `CVE feed ${cveState === 'Current' ? 'partial' : cveState.toLowerCase()}`}</span><span class="last-check">Checked ${time(cve?.checked_at ?? page?.checked_at ?? null, true)}</span></span><a class="text-link" href="/protection">How OMG protects installs →</a></div>
 </div>
-<div class="head-search">${lookup(true)}</div>
+<div class="head-search">${lookup(true)}<div class="quick-searches" aria-label="Example searches"><span>Try:</span><button type="button" class="quick-search-chip" data-quick-search="openssl">openssl</button><button type="button" class="quick-search-chip" data-quick-search="curl">curl</button><button type="button" class="quick-search-chip" data-quick-search="lodash">lodash</button><button type="button" class="quick-search-chip" data-quick-search="python">python</button></div></div>
 </section>
 <dl class="metrics overview-metrics telemetry-strip" id="intake-totals" data-live-region>
 ${metricsCard('CVEs indexed', status ? number.format(status.baseline.imported) : '—', status?.baseline.archive_verified ? 'Archive verified' : 'Syncing archive')}
@@ -687,7 +701,7 @@ export function archive(page: RecentPage, firstPage: boolean, now: number) {
     'CVE archive',
     '/archive',
     `<section class="subpage">
-<div class="page-head"><div><h1>CVE archive</h1><p class="lede">Latest stored revisions in the 30-day window ending ${time(page.as_of)}.</p></div><div class="head-search">${lookup(true)}</div></div>
+<div class="page-head"><div><h1>CVE archive</h1><p class="lede">Latest stored revisions in the 30-day window ending ${time(page.as_of)}.</p></div><div class="head-search">${lookup(true)}<div class="quick-searches" aria-label="Example searches"><span>Try:</span><button type="button" class="quick-search-chip" data-quick-search="openssl">openssl</button><button type="button" class="quick-search-chip" data-quick-search="curl">curl</button><button type="button" class="quick-search-chip" data-quick-search="lodash">lodash</button><button type="button" class="quick-search-chip" data-quick-search="python">python</button></div></div></div>
 ${fresh ? '' : '<p class="notice">Recent CVE coverage is partial or stale. Additional revisions may be missing.</p>'}
 ${table(page.records)}
 <div class="pagination">${firstPage ? '' : '<a class="button subtle" href="/archive">Back to newest</a>'}${next ? `<a class="button" href="/archive?${escape(next.toString())}">Older revisions →</a>` : ''}</div></section>`
