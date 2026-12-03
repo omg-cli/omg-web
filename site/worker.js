@@ -2,9 +2,15 @@ import generatedWorker from './.svelte-kit/cloudflare/_worker.js';
 import { createPgD1 } from './src/lib/server/pg-d1.ts';
 import { websiteFetch } from './src/lib/server/website-response.ts';
 
+const DATABASE_ROUTE = /^\/(?:api|admin|dashboard|login|signup|health)(?:\/|$)/u;
+
 export default {
   async fetch(request, env, context) {
-    if (env.DEPLOYMENT_STAGE === 'prod' || env.DB_BACKEND === 'postgres') {
+    const pathname = new URL(request.url).pathname;
+    if (
+      (env.DEPLOYMENT_STAGE === 'prod' || env.DB_BACKEND === 'postgres') &&
+      DATABASE_ROUTE.test(pathname)
+    ) {
       if (env.DB_BACKEND !== 'postgres' || !env.HYPERDRIVE) {
         return new Response('Service configuration unavailable', {
           status: 503,
@@ -13,7 +19,7 @@ export default {
       }
       const pg = createPgD1(env.HYPERDRIVE.connectionString, {
         application: 'omg-site',
-        route: new URL(request.url).pathname.slice(0, 64),
+        route: pathname.slice(0, 64),
       });
       try {
         return await websiteFetch(

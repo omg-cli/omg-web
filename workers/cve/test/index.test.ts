@@ -103,4 +103,11 @@ test('redirects legacy cve.getomg.dev requests to security.getomg.dev with 301',
   const sitemapBody = await sitemap.text();
   assert.ok(sitemapBody.includes('<loc>https://security.getomg.dev/</loc>'));
   assert.ok(sitemapBody.includes('<loc>https://security.getomg.dev/packages</loc>'));
+
+  const liveError = await worker.fetch(
+    new Request('https://security.getomg.dev/live/sections'),
+    environment,
+    context
+  );
+  assert.equal(liveError.headers.get('Cache-Control'), 'no-store');
 });

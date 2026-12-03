@@ -17,7 +17,22 @@
   "assets": {
     "directory": ".svelte-kit/cloudflare",
     "binding": "ASSETS",
-    "run_worker_first": ["/*", "!/", "!/_app/immutable/*", "!/terminal/*"],
+    "run_worker_first": [
+      "/*",
+      "!/",
+      "!/_app/immutable/*",
+      "!/terminal/*",
+      "!/guides/*",
+      "!/compare/*",
+      "!/privacy/",
+      "!/terms/",
+      "!/updates/",
+      "!/icons/*",
+      "!/og/*",
+      "!/favicon.svg",
+      "!/theme.js",
+      "!/manifest.json",
+    ],
     "not_found_handling": "404-page",
   },
   "d1_databases": [

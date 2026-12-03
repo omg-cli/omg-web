@@ -71,7 +71,14 @@ const sitemapXml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http:
   .map(path => `  <url><loc>${SECURITY_ORIGIN}${path}</loc></url>`)
   .join('\n')}\n</urlset>\n`;
 
-function respond(body: BodyInit | null, status = 200, headers = new Headers()) {
+const PUBLIC_HTML_CACHE = 'public, max-age=0, s-maxage=15, stale-while-revalidate=60';
+
+function respond(
+  body: BodyInit | null,
+  status = 200,
+  headers = new Headers(),
+  cacheControl = 'no-store'
+) {
   applySecurityHeaders(headers);
   const policy = headers.get('Content-Security-Policy') ?? '';
   headers.set(
@@ -81,12 +88,17 @@ function respond(body: BodyInit | null, status = 200, headers = new Headers()) {
       `connect-src 'self' wss://security.${SITE_HOSTNAME} wss://cve.${SITE_HOSTNAME}`
     )
   );
-  headers.set('Cache-Control', 'no-store');
+  headers.set('Cache-Control', cacheControl);
   return new Response(body, { status, headers });
 }
 
-function html(body: string, status = 200) {
-  return respond(body, status, new Headers({ 'Content-Type': 'text/html; charset=utf-8' }));
+function html(body: string, status = 200, cacheable = false) {
+  return respond(
+    body,
+    status,
+    new Headers({ 'Content-Type': 'text/html; charset=utf-8' }),
+    cacheable && status === 200 ? PUBLIC_HTML_CACHE : 'no-store'
+  );
 }
 
 async function firstArchivePage(context: DashboardContext) {
@@ -148,7 +160,7 @@ async function dashboard(
   const state = await readSnapshot(environment);
   const now = Date.now();
   const status = state?.status || state?.recent ? 200 : 503;
-  return html(fragments ? renderLive(state, now, tab) : home(state, now, tab), status);
+  return html(fragments ? renderLive(state, now, tab) : home(state, now, tab), status, !fragments);
 }
 
 async function browse(url: URL, context: DashboardContext) {
@@ -168,7 +180,7 @@ async function browse(url: URL, context: DashboardContext) {
       cursor === null
         ? await firstArchivePage(context)
         : await advisoryJson(recentPath(cursor), recentPage);
-    return html(archive(page, cursor === null, Date.now()));
+    return html(archive(page, cursor === null, Date.now()), 200, true);
   } catch (error) {
     if (error instanceof UpstreamError && error.status === 400) {
       return html(
@@ -267,7 +279,7 @@ async function packagePage(url: URL, environment: DashboardEnvironment) {
       );
     }
     const data = Schema.decodeUnknownSync(packageDetailResponse)(await upstream.json());
-    return html(packageView(data));
+    return html(packageView(data), 200, true);
   } catch {
     return html(message('Package unavailable', 'Could not load advisories for this package.'), 503);
   }
@@ -320,7 +332,7 @@ async function record(id: string, environment: DashboardEnvironment) {
     if (data.provenance.id !== id || (data.kev && data.kev.cveID !== id)) {
       throw new Error('Advisory ID mismatch');
     }
-    return html(detail(data, evidence, Date.now()));
+    return html(detail(data, evidence, Date.now()), 200, true);
   } catch (error) {
     if (error instanceof UpstreamError && error.status === notFound) {
       return html(
@@ -414,6 +426,14 @@ async function route(
   return html(message('Page not found', 'Open the dashboard or browse recent CVEs.'), notFound);
 }
 
+async function openEdgeCache(name: string): Promise<Cache | null> {
+  try {
+    return await caches.open(name);
+  } catch {
+    return null;
+  }
+}
+
 export default {
   async tail(events: readonly TailEvent[], environment: DashboardEnvironment) {
     if (!events.some(isIntakeEvent)) return;
@@ -424,7 +444,27 @@ export default {
     if (!response.ok) throw new Error('Could not queue advisory dashboard update');
   },
   async fetch(request: Request, environment: DashboardEnvironment, context: DashboardContext) {
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+    const cacheKey = isRead ? new Request(request.url, { method: 'GET' }) : null;
+    const cache = cacheKey ? await openEdgeCache('omg-cve-html-v1') : null;
+    if (cache && cacheKey) {
+      const cached = await cache.match(cacheKey).catch(() => undefined);
+      if (cached) {
+        if (request.method !== 'HEAD') return cached;
+        discardResponseBody(cached);
+        return new Response(null, cached);
+      }
+    }
+
     const response = await route(request, environment, context);
+    if (
+      cache &&
+      cacheKey &&
+      response.status === 200 &&
+      response.headers.get('Cache-Control') === PUBLIC_HTML_CACHE
+    ) {
+      context.waitUntil(cache.put(cacheKey, response.clone()).catch(() => undefined));
+    }
     if (request.method !== 'HEAD') return response;
     discardResponseBody(response);
     return new Response(null, response);
