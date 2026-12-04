@@ -21,6 +21,15 @@ describe('public security feed', () => {
     expect(isSecurityUpdate('feat: add another theme')).toBe(false);
   });
 
+  it.each(['hardening', 'privilege', 'checksum', 'provenance', 'attestation'])(
+    'recognizes %s in a change and excludes its merge title',
+    term => {
+      const title = `build: improve ${term} handling`;
+      expect(isSecurityUpdate(title)).toBe(true);
+      expect(isSecurityUpdate(`Merge branch containing ${term} changes`)).toBe(false);
+    }
+  );
+
   it('keeps repositories distinct, preserves main status and caches refreshes', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json([commit]));

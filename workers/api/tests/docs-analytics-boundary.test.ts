@@ -49,6 +49,31 @@ function request(empty: boolean) {
 }
 
 describe('docs ingestion resource boundary', () => {
+  it.each([
+    [50, 200, 50],
+    [51, 400, 0],
+  ])('bounds a %i-event request before writing records', async (count, status, stored) => {
+    const request = new Request('https://example.test/api/docs/analytics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        events: Array.from({ length: count }, () => ({
+          event_type: 'pageview',
+          event_name: 'view',
+          session_id: 'reader',
+          timestamp: '2000-01-01T00:00:00Z',
+          properties: { url: '/docs' },
+        })),
+      }),
+    });
+    const response = await fetchWorker(request);
+    expect(response.status).toBe(status);
+    const total = await env.DB.prepare('SELECT COUNT(*) AS total FROM docs_analytics_events').first(
+      'total'
+    );
+    expect(total).toBe(stored);
+  });
+
   it('aggregates documentation CTA clicks without a legacy target property', async () => {
     const response = await fetchWorker(
       new Request('https://example.test/api/site/analytics/track', {
