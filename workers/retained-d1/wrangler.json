@@ -1,0 +1,17 @@
+{
+  "name": "omg-retained-d1-docs-retention",
+  "main": "worker.mjs",
+  "account_id": "f1e95b3e1b502cf366dfc81a863695fa",
+  "compatibility_date": "2026-03-17",
+  "workers_dev": false,
+  "preview_urls": false,
+  "triggers": { "crons": ["0 22 * * *"] },
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "d1_databases": [
+    {
+      "binding": "RETAINED_DB",
+      "database_name": "omg-platform",
+      "database_id": "fee8ddab-fb4a-4be4-b8d2-8abb7c2db188"
+    }
+  ]
+}
