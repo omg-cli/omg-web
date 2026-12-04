@@ -2,7 +2,7 @@ import '../src/cloudflare-test.d.ts';
 
 import * as Schema from 'effect/Schema';
 import { Effect, Exit } from 'effect';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { handleStripeWebhook } from '../src/handlers/billing';
 import type { StripeFetch } from '../src/stripe-reconciliation';
@@ -470,7 +470,11 @@ describe('Stripe webhook inbox', () => {
         )
         .run();
 
+      using log = vi.spyOn(console, 'log');
       const response = await handleStripeWebhook(await webhookRequest('evt_inbox_exhausted'), env);
+      expect(log.mock.calls.flat()).toContainEqual(
+        expect.stringContaining('"event":"stripe_webhook.retry_limit_exhausted"')
+      );
       expect(response.status).toBe(200);
       expect(await readInboxRow('evt_inbox_exhausted')).toEqual({
         status: 'dead',

@@ -179,6 +179,7 @@ describe('scheduled invocation outcome', () => {
     )
       .bind(deadId, deadId)
       .run();
+    const log = vi.spyOn(console, 'log');
     try {
       await expect(invokeScheduled('0 2 * * *')).rejects.toThrow('scheduled OMG task(s) failed');
       expect(
@@ -189,7 +190,11 @@ describe('scheduled invocation outcome', () => {
       expect(
         await env.DB.prepare('SELECT id FROM stripe_events WHERE id = ?').bind(deadId).first('id')
       ).toBe(deadId);
+      expect(log.mock.calls.flat()).toContainEqual(
+        expect.stringContaining('"event":"stripe_inbox.health_failed"')
+      );
     } finally {
+      log.mockRestore();
       await env.DB.prepare('DELETE FROM stripe_events WHERE id IN (?, ?)')
         .bind(expiredId, deadId)
         .run();

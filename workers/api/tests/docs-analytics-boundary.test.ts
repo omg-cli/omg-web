@@ -209,6 +209,9 @@ describe('docs ingestion resource boundary', () => {
     });
   });
   it('includes collected site documentation traffic and excludes other paths', async () => {
+    await expect(env.DB.prepare('DELETE FROM docs_analytics_source_events').run()).rejects.toThrow(
+      /view/iu
+    );
     const response = await fetchWorker(
       new Request('https://example.test/api/site/analytics/track', {
         method: 'POST',
@@ -218,7 +221,11 @@ describe('docs ingestion resource boundary', () => {
             event_type: 'pageview',
             event_name: 'page_view',
             session_id: 'docs-reader',
-            properties: { path, referrer: 'github.com', utm: { source: 'newsletter' } },
+            properties: {
+              path,
+              referrer: 'https://github.com/private-path?unused=value',
+              utm: { source: 'newsletter' },
+            },
           })),
         }),
       })

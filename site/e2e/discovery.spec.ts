@@ -39,6 +39,9 @@ test('one documentation URL serves a browser or a Markdown reader', async ({ req
   expect(result.status()).toBe(200);
   expect(result.headers()['content-type']).toContain('text/markdown');
   expect(await result.text()).toContain(`Canonical: https://getomg.dev${path}#${section}`);
+  const web = await request.get(path);
+  expect(await web.text()).toContain(`id="${section}"`);
+  expect(await result.text()).toContain('## Detect drift without repairing it');
   const head = await request.head(alias);
   expect(head.status()).toBe(200);
   expect(await head.text()).toBe('');

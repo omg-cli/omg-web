@@ -145,6 +145,17 @@ describe('security feed edge cache', () => {
     expect(fetcher).toHaveBeenCalledTimes(6);
   });
 
+  it('opens the versioned public feed cache and uses an origin-specific key', async () => {
+    const { securityFeed, securityFeedRuntime } = await import('./security-updates.server');
+    const state = runtime();
+    const open = vi.fn(async () => state.cache);
+    const binding = securityFeedRuntime(state.origin, { open }, state.ctx);
+    await securityFeed(async () => Response.json([]), binding);
+    await Promise.all(state.tasks);
+    expect(open.mock.calls).toEqual([['omg-security-feed-v1']]);
+    expect([...state.entries.keys()]).toEqual([`${state.origin}/__omg-cache/security-feed/v1`]);
+  });
+
   it('isolates origins and never adds caller cookies or query parameters to the key', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const state = runtime('https://getomg.xyz/security/feed.json?token=ignored');

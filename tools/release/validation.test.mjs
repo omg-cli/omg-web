@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
@@ -260,4 +262,21 @@ test('requires a healthy response from the expected deployed revision and versio
   assert.throws(() => assertHealth(200, {}, sha, 'v2'), /source tag/);
   assert.throws(() => assertHealth(200, body, 'b'.repeat(40), 'v2'), /source tag/);
   assert.throws(() => assertHealth(200, body, sha, 'wrong'), /Worker version/);
+});
+
+test('the production environment is available only downstream of source verification', () => {
+  const requireSite = createRequire(new URL('../../site/package.json', import.meta.url));
+  const { parse } = requireSite('yaml');
+  const workflow = parse(
+    readFileSync(new URL('../../.github/workflows/production.yml', import.meta.url), 'utf8')
+  );
+  const { verify, production } = workflow.jobs;
+  assert.equal(verify.environment, undefined);
+  assert.equal(production.environment, 'production');
+  assert.equal(production.needs, 'verify');
+  assert.equal(production.if, undefined);
+  const step = verify.steps.find(step => step.name === 'Verify the exact production commit');
+  assert.equal(step.env.EXPECTED_SOURCE, '${{ github.sha }}');
+  assert.match(step.run, /git rev-parse HEAD/u);
+  assert.match(step.run, /node tools\/release\/production\.mjs/u);
 });

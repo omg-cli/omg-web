@@ -65,6 +65,12 @@ test('every manifest page has matching readable HTML, Markdown and section ancho
           links.add(url.pathname + url.hash);
       }
     }
+    const search = await request.get('/docs/search.json', { params: { q: entry.title } });
+    expect(search.status(), entry.title).toBe(200);
+    const matches = decodeSearch(await search.json()).results.map(
+      result => new URL(result.href, SITE_ORIGIN).pathname
+    );
+    expect(matches, entry.title).toContain(path);
     const markdownPath = new URL(entry.markdownHref).pathname;
     const markdownResponse = await request.get(markdownPath);
     expect(markdownResponse.status(), markdownPath).toBe(200);

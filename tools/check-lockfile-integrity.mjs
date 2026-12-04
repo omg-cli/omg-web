@@ -49,6 +49,25 @@ for (const path of LOCKFILES) {
   const manifest = JSON.parse(
     await readFile(new URL(`../${manifestPath}`, import.meta.url), 'utf8')
   );
+  if (path === 'site/package-lock.json') {
+    const adapterPath = 'vendor/yaml-frontmatter';
+    if (
+      !document.packages[adapterPath] ||
+      document.packages['node_modules/gray-matter']?.resolved !== adapterPath
+    ) {
+      failures.push('site docs must resolve the reviewed YAML frontmatter adapter');
+    }
+  }
+  for (const [location, entry] of Object.entries(document.packages ?? {})) {
+    if (
+      (entry.name === 'gray-matter' ||
+        location.endsWith('/node_modules/gray-matter') ||
+        location === 'node_modules/gray-matter') &&
+      entry.resolved?.startsWith('https://registry.npmjs.org/')
+    ) {
+      failures.push(`${path}: registry gray-matter parser installed at ${location}`);
+    }
+  }
   const scriptPolicy = manifest.allowScripts ?? {};
   const direct = {
     ...manifest.dependencies,

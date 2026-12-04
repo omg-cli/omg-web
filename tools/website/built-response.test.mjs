@@ -26,6 +26,16 @@ for (const stage of ['prod', 'staging']) {
     });
     try {
       await server.listen();
+      if (stage === 'staging') {
+        const denied = await server.fetch('https://example.test/api/auth/sign-in/social', {
+          method: 'POST',
+          headers: { 'CF-Connecting-IP': '192.0.2.3', 'Content-Type': 'application/json' },
+          body: '{}',
+        });
+        assert.equal(denied.status, 503);
+        assert.match(denied.headers.get('Cache-Control'), /no-store/u);
+        assert.deepEqual(await denied.json(), { error: 'Authentication service unavailable' });
+      }
       const path = 'https://example.test/docs/installation/';
       for (const cached of [false, true]) {
         if (cached) assert.equal((await server.fetch(new URL('/seed', path))).status, 204);
