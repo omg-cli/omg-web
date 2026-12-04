@@ -24,6 +24,7 @@ const decodeSearch = Schema.decodeUnknownSync(
 
 test('every advertised sitemap URL is canonical and resolves without a redirect', async ({
   request,
+  page,
 }) => {
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.status()).toBe(200);
@@ -33,8 +34,19 @@ test('every advertised sitemap URL is canonical and resolves without a redirect'
     const url = new URL(href ?? '');
     expect(url.origin).toBe(SITE_ORIGIN);
     expect(url.search + url.hash).toBe('');
-    const response = await request.head(url.pathname, { maxRedirects: 0 });
+    const response = await request.get(url.pathname, { maxRedirects: 0 });
     expect(response.status(), url.pathname).toBe(200);
+    const canonicals = await page.evaluate(
+      html =>
+        Array.from(
+          new DOMParser()
+            .parseFromString(html, 'text/html')
+            .querySelectorAll('link[rel="canonical"]'),
+          element => element.getAttribute('href')
+        ),
+      await response.text()
+    );
+    expect(canonicals, url.pathname).toEqual([url.href]);
   }
 });
 
