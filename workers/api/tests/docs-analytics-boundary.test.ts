@@ -49,11 +49,18 @@ function request(empty: boolean) {
 }
 
 describe('docs ingestion resource boundary', () => {
+  it('rejects anonymous requests to the analytics dashboard at the Worker entry point', async () => {
+    const response = await fetchWorker(
+      new Request('https://example.test/api/docs/analytics/dashboard')
+    );
+    expect(response.status).toBe(401);
+  });
+
   it.each([
     [50, 200, 50],
     [51, 400, 0],
   ])('bounds a %i-event request before writing records', async (count, status, stored) => {
-    const request = new Request('https://example.test/api/docs/analytics', {
+    const batch = new Request('https://example.test/api/docs/analytics', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -66,7 +73,7 @@ describe('docs ingestion resource boundary', () => {
         })),
       }),
     });
-    const response = await fetchWorker(request);
+    const response = await fetchWorker(batch);
     expect(response.status).toBe(status);
     const total = await env.DB.prepare('SELECT COUNT(*) AS total FROM docs_analytics_events').first(
       'total'

@@ -41,7 +41,15 @@ describe('public security feed', () => {
     expect(entries[0]?.detail).toBe('Reject unexpected sources.');
     await securityFeed(fetcher);
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(fetcher.mock.calls.every(([url]) => String(url).includes('sha=main'))).toBe(true);
+    const requests = fetcher.mock.calls.map(([url, init]) => new Request(url, init));
+    expect(requests.map(request => request.url).sort()).toEqual([
+      'https://api.github.com/repos/omg-cli/omg-web/commits?sha=main&per_page=100',
+      'https://api.github.com/repos/omg-cli/omg/commits?sha=main&per_page=100',
+    ]);
+    for (const request of requests) {
+      expect(request.headers.has('Authorization')).toBe(false);
+      expect(request.headers.has('Cookie')).toBe(false);
+    }
   });
 
   it('keeps saved entries when GitHub is rate limited', async () => {

@@ -30,6 +30,10 @@ for (const worker of [productionSite, productionApi]) {
     'production issue automations require detection enabled on the Worker'
   );
 }
+assert.deepEqual(
+  productionApi.ratelimits.find(binding => binding.name === 'API_RATE_LIMITER')?.simple,
+  { limit: 100, period: 60 }
+);
 const databaseId = '0f059202-7042-4588-a89f-ce0ae3f6deba';
 const productionDatabaseIds = new Set(
   [...productionSite.d1_databases, ...productionApi.d1_databases].map(
