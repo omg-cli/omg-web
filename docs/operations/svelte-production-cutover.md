@@ -1,14 +1,10 @@
-# Launch the SvelteKit website on `getomg.xyz`
+# SvelteKit website cutover
 
-- **Status:** production website deployed on 2026-09-04. API origin cutover and legacy-host retirement remain pending.
-- **Canonical hostname:** `getomg.xyz`
-- **Redirect hostnames:** `www.getomg.xyz`, then `omg.latham.cloud`
-- **Target Worker:** `omgsveltesite-website-prod-dlaqgfttmir2ky5x`
-- **Rollback Worker:** `omg-site`
+The September launch used `getomg.xyz`. Current public pages use `getomg.dev`, accounts use `getomg.xyz`, and `omg-site` still serves the legacy host. Use the [production release procedure](staging-release.md) for current deployments. The launch record and original procedure below describe the September migration.
 
 ## Production launch record
 
-The website runs source commit `ac94eee8a83a6bf45f7a84aaeaffefbb7858340e`, merged through PR #81. Production Worker version `ff4f26b1-cef9-4685-a402-76a5a7503dcc` was uploaded at `2026-09-04T19:41:15Z`.
+The September deployment ran source commit `ac94eee8a83a6bf45f7a84aaeaffefbb7858340e`, merged through PR #81. Production Worker version `ff4f26b1-cef9-4685-a402-76a5a7503dcc` was uploaded at `2026-09-04T19:41:15Z`.
 
 - Alchemy attached `getomg.xyz` and `www.getomg.xyz` to the production website Worker.
 - The `www` rule returns HTTP 301 and preserves paths and query strings.
@@ -46,7 +42,7 @@ The next production step is a separately authorized API origin deployment. Keep 
 
 Do not import `omg-site`, `omg-saas`, or D1 into Alchemy state.
 
-## Meet every launch gate
+## Original launch gates
 
 Before the first production write:
 
@@ -70,7 +66,7 @@ https://getomg.xyz/api/auth/callback/github
 
 Record unavailable live credentials as unverified evidence. A skipped test is not a pass.
 
-## Launch the new domain
+## September rollout procedure
 
 ### 1. Refresh the shadow deployment
 
@@ -108,9 +104,9 @@ gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=site 
 Verify these requests before changing the API Worker:
 
 - `GET https://getomg.xyz/health` returns `runtime: sveltekit-alchemy`.
-- The home, docs, privacy, terms, login, and signup pages return the expected status.
-- `GET https://www.getomg.xyz/docs/cli/?runtime=node` returns HTTP 301 to `https://getomg.xyz/docs/cli/?runtime=node`.
-- Canonical, Open Graph, JSON-LD, sitemap, and robots URLs use `https://getomg.xyz`.
+- Check the public home, docs, privacy, terms and updates pages on `getomg.dev` for HTTP 200. Check login and signup on the account host `getomg.xyz`.
+- The tested `www.getomg.xyz/docs/cli/?runtime=node` redirects with 302 to `https://getomg.dev/docs/cli/?runtime=node`. The corresponding `www.getomg.dev` request uses 301.
+- Public canonical, Open Graph, JSON-LD, sitemap and robots URLs use `https://getomg.dev`.
 - Unknown routes return a real 404.
 - Protected routes redirect to login.
 - Installer files and the public verification key match their committed hashes.
@@ -139,46 +135,11 @@ Observe production for at least 15 minutes. Check at launch and every five minut
 
 If a gate fails, remove the `getomg.xyz` domain policy or roll back the Svelte Worker version. Keep `omg.latham.cloud` on `omg-site` while investigating.
 
-## Redirect the old hostname
+## Legacy hostname and search migration
 
-Google recommends a direct permanent redirect for every old URL and asks site owners to keep redirects for at least one year. The redirect must keep each path instead of sending every request to the home page.
+`omg-site` continues to serve `omg.latham.cloud`. The [public redirect allowlist](seo-discovery-release.md) preserves the query string. For example, the legacy docs URL returns 301 to `getomg.xyz`, then 302 to `getomg.dev`. The legacy installer and dashboard return 200, and the legacy API health path returns 404.
 
-After the new domain passes observation:
-
-1. Add `omg.latham.cloud` to `domain.redirects` in `site/alchemy.run.ts`.
-2. Review the Alchemy production plan.
-3. Stop for approval.
-4. Detach the `omg.latham.cloud` Custom Domain from `omg-site`.
-5. Deploy the Alchemy plan at once.
-6. Confirm that representative old paths return HTTP 301 to the same path on `getomg.xyz`.
-7. Confirm that query strings survive the redirect.
-8. Verify DNS, TLS, sitemap, canonical tags, authentication, and billing again.
-
-The detach and attach cannot overlap because one Custom Domain cannot belong to two Workers.
-
-## Retire the old Worker
-
-After the old-host redirect passes production checks:
-
-1. Confirm that `omg-site` has no route or Custom Domain.
-2. Stop for approval.
-3. Delete `omg-site`.
-4. Run the remote resource check and the production Playwright suite.
-5. Record the commit, CI run, deployment result, redirect checks, and observation timestamps in this document.
-
-Keep the `omg.latham.cloud` redirect for at least one year. Keep it indefinitely if its operating cost remains negligible.
-
-## Complete search-engine migration
-
-After launch:
-
-1. Verify both hostname properties in Google Search Console.
-2. Submit the Change of Address from `omg.latham.cloud` to `getomg.xyz`.
-3. Submit `https://getomg.xyz/sitemap.xml`.
-4. Update high-value external links, package metadata, profiles, and release notes to use `getomg.xyz`.
-5. Monitor indexed pages, crawl errors, and search traffic on both properties.
-
-Google documents temporary ranking changes during a domain move. Do not combine this launch with another URL or page-layout migration.
+Moving more paths, shortening the redirect chain, or retiring the legacy Worker requires an owner decision covering the account, installer and API consumers. Public search properties and sitemap submissions should use the canonical host `getomg.dev`.
 
 ## Sources
 
