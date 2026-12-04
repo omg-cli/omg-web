@@ -1,14 +1,10 @@
-# Launch the SvelteKit website on `getomg.xyz`
+# SvelteKit website cutover
 
-- **Status:** production website deployed on 2026-09-04. API origin cutover and legacy-host retirement remain pending.
-- **Canonical hostname:** `getomg.xyz`
-- **Redirect hostnames:** `www.getomg.xyz`, then `omg.latham.cloud`
-- **Target Worker:** `omgsveltesite-website-prod-dlaqgfttmir2ky5x`
-- **Rollback Worker:** `omg-site`
+The September launch used `getomg.xyz`. Current public pages use `getomg.dev`, accounts use `getomg.xyz`, and `omg-site` still serves the legacy host. Use the [production release procedure](staging-release.md) for current deployments. The launch record and original procedure below describe the September migration.
 
 ## Production launch record
 
-The website runs source commit `ac94eee8a83a6bf45f7a84aaeaffefbb7858340e`, merged through PR #81. Production Worker version `ff4f26b1-cef9-4685-a402-76a5a7503dcc` was uploaded at `2026-09-04T19:41:15Z`.
+The September deployment ran source commit `ac94eee8a83a6bf45f7a84aaeaffefbb7858340e`, merged through PR #81. Production Worker version `ff4f26b1-cef9-4685-a402-76a5a7503dcc` was uploaded at `2026-09-04T19:41:15Z`.
 
 - Alchemy attached `getomg.xyz` and `www.getomg.xyz` to the production website Worker.
 - The `www` rule returns HTTP 301 and preserves paths and query strings.
@@ -46,7 +42,7 @@ The next production step is a separately authorized API origin deployment. Keep 
 
 Do not import `omg-site`, `omg-saas`, or D1 into Alchemy state.
 
-## Meet every launch gate
+## Original launch gates
 
 Before the first production write:
 
@@ -70,7 +66,7 @@ https://getomg.xyz/api/auth/callback/github
 
 Record unavailable live credentials as unverified evidence. A skipped test is not a pass.
 
-## Launch the new domain
+## September rollout procedure
 
 ### 1. Refresh the shadow deployment
 

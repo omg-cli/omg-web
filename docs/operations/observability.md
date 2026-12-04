@@ -93,7 +93,7 @@ The available SQL dataset catalogue was readable on 2026-10-09, but a SQL log qu
 
 After dashboard sign-in on 2026-10-09, Alerts → Create an alert → Custom alert → Custom SQL successfully previewed `logs.workersLogs` without changing credentials. One preview initially returned a permission-service 503; retry succeeded. The proposed `logType = 'invocation'` filter returned no site requests. The documented invocation value `cf-worker-event` returned live site fetches with HTTP status values. Both corrected HTTP failure expressions previewed as 0, and a read-only positive control using known successful responses returned 1. These are query-validation results, not notification delivery tests.
 
-The [metric alert record](./omg-metric-alert-candidates.json) contains two enabled HTTP policies, two enabled scheduled-job policies and one disabled daily candidate. It is an operational record, not an API request body; update the enabled policy IDs rather than creating duplicates. The expressions use threshold detection and a manual SQL time range because they contain rolling windows. The saved one-minute evaluation window avoids averaging the result over a longer period. The daily candidate has no policy or delivery configured. Missing completion logs can also reflect ingestion or sampling gaps; these queries are not independent synthetic uptime checks.
+The [metric alert record](./omg-metric-alert-candidates.json) contains two enabled HTTP policies, an enabled scheduled-failure policy, a disabled missing-aggregation policy and an unpublished daily candidate. It is an operational record, not an API request body; update the enabled policy IDs rather than creating duplicates. The expressions use threshold detection and a manual SQL time range because they contain rolling windows. The saved one-minute evaluation window avoids averaging the result over a longer period. The daily candidate has no policy or delivery configured. Missing completion logs can also reflect ingestion or sampling gaps; these queries are not independent synthetic uptime checks.
 
 After the production API promotion, signed-in SQL preview on 2026-10-09 exposed a
 broken draft: `message LIKE '%docs_analytics.aggregate_completed%'` returned zero
@@ -285,7 +285,7 @@ The six ignored site issues are specific low-risk scanner fingerprints. Their
 retained occurrences returned 403 or 404 and reported no matching outbound fetch.
 Live recurrence testing showed that an ignored issue can still dispatch an
 automation notification. Ignoring status is therefore only review bookkeeping.
-Eight apex-only WAF rules block the 462 exact retained scanner paths before Worker
+Eight apex-only WAF rules cover all 462 paths in the October snapshot before Worker
 invocation. The October snapshot in `omg-scanner-waf-rules.json` identifies the eight rules. All eight IDs and six expressions matched on December 4. The first rule on each apex includes three additional paths. Read the current ruleset before planning rollback.
 First-occurrence and recurrence automations for production API and site remain
 enabled. New issue fingerprints still require review, and actual exceptions
