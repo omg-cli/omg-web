@@ -2,7 +2,9 @@ import { json } from '@sveltejs/kit';
 import { securityFeed } from '../../../lib/server/security-updates.server';
 import type { RequestHandler } from './$types';
 
-export const GET: RequestHandler = async ({ fetch, platform, url }) => {
+type FeedRequest = Pick<Parameters<RequestHandler>[0], 'fetch' | 'platform' | 'url'>;
+
+export const GET = async ({ fetch, platform, url }: FeedRequest) => {
   const runtime =
     platform?.ctx && platform.caches
       ? {
