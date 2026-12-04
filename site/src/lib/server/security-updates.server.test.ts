@@ -82,6 +82,19 @@ describe('public security feed', () => {
     }
   });
 
+  it('requires browser and shared-cache revalidation on a stale public feed response', async () => {
+    const { GET } = await import('../../routes/security/feed.json/+server');
+    // SAFETY: Without Cloudflare bindings the public GET reads only the request fetcher and URL.
+    const event = {
+      fetch: async () => new Response(null, { status: 503 }),
+      url: new URL('https://example.test/security/feed.json'),
+    } as Parameters<typeof GET>[0];
+    const response = await GET(event);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
+    expect(await response.json()).toMatchObject({ stale: true });
+  });
+
   it('keeps saved entries when GitHub is rate limited', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const fetcher = vi

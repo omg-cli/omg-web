@@ -372,6 +372,57 @@ describe('Privacy API', () => {
       expect(body.sessions).toHaveLength(1);
     });
 
+    it('bounds all four retained export lists with surplus rows in each table', async () => {
+      const series =
+        'WITH RECURSIVE series(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM series WHERE n < ?) ';
+      await env.DB.batch([
+        env.DB.prepare(
+          series +
+            "INSERT INTO usage (id,license_key,feature,machine_id) SELECT 'bound-' || n,?,'search',? FROM series"
+        ).bind(1001, TEST_LICENSE_SEED, TEST_MACHINE_ID),
+        env.DB.prepare(
+          series +
+            "INSERT INTO usage_daily (id,license_id,date,commands_run) SELECT 'bound-' || n,?,date('2000-01-01','+' || n || ' days'),1 FROM series"
+        ).bind(367, TEST_LICENSE_ID),
+        env.DB.prepare(
+          series +
+            "INSERT INTO analytics_events (id,event_type,event_name,properties,timestamp,session_id,machine_id,license_key,version,platform) SELECT 'bound-' || n,'command','search','{}',datetime('now'),'reader',?,?,'1','linux' FROM series"
+        ).bind(201, TEST_ANALYTICS_MACHINE_ID, TEST_LICENSE_SEED),
+        env.DB.prepare(
+          series +
+            "INSERT INTO customer_notes (id,customer_id,author_id,note_type,content) SELECT 'bound-' || n,?,?,'general','fixture' FROM series"
+        ).bind(501, TEST_CUSTOMER_ID, TEST_CUSTOMER_ID),
+      ]);
+      try {
+        const ctx = createExecutionContext();
+        const response = await worker.fetch(
+          new Request('http://localhost/api/privacy/export', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${TEST_SESSION_TOKEN}`,
+              'Content-Type': 'application/json',
+            },
+            body: '{}',
+          }),
+          env,
+          ctx
+        );
+        await waitOnExecutionContext(ctx);
+        expect(response.status).toBe(200);
+        const body = await decodeResponse(response, PrivacyExportResponseSchema);
+        expect(body.usage).toHaveLength(1000);
+        expect(body.usage_daily).toHaveLength(366);
+        expect(body.analytics_events).toHaveLength(200);
+        expect(body.customer_notes).toHaveLength(500);
+      } finally {
+        await env.DB.prepare(
+          "DELETE FROM customer_notes WHERE customer_id = ? AND id LIKE 'bound-%'"
+        )
+          .bind(TEST_CUSTOMER_ID)
+          .run();
+      }
+    });
+
     it('exports the usage, analytics, install, and note categories erased on delete', async () => {
       await env.DB.prepare(
         `INSERT INTO install_stats (id, install_id, version, platform, backend)
@@ -400,12 +451,24 @@ describe('Privacy API', () => {
         await waitOnExecutionContext(ctx);
 
         expect(response.status).toBe(200);
+        const raw = await response.clone().json();
+        expect(raw).not.toHaveProperty('auth_codes');
+        expect(raw).not.toHaveProperty('session_tokens');
+        expect(raw).toMatchObject({
+          excluded: {
+            auth_codes: expect.any(String),
+            session_tokens: expect.any(String),
+            note_authors: expect.any(String),
+            retained: expect.any(String),
+          },
+        });
         const body = await decodeResponse(response, PrivacyExportResponseSchema);
         expect(body.usage?.length).toBeGreaterThan(0);
         expect(body.usage_daily?.length).toBeGreaterThan(0);
         expect(body.analytics_events?.length).toBeGreaterThan(0);
         expect(body.install_stats ?? []).toHaveLength(1);
         expect(body.customer_notes ?? []).toHaveLength(1);
+        expect(body.customer_notes?.[0]).not.toHaveProperty('author_id');
         expect(body).toHaveProperty('excluded');
       } finally {
         await env.DB.prepare('DELETE FROM install_stats WHERE id = ?')

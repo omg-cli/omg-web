@@ -125,7 +125,12 @@ describe('security feed edge cache', () => {
     await securityFeed(fetcher, state);
     await Promise.all(state.tasks);
     const fresh = await securityFeed(fetcher, state);
-    vi.setSystemTime(Date.now() + 300_001);
+    const stored = [...state.entries.values()];
+    expect(stored).toHaveLength(1);
+    expect(stored[0]?.headers.get('Cache-Control')).toBe('public, max-age=86400');
+    vi.setSystemTime(Date.now() + 299_999);
+    expect(await securityFeed(fetcher, state)).toEqual(fresh);
+    vi.setSystemTime(Date.now() + 2);
     const upstream = Promise.withResolvers<Response>();
     fetcher.mockImplementation(async () => (await upstream.promise).clone());
     const stale = await securityFeed(fetcher, state);

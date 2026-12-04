@@ -1,3 +1,4 @@
+import { SITE_ORIGIN } from '../../shared/public-site';
 import { expect, test } from '@playwright/test';
 import { Schema } from 'effect';
 
@@ -20,6 +21,22 @@ const decodeSearch = Schema.decodeUnknownSync(
     results: Schema.Array(Schema.Struct({ href: Schema.String, heading: Schema.String })),
   })
 );
+
+test('every advertised sitemap URL is canonical and resolves without a redirect', async ({
+  request,
+}) => {
+  const sitemap = await request.get('/sitemap.xml');
+  expect(sitemap.status()).toBe(200);
+  const entries = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/gu)];
+  expect(entries.length).toBeGreaterThan(0);
+  for (const [, href] of entries) {
+    const url = new URL(href ?? '');
+    expect(url.origin).toBe(SITE_ORIGIN);
+    expect(url.search + url.hash).toBe('');
+    const response = await request.head(url.pathname, { maxRedirects: 0 });
+    expect(response.status(), url.pathname).toBe(200);
+  }
+});
 
 test('every manifest page has matching readable HTML, Markdown and section anchors', async ({
   request,
