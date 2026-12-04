@@ -84,7 +84,7 @@ Detection immediately reported two live site issues classified as low-risk vulne
 Saved queries do not send notifications. The following operational conditions have separate acceptance states:
 
 1. HTTP failure rates: two custom SQL policies enabled on 2026-10-09 after explicit authorization, separately for the production API (`9fdb3dbf577c4a65b0ad1052b140dff4`) and site (`ff4eac3a988545e4b5cbc0ad531e5b68`). They trigger on at least five 5xx responses and at least 5% of requests in five minutes, evaluate every five minutes, and repeat at most hourly to the authorized existing email destination. Readback verifies both SQL expressions, thresholds, intervals, enabled state, and sole destination. No additional synthetic email was sent; real incident delivery has not yet been observed. Client cancellations are not automatically server errors. Native Issues occurrence rules are distinct from this rate calculation.
-2. Scheduled failures: any of the six explicit failed-task events in 15 minutes. Missing aggregation: no successful five-minute aggregation in 20 minutes. Both policies were enabled after explicit authorization on 2026-10-09: `99d5c43a4f9b41bda659420135d86630` and `5ff482687d4f4415aac1bed9ec84c705`. Exact queries, threshold >=1, one-minute evaluation windows, five-minute checks, hourly repeats, enabled state and sole existing email destination passed API readback. Incident delivery is unverified, and no additional test email was sent. Missing daily retention remains disabled until its native daily completion and healthy SQL signal are accepted.
+2. The scheduled-failure policy remains enabled. The older 20-minute missing-aggregation policy is disabled. The native HTTPS check polls production `/health/scheduled` every 60 seconds and requires two consecutive failures or recoveries. The daily alert still requires an observed native daily completion and healthy SQL signal.
 3. Billing inbox: the deployed scheduled health check detects any unprocessed dead event, received/failed event older than 15 minutes, or processing lease older than 15 minutes. A processing row without a lease uses its creation time; a missing/invalid age is unhealthy. Fresh processing leases are protected even for an older event. The check is read-only and does not replay events. Native healthy completion is verified in production; notification delivery for this condition remains pending.
 4. Latency: gather a representative baseline first. The 2026-10-09 observation had only five site requests and two API requests in 15 minutes, which is insufficient to choose a reliable p95 threshold.
 5. Credit spend: existing policy `dba385c80560401793bffee7b8c119f6` is enabled with a $10 usage-spend threshold, verified on 2026-10-09. The signed-in Credits dashboard confirms an active $10,000 grant, estimated remaining balance $10,000 as of October 9, programme start October 6, 2026, and expiry October 6, 2027. Monthly invoices confirm the final balance. The dashboard excludes Registrar purchases and AI Gateway and lists product credit caps of $10,000 for R2 and $50,000 for Workers AI; these caps do not increase the account's $10,000 grant. Preserve the alert: it monitors account-wide usage spend, not remaining grant credit. Budget alerts do not cap spend or include recurring subscription fees.
@@ -217,7 +217,7 @@ Use Cloudflare Workers Logs to monitor:
 
 Correlate by Cloudflare invocation metadata and trace identifiers. Do not introduce customer identifiers solely for log correlation.
 
-Both implementations expose `version` from `CF_VERSION_METADATA` in `/health`: Cloudflare's version ID, deployment tag, and upload timestamp. Production API identity is accepted for source `b2ef8e9` and its actual version above. Current staging source `ddee760` runs with `BILLING_ENABLED=false`; both health endpoints return200 with verified source/version identities, and API health reports `features.billing=disabled`. Stripe test configuration is only required when staging billing is enabled. Live site health responses carry the verified version tags. Missing metadata is `null`; an empty tag does not establish a source revision. Releases must use the full Git SHA as `wrangler deploy --tag` and retain both Worker version IDs. Health probes do not verify OAuth, paid billing, or CLI activation; paid-tier acceptance is deferred.
+Both implementations expose `version` from `CF_VERSION_METADATA` in `/health`: Cloudflare's version ID, deployment tag, and upload timestamp. Production API identity is accepted for source `b2ef8e9` and its actual version above. Current staging source `ddee760` runs with `BILLING_ENABLED=false`; both health endpoints return200 with verified source/version identities, and API health reports `features.billing=disabled`. Stripe test configuration is only required when staging billing is enabled. On December 4 the production site returned an empty tag. Its source is unverified pending a tagged release. Missing metadata is `null`; an empty tag does not establish a source revision. Releases must use the full Git SHA through the verified release command and retain both Worker version IDs. Health probes do not verify OAuth, paid billing, or CLI activation; paid-tier acceptance is deferred.
 
 ## Release validation
 
@@ -279,15 +279,14 @@ columns and a non-null CTA target. Raw events are not copied, modified, or given
 a longer retention period. Current and previous UTC days are refreshed by the
 existing scheduler; retained historical documentation dates are rebuilt once
 during promotion. Site-derived input remains subject to the existing ninety-day
-site retention and legacy docs input to its existing seven-day retention.
+site retention and legacy docs input to its existing seven-day retention. On December 4 the retained production D1 database still contained docs-scoped events older than 91 days. Production Cron targets PostgreSQL; cleanup of retained D1 requires data-owner approval.
 
 The six ignored site issues are specific low-risk scanner fingerprints. Their
 retained occurrences returned 403 or 404 and reported no matching outbound fetch.
 Live recurrence testing showed that an ignored issue can still dispatch an
 automation notification. Ignoring status is therefore only review bookkeeping.
 Eight apex-only WAF rules block the 462 exact retained scanner paths before Worker
-invocation. Their expressions and rollback identifiers are recorded in
-`omg-scanner-waf-rules.json`; the existing getomg.dev scanner rule is preserved.
+invocation. The October snapshot in `omg-scanner-waf-rules.json` identifies the eight rules. All eight IDs and six expressions matched on December 4. The first rule on each apex includes three additional paths. Read the current ruleset before planning rollback.
 First-occurrence and recurrence automations for production API and site remain
 enabled. New issue fingerprints still require review, and actual exceptions
 continue to notify. Restore an ignored fingerprint to active if its evidence

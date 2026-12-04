@@ -63,7 +63,7 @@
     "svelte-check": "4.7.6",
     "typescript": "6.0.3",
     "vfile": "6.0.3",
-    "vite": "8.2.4",
+    "vite": "8.4.1",
     "vitest": "4.1.12"
   },
   "overrides": {
@@ -74,7 +74,7 @@
     "better-auth": {
       "@sveltejs/kit": "3.1.1"
     },
-    "hono": "4.13.16",
+    "hono": "4.13.18",
     "lodash": "4.18.1",
     "valibot": "1.5.0",
     "devalue": "5.9.4",

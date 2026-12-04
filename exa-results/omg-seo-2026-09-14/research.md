@@ -35,7 +35,7 @@ The old domain still publishes an older version of OMG and claims it is canonica
 
 Verify ownership of old and new properties, then submit Change of Address where applicable and the new sitemap. Update the GitHub repository homepage, README links, release templates, and other controlled links to the canonical domain. Keep redirects for at least a year and preferably indefinitely while old links exist. These steps follow [Google's migration guidance](https://developers.google.com/search/docs/crawling-indexing/site-move-with-url-changes) and [Change of Address requirements](https://support.google.com/webmasters/answer/9370220).
 
-**Acceptance:** Old public URLs resolve in one permanent hop to the equivalent 200 page. New HTML, social tags, JSON-LD, sitemap entries, and controlled external links agree on getomg.xyz.
+**September proposal, superseded.** Public metadata now uses `getomg.dev`. The [legacy migration record](../../docs/operations/seo-discovery-release.md) describes the public redirect allowlist and the endpoints still served by the old Worker.
 
 ## 2. Preserve the SEO settings that already work
 
