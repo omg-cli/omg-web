@@ -279,7 +279,7 @@ columns and a non-null CTA target. Raw events are not copied, modified, or given
 a longer retention period. Current and previous UTC days are refreshed by the
 existing scheduler; retained historical documentation dates are rebuilt once
 during promotion. Site-derived input remains subject to the existing ninety-day
-site retention and legacy docs input to its existing seven-day retention. On December 4 the retained production D1 database still contained docs-scoped events older than 91 days. Production Cron targets PostgreSQL; cleanup of retained D1 requires data-owner approval.
+site retention and legacy docs input to its existing seven-day retention. The [retained D1 Worker](../../workers/retained-d1/wrangler.json) runs daily at 22:00 UTC against `omg-platform` independently of the PostgreSQL API Cron. Its completion log records the cutoff and deleted count. Remove its Cron when retiring that database.
 
 The six ignored site issues are specific low-risk scanner fingerprints. Their
 retained occurrences returned 403 or 404 and reported no matching outbound fetch.
