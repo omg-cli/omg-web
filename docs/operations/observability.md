@@ -182,11 +182,7 @@ or `stripe_inbox.health_failed` and rejects the invocation when the inbox needs
 review. See the [scheduled Worker tests](../../workers/api/tests/scheduled.test.ts) for the failure response and unchanged inbox rows. Production native healthy
 completion is accepted; actual incident notification delivery remains unverified.
 
-The webhook follow-up emits `stripe_webhook.retry_limit_exhausted` when an incoming
-delivery finds an exhausted failed row or an exhausted processing row whose lease
-has expired. The atomic transition clears the raw payload and claim and records a
-dead event without starting a twenty-first attempt. Subsequent deliveries are
-acknowledged. An active final lease is still busy and can complete. This code is
+See the [webhook inbox tests](../../workers/api/tests/stripe-webhook-inbox.test.ts) for exhaustion, replay and lease handling. This code is
 included in the accepted production API source `b2ef8e9`; it does not detect an
 abandoned event without another delivery, so the deployed scheduled health check
 remains necessary. Paid webhook acceptance is deferred.
@@ -235,19 +231,7 @@ Never mutate production bindings or sampling settings during an audit-only task.
 
 # Scheduled health and documentation repair, 2026-10-14
 
-`GET /health/scheduled` reads durable D1 task receipts and returns uncached HTTP
-200 only when documentation aggregation completed within twenty minutes and no
-task has a failed or expired pending attempt. A pending task with a previous
-success newer than its last failure remains healthy for at most sixty seconds
-from its latest attempt. This allowance is shorter than the five-minute Cron
-interval; overlapping starts retain the latest-attempt window. Missing state,
-future success or attempt timestamps, stale completion, and unreadable D1 return
-sanitized HTTP 503. Health uses D1 query execution time, so a completion during a
-slow read does not appear to be in the future. Each task records
-a pending UUID before execution. Only that attempt can complete its receipt;
-a failure also records its completion time, so overlapping work cannot hide a
-later failure. If D1 cannot admit an attempt, the task does not run and the
-scheduled invocation rejects. Native Issues remains the immediate signal when
+See the [scheduled-health tests](../../workers/api/tests/scheduled-health.test.ts) for interpreting `/health/scheduled`, and the [scheduler tests](../../workers/api/tests/scheduled.test.ts) for admission failures. Native Issues remains the immediate signal when
 the durable store itself cannot record an admission failure.
 
 An independent native Health Check probes this endpoint every sixty seconds,
@@ -258,10 +242,7 @@ Do not restore that absence expression: SQL sampling can remove the handful of
 completion logs in its window even with full log ingestion. The HTTP failure-rate
 and scheduled SQL failure policies remain supplementary diagnostics.
 
-Documentation aggregation now reads `docs_analytics_source_events`, a read-only
-view of retained legacy docs events and site events at exactly `/docs` or below
-`/docs/`. It uses server ingestion dates, reduced referrer domains, geographic
-columns and a non-null CTA target. Raw events are not copied, modified, or given
+The [D1 ingestion tests](../../workers/api/tests/docs-analytics-boundary.test.ts) exercise the sources for documentation aggregates. Raw events are not copied, modified, or given
 a longer retention period. Current and previous UTC days are refreshed by the
 existing scheduler; retained historical documentation dates are rebuilt once
 during promotion. Site-derived input remains subject to the existing ninety-day

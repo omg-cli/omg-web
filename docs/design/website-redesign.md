@@ -16,7 +16,7 @@ Below it, a package backend definition list sits beside a raised runtime panel. 
 
 The root layout retains shared header/footer ownership and the public/workspace theme boundary. HomeHero owns the introduction; HomeTerminal owns command selection and playback; terminal-examples holds source-reviewed fixtures. InstallationView owns clipboard outcomes and associated analytics. Auth, server loads, metadata, document data, privacy behavior, and backend contracts keep their existing owners.
 
-Public pages follow system light/dark preference until the visitor selects a preference. The same-origin theme script applies the root attribute, persists omg-theme, updates browser theme color, and handles system/cross-tab changes. CSS supports the no-JavaScript system preference. Account and operator workspaces retain their scoped operational dark palette.
+See the [theme interaction tests](../../site/e2e/discovery.spec.ts). Account and operator workspaces retain their scoped operational dark palette.
 
 Keep supported x86_64 Linux and Apple Silicon macOS scope, including supported Linux inside WSL2; there is no native Windows build. Environment capture/drift checks remain scoped to Arch, Debian, and Ubuntu. Installation visibly downloads a script for review before execution and explains GitHub CLI provenance verification. Historical unequal-work benchmark timings remain qualified rather than promoted as speedup proof.
 
@@ -28,6 +28,6 @@ Preserve native details navigation/disclosure, visible focus, wrapping commands,
 
 ## Verification and remaining review
 
-Validate Svelte/types, site unit tests, production build and bundle budget, and focused public browser coverage. Inspect desktop/mobile light/dark screenshots together; exercise command selection/playback, reduced motion, navigation, clipboard outcomes, and keyboard menu operation. Verification evidence belongs in the task report; this document does not claim that an unrun check passed.
+Inspect desktop/mobile light/dark screenshots together; exercise command selection/playback, reduced motion, navigation, clipboard outcomes, and keyboard menu operation.
 
 The user reviewed the actual local preview and approved release. No participant research was performed. A later usability study could ask developers to explain package/runtime scope, find platform requirements, inspect a command, and reach the appropriate install/runtime guide; record only observations actually collected.

@@ -13,10 +13,7 @@ npm run release:staging -- --ci-run RUN_ID --output /absolute/path/to/new-receip
 npm run release:staging -- --ci-run RUN_ID --output /absolute/path/to/new-release --deploy
 ```
 
-CI explicitly checks out and verifies the source commit in each required job. The release
-command checks the run's repository, source SHA, workflow, completed status, and
-successful `check`, `e2e-anonymous`, and `postgres-integration` jobs, each with a
-successful source-verification step. Current `main` must be an
+The [release validation tests](../../tools/release/validation.test.mjs) define the CI receipts accepted for promotion. Current `main` must be an
 ancestor of the candidate; merge any newer changes and rerun CI before publishing.
 
 The PostgreSQL job starts a fresh database on the GitHub runner with synthetic
@@ -43,11 +40,7 @@ step of their own. Keep the same replica identity settings.
    A failed concurrent build can leave an invalid index. Inspect it, remove the
    invalid index concurrently, and retry the build.
 2. Run [002_docs_utm_nullable_cutover.sql](../../tools/postgres/migrations/002_docs_utm_nullable_cutover.sql)
-   with error stopping enabled. It swaps the old primary key for the prepared
-   unique index and allows `NULL` in the two optional dimensions. The cutover
-   locks the table briefly and rolls back on a lock timeout. The date and source
-   stay required. The index treats `NULL` keys as equal and keeps blank strings
-   distinct.
+   with error stopping enabled. The [PostgreSQL integration fixture](../../tools/postgres/worker.test.mjs) exercises the schema cutover and lock timeout.
 3. Promote the API Worker and check `/health/scheduled` after the next aggregate.
    A Worker rollback can use the migrated schema. Restoring the old primary key
    is only possible when there are no rows with `NULL` in either dimension. Once
@@ -58,11 +51,7 @@ their remote D1/service/rate bindings, the production GitHub OAuth client ID, th
 absence of a staging GitHub secret and email binding, required secret names, and
 the complete migration ledger. Secret presence does not prove credential validity;
 post-deploy health and the separate authenticated acceptance flow cover different
-parts of readiness. Paid tiers are deferred for the current rollout. The candidate
-config explicitly sets `BILLING_ENABLED=false`, so Stripe secrets are not required
-and Stripe-consuming routes return 404 before touching providers or data. After
-publication, the command requires both the disabled binding and API health's
-`features.billing=disabled`. A 503 still fails release readiness. Existing remote
+parts of readiness. Paid tiers are deferred for the current rollout. See the [disabled billing boundary](../../workers/api/tests/deployment.test.ts) and [release health checks](../../tools/release/health.test.mjs). Existing remote
 legacy configuration is only accepted as the recorded before state.
 
 With `--deploy`, it installs all three dependency trees from their lockfiles using

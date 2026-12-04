@@ -162,18 +162,10 @@ Use Better Auth `1.7.7` on both Workers in the coordinated cutover. Restart any
 sign-in begun during the version transition.
 
 The standard proxy plugin grants participating deployments shared identity
-authority. OMG removes **all proxy completion endpoint registrations from
-production**, including the deprecated endpoint, while retaining the GitHub
-code-exchange hooks. Consequently production can return profiles to staging but
-cannot create a production session from a proxy profile. Completion endpoints
-exist only in the staging configuration. This is an application customization of
-the documented plugin interface, not an upstream broker-only option. Re-run the
-auth boundary tests on every Better Auth upgrade. Protect the proxy secret as an
+authority. Review the [proxy boundary tests](../../site/src/lib/server/oauth-proxy.server.test.ts) on Better Auth upgrades. Protect the proxy secret as an
 authentication credential for staging; it also decrypts proxied GitHub tokens.
 
-The profile lifetime is 30 seconds, OAuth state is consumed once, and cookies use
-separate host-scoped session secrets. Query redaction must remain enabled because
-the callback carries encrypted credentials. Local tests use the real Better Auth
+Redact callback query values because the callback carries encrypted credentials. Local tests use the real Better Auth
 handlers and OMG configuration, separate memory databases, and synthetic GitHub
 responses; they do not establish live GitHub or D1 acceptance.
 

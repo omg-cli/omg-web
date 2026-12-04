@@ -38,7 +38,7 @@ The Alchemy production plan can read the pending zone, but do not deploy the red
 
 ## Local environment contract
 
-`site/alchemy.environment.mjs` is the only supported wrapper for Alchemy commands. It loads the local Alchemy environment without printing values, accepts only `shadow` and `prod`, and rejects non-interactive deployment without `--yes`.
+Use the repository scripts below for Alchemy.
 
 ```bash
 npm run plan --prefix site -- --stage shadow

@@ -130,7 +130,7 @@ required for the offline review workflow.
 
 ## Verify a published correction
 
-Check representation selection on the same canonical URL in sequence. Request HTML, then Markdown, then HTML again. The negotiated response varies on `Accept`. Clients with fixed headers can fetch the corresponding `.md` URL. Search JSON returns a `markdownHref` for each result. Fetch it directly and compare its canonical heading with the HTML result. An unknown section ID must return 404.
+Check the published URL and section that changed. The [browser probes](../../site/e2e/discovery.spec.ts) exercise the local representation contract.
 
 ```sh
 curl -fsS -H 'Accept: text/html' https://getomg.dev/docs/environments/

@@ -2,14 +2,14 @@
 
 Status: **approved by the repository owner**: “Keep tooling; approve listed license exceptions.” The approval applies only to the listed packages and versions in this repository. No organization-wide policy was changed.
 
-The three project policies (`.snyk`, `site/.snyk`, and `workers/api/.snyk`) accept 54 project-specific license findings: 30 LGPL-3.0-category libvips findings and 24 MPL-2.0 Lightning CSS findings. They represent 22 distinct package/license advisories repeated across projects. The version-specific policy paths do not accept later package versions automatically.
+The three project policies (`.snyk`, `site/.snyk`, and `workers/api/.snyk`) accept 54 project-specific license findings: 30 LGPL-3.0-category libvips findings and 24 MPL-2.0 Lightning CSS findings. They represent 22 distinct package/license advisories repeated across projects.
 
 | Family                               | Approved version | Supplied through                                                       | Upstream license                      |
 | ------------------------------------ | ---------------- | ---------------------------------------------------------------------- | ------------------------------------- |
 | `@img/sharp-libvips-*`               | 1.3.4            | Sharp 0.35.5 through Miniflare/Wrangler and the docs image integration | LGPL-3.0-or-later binary distribution |
 | `lightningcss` and platform packages | 1.33.0           | Vite and Vitest                                                        | MPL-2.0                               |
 
-The [approval inventory](./snyk-license-approvals-2026-11-20.json) records each project, package, version, advisory and representative dependency path, plus approval and bundle-review evidence. These are accepted license findings, not removed code or fixed vulnerabilities. No security advisory is ignored and no source is excluded. The full development-inclusive Snyk scan must still pass for unapproved findings.
+The [approval inventory](./snyk-license-approvals-2026-11-20.json) records each project, package, version, advisory and representative dependency path, plus approval and bundle-review evidence. These are accepted license findings, not removed code or fixed vulnerabilities. The full development-inclusive Snyk scan must still pass for unapproved findings.
 
 ## Packaging and notices
 
