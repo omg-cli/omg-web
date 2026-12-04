@@ -1,11 +1,6 @@
 # Dependency pins and removal conditions
 
-All dependency versions and overrides are exact. Renovate must not automerge changes to this file, an `overrides` block, or `allowScripts`.
-
-## Root `package.json`
-
-- `effect` `3.22.2` owns schema and runtime imports used by top-level `shared/` contracts. Remove it only after every retained shared module stops importing Effect.
-- `oxlint` and the checked-in anti-slop plugin enforce the repository TypeScript policy across shared, website, Worker, test, and tool sources.
+Renovate must not automerge changes to this file, an `overrides` block, or `allowScripts`.
 
 ## `site/package.json`
 
@@ -16,20 +11,6 @@ All dependency versions and overrides are exact. Renovate must not automerge cha
 - `@hono/node-server`, `hono`, `lodash`, and `valibot` are security floors for Alchemy's non-optional Prisma development dependency chain. Remove them when Alchemy makes that chain optional or resolves audited versions itself.
 - `@hono/node-server` is pinned to `2.1.6` to include the WebSocket upgrade and request-path fixes. [GHSA-qv5m-9pm6-hqp3](https://github.com/advisories/GHSA-qv5m-9pm6-hqp3) · [GHSA-jpvv-r467-5p4w](https://github.com/advisories/GHSA-jpvv-r467-5p4w)
 - `deepmerge` resolves to the API-compatible `@shivammathur/deepmerge` fork at exact version `4.3.2`. Upstream `deepmerge` has no patched release for [GHSA-gcqx-w48m-w2h4](https://github.com/advisories/GHSA-gcqx-w48m-w2h4). The [fork patch](https://github.com/shivammathur/deepmerge) excludes `__proto__` while copying both target and source keys. `site/src/lib/build-config-merge.test.ts` checks prototype protection and the custom array-replacement behavior used by the Svelte build plugin. Remove this alias when upstream ships a verified fix or the plugin removes this dependency.
-
-## `workers/api/package.json`
-
-Worker dependency changes require the exact generated binding declarations, strict source and test typechecks, the Worker integration suite, a Wrangler dry run, and a clean audit.
-
-## Audit availability
-
-`npm audit` is the primary vulnerability gate. Only exhausted registry or network failures switch the gate to OSV, which checks every exact npm package version in all three lockfiles. Vulnerability results, malformed lockfiles, incomplete responses, and unavailable OSV requests fail immediately.
-
-## Install-script trust
-
-Every package with an allowed lifecycle script is version-qualified in each workspace's `allowScripts` block. Version upgrades must update both the lockfile and the corresponding trust entry in the same reviewed change.
-
-`tools/check-lockfile-integrity.mjs` rejects registry packages without a locked tarball URL and integrity digest. Dependencies bundled inside an integrity-pinned parent tarball are the only exception.
 
 ## Cloudflare staging validation, 2026-10-09
 

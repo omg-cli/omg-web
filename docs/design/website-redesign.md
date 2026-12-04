@@ -4,7 +4,7 @@
 
 The user reviewed and approved the replacement on 2026-11-11 and authorized merging it into main and deploying it with Wrangler. The user chose familiar modern CLI-tool craft, naming bun.com and ripgrep.dev, and rejected the earlier green-tinted palette and repetitive slogan/feature-row layout. The implemented design follows that reviewed direction.
 
-The current public palette is neutral white/charcoal with an orange action accent. Runtime CSS is canonical and DESIGN.md mirrors it. The surface contract lives in `.impeccable/surfaces/site-src-routes-page-svelte.md`; this document records implementation and validation context.
+The current public palette is neutral white/charcoal with an orange action accent. Runtime CSS is canonical and DESIGN.md mirrors it.
 
 ## Implemented composition
 

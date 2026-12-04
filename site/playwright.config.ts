@@ -7,8 +7,8 @@ const localWebServer =
     ? {
         webServer: {
           command: 'npm run dev:e2e',
-          url: baseURL,
-          reuseExistingServer: !process.env['CI'],
+          url: new URL('/health', baseURL).href,
+          reuseExistingServer: false,
           timeout: 180_000,
         },
       }

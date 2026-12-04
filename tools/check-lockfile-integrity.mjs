@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises';
+import { isRecord, isString } from 'effect/Predicate';
 
 const LOCKFILES = [
   'package-lock.json',
@@ -8,6 +9,40 @@ const LOCKFILES = [
 ];
 
 const failures = [];
+const exactVersion = /^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/u;
+
+function checkPins(entries, manifestPath, direct, section) {
+  for (const [name, spec] of Object.entries(entries)) {
+    const location = `${section}.${name}`;
+    if (section.startsWith('overrides') && isRecord(spec)) {
+      checkPins(spec, manifestPath, direct, location);
+      continue;
+    }
+    if (!isString(spec)) {
+      failures.push(`${manifestPath}: ${location} requires a version string`);
+      continue;
+    }
+    if (
+      section.startsWith('overrides') &&
+      spec.startsWith('$') &&
+      Object.hasOwn(direct, spec.slice(1))
+    ) {
+      continue;
+    }
+    if (
+      manifestPath === 'site/package.json' &&
+      name === 'gray-matter' &&
+      spec === 'file:vendor/yaml-frontmatter'
+    ) {
+      continue;
+    }
+    const version = spec.startsWith('npm:') ? spec.slice(spec.lastIndexOf('@') + 1) : spec;
+    if (!exactVersion.test(version)) {
+      failures.push(`${manifestPath}: ${location} requires an exact version`);
+    }
+  }
+}
+
 for (const path of LOCKFILES) {
   const document = JSON.parse(await readFile(new URL(`../${path}`, import.meta.url), 'utf8'));
   const manifestPath = path.replace('package-lock.json', 'package.json');
@@ -15,6 +50,21 @@ for (const path of LOCKFILES) {
     await readFile(new URL(`../${manifestPath}`, import.meta.url), 'utf8')
   );
   const scriptPolicy = manifest.allowScripts ?? {};
+  const direct = {
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+    ...manifest.optionalDependencies,
+    ...manifest.peerDependencies,
+  };
+  for (const section of [
+    'dependencies',
+    'devDependencies',
+    'optionalDependencies',
+    'peerDependencies',
+  ]) {
+    checkPins(manifest[section] ?? {}, manifestPath, direct, section);
+  }
+  checkPins(manifest.overrides ?? {}, manifestPath, direct, 'overrides');
   for (const [packagePath, entry] of Object.entries(document.packages ?? {})) {
     if (packagePath.length === 0 || entry.link === true || entry.inBundle === true) continue;
     if (path === 'site/package-lock.json' && packagePath === 'vendor/yaml-frontmatter') {
@@ -54,7 +104,10 @@ for (const path of LOCKFILES) {
     }
   }
   for (const policyKey of Object.keys(scriptPolicy)) {
-    if (!policyKey.includes('@')) {
+    if (
+      policyKey.lastIndexOf('@') < 1 ||
+      !exactVersion.test(policyKey.slice(policyKey.lastIndexOf('@') + 1))
+    ) {
       failures.push(`${manifestPath}: ${policyKey} is not version-qualified`);
     }
   }

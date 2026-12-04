@@ -1,4 +1,26 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
+
+function shouldPauseForHydration(request: Request): boolean {
+  const pathname = new URL(request.url()).pathname;
+  // The parser waits for theme.js. Standalone terminal controls also run before hydration.
+  return (
+    request.resourceType() === 'script' &&
+    pathname !== '/theme.js' &&
+    !pathname.startsWith('/terminal/')
+  );
+}
+
+test('the local site reports an unbound healthy runtime', async ({ request }) => {
+  test.skip(Boolean(process.env['E2E_BASE_URL']?.trim()), 'Local Vite contract');
+  const response = await request.get('/health', { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^application\/json(?:;|$)/iu);
+  expect(await response.json()).toMatchObject({
+    runtime: 'sveltekit-alchemy',
+    status: 'ok',
+    version: null,
+  });
+});
 
 test('one documentation URL serves a browser or a Markdown reader', async ({ request }) => {
   const path = '/docs/environments/';
@@ -72,14 +94,17 @@ test('preserves a mobile menu opened before hydration', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const scripts = Promise.withResolvers<void>();
   await page.route('**/*', async route => {
-    if (route.request().resourceType() === 'script') await scripts.promise;
+    if (shouldPauseForHydration(route.request())) await scripts.promise;
     await route.continue();
   });
   await page.goto('/', { waitUntil: 'commit' });
   const menu = page.locator('.mobile-menu');
-  await menu.locator('summary').click();
-  await expect(menu).toHaveAttribute('open', '');
-  scripts.resolve();
+  try {
+    await menu.locator('summary').click();
+    await expect(menu).toHaveAttribute('open', '');
+  } finally {
+    scripts.resolve();
+  }
   await page.waitForLoadState('networkidle');
   await expect(menu).toHaveAttribute('open', '');
   await menu.getByRole('link', { name: 'Runtimes', exact: true }).click();
@@ -221,13 +246,7 @@ test('the terminal accepts commands before the app hydrates and keeps them throu
 }) => {
   const { promise: paused, resolve: resume } = Promise.withResolvers<void>();
   await page.route('**/*', async route => {
-    const request = route.request();
-    if (
-      request.resourceType() === 'script' &&
-      !new URL(request.url()).pathname.startsWith('/terminal/')
-    ) {
-      await paused;
-    }
+    if (shouldPauseForHydration(route.request())) await paused;
     await route.continue();
   });
   try {

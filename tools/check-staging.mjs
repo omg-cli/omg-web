@@ -15,6 +15,15 @@ for (const worker of [site, api, productionSite, productionApi]) {
   assert.equal(worker.observability.redact_query_string, true);
 }
 for (const worker of [productionSite, productionApi]) {
+  const { logs, traces } = worker.observability;
+  assert.equal(worker.observability.enabled, true);
+  assert.equal(logs.enabled, true);
+  assert.equal(logs.invocation_logs, true);
+  assert.equal(logs.persist, true);
+  assert.equal(logs.head_sampling_rate, 1);
+  assert.equal(traces.enabled, true);
+  assert.equal(traces.persist, true);
+  assert.equal(traces.head_sampling_rate, 0.01);
   assert.equal(
     worker.observability.issues?.enabled,
     true,

@@ -21,7 +21,7 @@
     "deploy": "node ../tools/release/production.mjs --target site --deploy",
     "destroy": "node alchemy.environment.mjs destroy",
     "dev": "node alchemy.environment.mjs dev",
-    "dev:e2e": "vite dev --host 127.0.0.1 --port 4173",
+    "dev:e2e": "vite dev --host 127.0.0.1 --port 4173 --strictPort",
     "plan": "node alchemy.environment.mjs plan",
     "preview": "vite preview",
     "sync": "svelte-kit sync",

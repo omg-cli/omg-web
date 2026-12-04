@@ -3,7 +3,6 @@
 ## Scope and evidence
 
 Research: [Exa findings and sources](../../exa-results/omg-seo-2026-09-14/research.md).
-Implementation: [plan](../superpowers/plans/2026-09-14-seo-discovery.md).
 
 The release retains SvelteKit and the existing Cloudflare Worker. It adds seven
 authored guides, three category indexes, consistent metadata and social previews,

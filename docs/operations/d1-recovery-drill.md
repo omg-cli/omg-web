@@ -10,20 +10,6 @@ the database. It cannot target an existing database by argument.
 npm run drill:d1-recovery -- --remote --output /absolute/path/to/new-drill-receipts
 ```
 
-The account is pinned to OMG's Cloudflare account. The generated name contains a
-date and random suffix. Before restore and deletion, the tool verifies the remote
-database name and ID against its creation result and rejects production, staging,
-and the retained old shadow database IDs. It never exports production data or
-reads application secrets. The output directory retains the config and receipts;
-do not reuse its deleted database binding as a deployment configuration.
-
-The drill checks the complete migration ledger, SQLite integrity, foreign keys,
-an auth session joined to its user, the customer/license/machine entitlement
-relationship, a webhook processing lease, and the migration-026 reconciliation
-fence. It verifies that deliberate mutations are observable, then compares the
-restored checks to their pre-mutation state. A row created after the bookmark must
-disappear. Synthetic session and license strings are never issued to an application.
-
 `receipt.json` records source revision and dirty state, migration hashes, database
 ID, restore and undo bookmarks, restore duration, checks, and cleanup outcome.
 Inspect both `success` and `cleanup`; a successful restore with failed cleanup is
