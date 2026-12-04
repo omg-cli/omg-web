@@ -87,6 +87,7 @@ describe('public security feed', () => {
 
     const event = {
       fetch: async () => new Response(null, { status: 503 }),
+      platform: undefined,
       url: new URL('https://example.test/security/feed.json'),
     };
     const response = await GET(event);
