@@ -48,6 +48,44 @@ test('one documentation URL serves a browser or a Markdown reader', async ({ req
   expect(missing.headers()['cache-control']).toContain('no-store');
 });
 
+test('documentation and legal pages publish complete sharing metadata', async ({ page }) => {
+  for (const path of ['/docs/', '/privacy/', '/terms/']) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(image).toMatch(/^https:\/\//u);
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      SITE_ORIGIN + path
+    );
+    for (const field of ['title', 'description', 'image:alt']) {
+      const content = await page.locator(`meta[property="og:${field}"]`).getAttribute('content');
+      expect(content?.trim()).toBeTruthy();
+      await expect(page.locator(`meta[name="twitter:${field}"]`)).toHaveAttribute(
+        'content',
+        content ?? ''
+      );
+    }
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+      'content',
+      image ?? ''
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image'
+    );
+    for (const [property, content] of [
+      ['width', '1200'],
+      ['height', '630'],
+      ['type', 'image/png'],
+    ] as const) {
+      await expect(page.locator(`meta[property="og:image:${property}"]`)).toHaveAttribute(
+        'content',
+        content
+      );
+    }
+  }
+});
+
 test('security headers cover dynamic and prerendered pages for GET and HEAD', async ({
   request,
 }) => {

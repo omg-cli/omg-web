@@ -118,6 +118,28 @@ for (const [name, response, error] of [
   });
 }
 
+test('propagates a network failure on the first health request', async () => {
+  let calls = 0;
+  const failure = new Error('Connection closed');
+  await assert.rejects(
+    waitForHealth({
+      origin: 'https://example.test',
+      revision,
+      versionId,
+      previous,
+      requireBillingDisabled: true,
+      fetchHealth: async () => {
+        calls += 1;
+        throw failure;
+      },
+      intervalMs: 1,
+      timeoutMs: 1000,
+    }),
+    failure
+  );
+  assert.equal(calls, 1);
+});
+
 test('stops polling at the deadline when only the previous version remains', async t => {
   const server = await endpoint(t, [{ status: 200, body: oldBody }]);
   const observations = [];

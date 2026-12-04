@@ -74,6 +74,32 @@ describe('docs ingestion resource boundary', () => {
     expect(total).toBe(stored);
   });
 
+  it('applies the public ingestion budget per connecting IP before touching D1', async () => {
+    const keys: string[] = [];
+    for (const ip of ['192.0.2.1', '192.0.2.2', '192.0.2.1']) {
+      const event = request(false);
+      event.headers.set('CF-Connecting-IP', ip);
+      const response = await fetchWorker(event, {
+        ...env,
+        API_RATE_LIMITER: {
+          limit: async ({ key }: RateLimitOptions) => {
+            keys.push(key);
+            return { success: false };
+          },
+        },
+        get DB() {
+          throw new Error('Database opened before budget check');
+        },
+      });
+      expect(response.status).toBe(429);
+    }
+    expect(keys).toEqual([
+      'docs_analytics:192.0.2.1',
+      'docs_analytics:192.0.2.2',
+      'docs_analytics:192.0.2.1',
+    ]);
+  });
+
   it('stores delayed events under their server receipt time', async () => {
     const start = await env.DB.prepare('SELECT CURRENT_TIMESTAMP AS instant').first('instant');
     expect((await fetchWorker(request(false))).status).toBe(200);
