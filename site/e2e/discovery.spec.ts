@@ -347,6 +347,25 @@ test('dark mode follows the system and remembers a manual choice across pages', 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
 
+test('theme color follows system changes and choices in a second tab', async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const color = page.locator('meta[name="theme-color"]');
+  await expect(color).toHaveAttribute('content', '#ffffff');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect(color).toHaveAttribute('content', '#101010');
+  const other = await context.newPage();
+  await other.emulateMedia({ colorScheme: 'dark' });
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(color).toHaveAttribute('content', '#ffffff');
+  expect(await page.evaluate(() => localStorage.getItem('omg-theme'))).toBe('light');
+});
+
 test('theme switching works when browser storage is blocked', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {

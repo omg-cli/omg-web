@@ -96,6 +96,21 @@ describe('public security feed', () => {
     expect(await response.json()).toMatchObject({ stale: true });
   });
 
+  it('awaits one in-process refresh across concurrent callers without edge bindings', async () => {
+    const { securityFeed } = await import('./security-updates.server');
+    const release = Promise.withResolvers<void>();
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => {
+      await release.promise;
+      return Response.json([commit]);
+    });
+    const requests = Array.from({ length: 10 }, () => securityFeed(fetcher));
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    release.resolve();
+    const responses = await Promise.all(requests);
+    expect(responses.every(feed => feed === responses[0] && !feed.stale)).toBe(true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  });
+
   it('keeps saved entries when GitHub is rate limited', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const fetcher = vi

@@ -436,6 +436,18 @@ describe('Privacy API', () => {
       )
         .bind('privacy-note', TEST_CUSTOMER_ID, TEST_CUSTOMER_ID, 'general', 'parity note')
         .run();
+      const secretCode = 'never-export-this-otp-digest';
+      const secretSession = 'never-export-this-session-digest';
+      await env.DB.prepare(
+        "INSERT INTO auth_codes (id,email,code,expires_at) VALUES ('export-check',?,?,datetime('now', '+5 minutes'))"
+      )
+        .bind(TEST_EMAIL, secretCode)
+        .run();
+      await env.DB.prepare(
+        "INSERT INTO sessions (id,customer_id,token,expires_at) VALUES ('export-check',?,?,datetime('now','+5 minutes'))"
+      )
+        .bind(TEST_CUSTOMER_ID, secretSession)
+        .run();
       try {
         const request = new Request('http://localhost/api/privacy/export', {
           method: 'POST',
@@ -451,7 +463,10 @@ describe('Privacy API', () => {
         await waitOnExecutionContext(ctx);
 
         expect(response.status).toBe(200);
-        const raw = await response.clone().json();
+        const exported = await response.clone().text();
+        expect(exported).not.toContain(secretCode);
+        expect(exported).not.toContain(secretSession);
+        const raw = JSON.parse(exported);
         expect(raw).not.toHaveProperty('auth_codes');
         expect(raw).not.toHaveProperty('session_tokens');
         expect(raw).toMatchObject({
@@ -471,6 +486,8 @@ describe('Privacy API', () => {
         expect(body.customer_notes?.[0]).not.toHaveProperty('author_id');
         expect(body).toHaveProperty('excluded');
       } finally {
+        await env.DB.prepare("DELETE FROM auth_codes WHERE id = 'export-check'").run();
+        await env.DB.prepare("DELETE FROM sessions WHERE id = 'export-check'").run();
         await env.DB.prepare('DELETE FROM install_stats WHERE id = ?')
           .bind('privacy-install-stat')
           .run();

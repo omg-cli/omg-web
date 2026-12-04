@@ -163,11 +163,20 @@ describe('security feed edge cache', () => {
   it('serves the fallback and completes background work when cache reads or writes fail', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const state = runtime();
-    state.cache.match.mockRejectedValue(new Error('cache unavailable'));
-    state.cache.put.mockRejectedValue(new Error('cache unavailable'));
-    const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json([]));
-    expect(await securityFeed(fetcher, state)).toEqual({ ...SECURITY_SNAPSHOT, stale: true });
-    await expect(Promise.all(state.tasks)).resolves.toBeDefined();
+    const log = vi.spyOn(console, 'log');
+    try {
+      state.cache.match.mockRejectedValue(new Error('private-fixture-detail'));
+      state.cache.put.mockRejectedValue(new Error('private-fixture-detail'));
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json([]));
+      expect(await securityFeed(fetcher, state)).toEqual({ ...SECURITY_SNAPSHOT, stale: true });
+      await expect(Promise.all(state.tasks)).resolves.toBeDefined();
+      const output = JSON.stringify(log.mock.calls);
+      expect(output).toContain('security_feed.cache_read_failed');
+      expect(output).toContain('security_feed.cache_refresh_failed');
+      expect(output).not.toContain('private-fixture-detail');
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('rejects malformed cached feed data and replaces it with a validated refresh', async () => {

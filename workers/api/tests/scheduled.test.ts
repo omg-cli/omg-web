@@ -2,6 +2,7 @@ import '../src/cloudflare-test.d.ts';
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 import worker from '../src/worker';
+import { reportError } from '../src/observability';
 import { checkStripeInboxHealth } from '../src/stripe-inbox-health';
 
 async function invokeScheduled(cron: string): Promise<void> {
@@ -24,6 +25,31 @@ async function seedExpiredStripeEvent(id: string): Promise<void> {
 }
 
 describe('scheduled invocation outcome', () => {
+  it('records the task outcome and emits bounded structured errors', async () => {
+    const log = vi.spyOn(console, 'log');
+    try {
+      reportError('scheduled.test_error', 'x'.repeat(1001));
+      expect(log.mock.calls.flat()).toContainEqual(
+        expect.stringContaining(
+          JSON.stringify({ event: 'scheduled.test_error', error: 'x'.repeat(1000) })
+        )
+      );
+      await invokeScheduled('*/5 * * * *');
+      expect(log.mock.calls.flat()).toContainEqual(
+        expect.stringContaining('"event":"stripe_inbox.health_completed"')
+      );
+      const task = await env.DB.prepare(
+        "SELECT attempt_token,last_attempt_succeeded FROM scheduled_task_health WHERE task='stripe_inbox.health'"
+      ).first();
+      expect(task).toMatchObject({
+        attempt_token: expect.stringMatching(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u),
+        last_attempt_succeeded: 1,
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it('keeps a task from running if its pending receipt is rejected', async () => {
     const id = crypto.randomUUID();
     await seedExpiredStripeEvent(id);

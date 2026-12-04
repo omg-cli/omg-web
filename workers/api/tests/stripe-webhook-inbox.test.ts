@@ -458,11 +458,16 @@ describe('Stripe webhook inbox', () => {
       await env.DB.prepare(
         `INSERT INTO stripe_events (
           id, stripe_event_id, event_type, event_data, status, attempt_count,
-          processing_started_at, claim_token, processed
+          processing_started_at, claim_token, processed, last_error
         ) VALUES (?, ?, 'test.event', '{"synthetic":"payload"}', ?, 20,
-          datetime('now', '-6 minutes'), 'abandoned-final-claim', 0)`
+          datetime('now', '-6 minutes'), 'abandoned-final-claim', 0, ?)`
       )
-        .bind('inbox-exhausted', 'evt_inbox_exhausted', status)
+        .bind(
+          'inbox-exhausted',
+          'evt_inbox_exhausted',
+          status,
+          status === 'failed' ? 'existing failure' : null
+        )
         .run();
 
       const response = await handleStripeWebhook(await webhookRequest('evt_inbox_exhausted'), env);
@@ -482,7 +487,10 @@ describe('Stripe webhook inbox', () => {
         event_data: '',
         claim_token: null,
         processing_started_at: null,
-        last_error: 'Retry limit reached without a completed processing attempt',
+        last_error:
+          status === 'failed'
+            ? 'existing failure'
+            : 'Retry limit reached without a completed processing attempt',
       });
       const replay = await handleStripeWebhook(await webhookRequest('evt_inbox_exhausted'), env);
       expect(replay.status).toBe(200);

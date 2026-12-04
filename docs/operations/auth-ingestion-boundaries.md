@@ -10,7 +10,7 @@ After a role change, other devices using the old sessions must sign in again.
 
 ## Existing authorization and ingestion behavior
 
-Worker session and OTP authorization compares parsed Julian-day timestamps, so ISO strings and legacy SQLite timestamps obey the same expiration instant. Malformed expiration values fail authorization closed. OTP cleanup also removes malformed expiration rows. Site-session issuance retains ISO timestamps; Better Auth's numeric `auth_session` timestamps are a separate storage contract.
+Site-session issuance retains ISO timestamps; Better Auth's numeric `auth_session` timestamps are a separate storage contract.
 
 An exhausted OTP budget can delay a legitimate login. Allow for scheduler delays when interpreting dashboard freshness. See the [authorization](../../workers/api/tests/auth-and-guard.test.ts) and [aggregation](../../workers/api/tests/docs-analytics-boundary.test.ts) tests.
 

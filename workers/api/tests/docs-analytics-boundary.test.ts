@@ -22,6 +22,7 @@ const tables = [
   'docs_analytics_utm_daily',
   'docs_analytics_interactions_daily',
   'docs_analytics_geo_daily',
+  'docs_analytics_performance_daily',
 ];
 afterEach(async () => {
   for (const table of tables) await env.DB.prepare(`DELETE FROM ${table}`).run();
@@ -129,9 +130,19 @@ describe('docs ingestion resource boundary', () => {
         .bind(session, session, age)
         .run();
     }
-    await env.DB.prepare(
-      "INSERT INTO docs_analytics_pageviews_daily (date,path,views) VALUES ('2000-01-01','/docs',10)"
-    ).run();
+    const groups = [
+      ['docs_analytics_pageviews_daily', 'path', "'/docs'"],
+      ['docs_analytics_performance_daily', 'path', "'/docs'"],
+      ['docs_analytics_referrers_daily', 'referrer', "'direct'"],
+      ['docs_analytics_geo_daily', 'country_code', "'US'"],
+      ['docs_analytics_utm_daily', 'utm_source,utm_medium,utm_campaign', "'email','',''"],
+      ['docs_analytics_interactions_daily', 'interaction_type,target', "'copy','example'"],
+    ] as const;
+    for (const [table, columns, values] of groups) {
+      await env.DB.prepare(
+        `INSERT INTO ${table} (date,${columns}) VALUES ('2000-01-01',${values})`
+      ).run();
+    }
     const ctx = createExecutionContext();
     await worker.scheduled(
       createScheduledController({ cron: '0 2 * * *', scheduledTime: Date.now() }),
@@ -154,11 +165,13 @@ describe('docs ingestion resource boundary', () => {
         { session_id: 'newer' },
       ]);
     }
-    expect(
-      await env.DB.prepare(
-        "SELECT views FROM docs_analytics_pageviews_daily WHERE date = '2000-01-01'"
-      ).first('views')
-    ).toBe(10);
+    for (const [table] of groups) {
+      expect(
+        await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE date='2000-01-01'`).first(
+          'n'
+        )
+      ).toBe(1);
+    }
   });
 
   it('aggregates documentation CTA clicks without a legacy target property', async () => {

@@ -774,18 +774,18 @@ describe('Telemetry API', () => {
           success: true,
         })
       );
-      const bigCtx = createExecutionContext();
-      const bigResponse = await worker.fetch(
-        chunkedJsonRequest('http://localhost/api/cli/batch', {
+      for (const length of [null, '1']) {
+        const bigCtx = createExecutionContext();
+        const oversized = chunkedJsonRequest('http://localhost/api/cli/batch', {
           events: bigEvents,
           batch_timestamp: new Date().toISOString(),
           machine_id: TEST_MACHINE_ID,
-        }),
-        env,
-        bigCtx
-      );
-      await waitOnExecutionContext(bigCtx);
-      expect(bigResponse.status).toBe(400);
+        });
+        if (length !== null) oversized.headers.set('Content-Length', length);
+        const response = await worker.fetch(oversized, env, bigCtx);
+        await waitOnExecutionContext(bigCtx);
+        expect(response.status).toBe(400);
+      }
     });
   });
 });
