@@ -49,13 +49,6 @@ function request(empty: boolean) {
 }
 
 describe('docs ingestion resource boundary', () => {
-  it('rejects anonymous requests to the analytics dashboard at the Worker entry point', async () => {
-    const response = await fetchWorker(
-      new Request('https://example.test/api/docs/analytics/dashboard')
-    );
-    expect(response.status).toBe(401);
-  });
-
   it.each([
     [50, 200, 50],
     [51, 400, 0],

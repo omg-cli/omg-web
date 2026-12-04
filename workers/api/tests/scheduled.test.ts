@@ -2,6 +2,7 @@ import '../src/cloudflare-test.d.ts';
 import { createExecutionContext, env, waitOnExecutionContext } from 'cloudflare:test';
 import { describe, expect, it, vi } from 'vitest';
 import worker from '../src/worker';
+import { checkStripeInboxHealth } from '../src/stripe-inbox-health';
 
 async function invokeScheduled(cron: string): Promise<void> {
   const context = createExecutionContext();
@@ -62,6 +63,42 @@ describe('scheduled invocation outcome', () => {
           await expect(invokeScheduled('*/5 * * * *')).resolves.toBeUndefined();
         }
         expect(await select()).toEqual(before);
+      } finally {
+        await env.DB.prepare('DELETE FROM stripe_events WHERE id = ?').bind(id).run();
+      }
+    }
+  );
+
+  it.each([
+    ['received', '-16 minutes', null, false],
+    ['failed', '-16 minutes', null, false],
+    ['processing', '-16 minutes', null, false],
+    ['processing', '-16 minutes', '-1 minute', true],
+    ['processing', '-1 minute', '-16 minutes', false],
+    ['processing', '-1 minute', 'invalid', false],
+    ['dead', '-1 minute', null, false],
+  ] as const)(
+    'reads %s backlog age (%s, %s) without changing the event',
+    async (status, age, lease, healthy) => {
+      const id = crypto.randomUUID();
+      await env.DB.prepare(
+        `INSERT INTO stripe_events (id,stripe_event_id,event_type,status,created_at,processing_started_at)
+       VALUES (?,?,'customer.updated',?,datetime('now',?),CASE WHEN ? = 'invalid' THEN 'invalid' ELSE datetime('now',?) END)`
+      )
+        .bind(id, id, status, age, lease, lease)
+        .run();
+      try {
+        const row = env.DB.prepare('SELECT * FROM stripe_events WHERE id = ?').bind(id);
+        const before = await row.first();
+        const health = checkStripeInboxHealth(env.DB);
+        if (healthy) {
+          await expect(health).resolves.toBeUndefined();
+        } else {
+          await expect(health).rejects.toMatchObject({
+            message: 'Unresolved Stripe webhook backlog requires review',
+          });
+        }
+        expect(await row.first()).toEqual(before);
       } finally {
         await env.DB.prepare('DELETE FROM stripe_events WHERE id = ?').bind(id).run();
       }

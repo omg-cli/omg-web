@@ -42,7 +42,7 @@ describe('public security feed', () => {
     await securityFeed(fetcher);
     expect(fetcher).toHaveBeenCalledTimes(2);
     const requests = fetcher.mock.calls.map(([url, init]) => new Request(url, init));
-    expect(requests.map(request => request.url).sort()).toEqual([
+    expect(requests.map(request => request.url).toSorted()).toEqual([
       'https://api.github.com/repos/omg-cli/omg-web/commits?sha=main&per_page=100',
       'https://api.github.com/repos/omg-cli/omg/commits?sha=main&per_page=100',
     ]);
@@ -50,6 +50,21 @@ describe('public security feed', () => {
       expect(request.headers.has('Authorization')).toBe(false);
       expect(request.headers.has('Cookie')).toBe(false);
     }
+  });
+
+  it('bounds the combined result to the newest 150 repository commits', async () => {
+    const { securityFeed } = await import('./security-updates.server');
+    const commits = Array.from({ length: 100 }, (_, index) => ({
+      sha: index.toString(16).padStart(40, '0'),
+      commit: {
+        message: 'security: reviewed change',
+        committer: { date: new Date(Date.UTC(2030, 0, 1, 0, index)).toISOString() },
+      },
+    }));
+    const feed = await securityFeed(async () => Response.json(commits));
+    expect(feed.updates).toHaveLength(150);
+    expect(feed.updates[0]?.date).toBe(commits.at(-1)?.commit.committer.date);
+    expect(feed.updates.at(-1)?.date).toBe(commits[25]?.commit.committer.date);
   });
 
   it('keeps saved entries when GitHub is rate limited', async () => {
