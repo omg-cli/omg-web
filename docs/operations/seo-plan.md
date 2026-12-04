@@ -40,7 +40,7 @@ See the [sitemap and public documentation tests](../../site/e2e/documentation.sp
 5. [x] Wait for the `getomg.xyz` Cloudflare zone to become active.
 6. [ ] Give the deployment credential `Dynamic URL Redirects Write`.
 7. [ ] Launch and observe `getomg.xyz` before changing the old hostname.
-8. [ ] Redirect each `omg.latham.cloud` URL to the same path on `getomg.xyz`.
+8. The legacy public redirect allowlist is recorded in [SEO discovery release](seo-discovery-release.md). Account, installer and API paths have separate contracts. Expanding the allowlist requires a migration decision.
 9. [ ] Keep the old-host redirect for at least one year.
 10. [ ] Verify both Search Console properties, submit Change of Address, and submit the new sitemap.
 

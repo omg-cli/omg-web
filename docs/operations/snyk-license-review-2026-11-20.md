@@ -9,7 +9,7 @@ The three project policies (`.snyk`, `site/.snyk`, and `workers/api/.snyk`) acce
 | `@img/sharp-libvips-*`               | 1.3.4            | Sharp 0.35.5 through Miniflare/Wrangler and the docs image integration | LGPL-3.0-or-later binary distribution |
 | `lightningcss` and platform packages | 1.33.0           | Vite and Vitest                                                        | MPL-2.0                               |
 
-The [approval inventory](./snyk-license-approvals-2026-11-20.json) records each project, package, version, advisory and representative dependency path, plus approval and bundle-review evidence. These are accepted license findings, not removed code or fixed vulnerabilities. The full development-inclusive Snyk scan must still pass for unapproved findings.
+The [approval inventory](./snyk-license-approvals-2026-11-20.json) records each project, package, version, advisory and representative dependency path, plus approval and bundle-review evidence. These are accepted license findings, not removed code or fixed vulnerabilities. Run the development-inclusive scan for each release. The November license approval covers only the recorded license exceptions. The December 4 dependency scan still reports picomatch and fflate advisories after the Vite and Hono updates.
 
 ## Packaging and notices
 
