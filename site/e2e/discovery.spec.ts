@@ -1,3 +1,4 @@
+import { SITE_ORIGIN } from '../../shared/public-site';
 import { expect, test, type Request } from '@playwright/test';
 
 function shouldPauseForHydration(request: Request): boolean {
