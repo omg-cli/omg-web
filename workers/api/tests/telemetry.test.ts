@@ -672,7 +672,10 @@ describe('Telemetry API', () => {
           validEnvelope({
             type: 'command',
             command: 'install',
-            packages: [`pkg-${'y'.repeat(1500)}`],
+            packages: [
+              `pkg-${'y'.repeat(1500)}`,
+              ...Array.from({ length: 100 }, (_, i) => `pkg-${i}`),
+            ],
             success: true,
           })
         ),
@@ -689,8 +692,9 @@ describe('Telemetry API', () => {
           .first()
       );
       const elements = Schema.decodeUnknownSync(StoredPackagesSchema)(JSON.parse(stored.packages));
-      expect(elements).toHaveLength(1);
-      expect(elements[0]?.length).toBeLessThanOrEqual(1000);
+      expect(elements).toHaveLength(100);
+      expect(elements[0]?.length).toBe(1000);
+      expect(elements.at(-1)).toBe('pkg-98');
     });
 
     it('caps metadata keys and value lengths before persistence', async () => {
@@ -699,7 +703,7 @@ describe('Telemetry API', () => {
       const metadata = Object.fromEntries(
         Array.from({ length: 40 }, (_, i) => [
           `key-${i}-${'k'.repeat(100)}`,
-          `value-${'v'.repeat(600)}`,
+          `value-${'幅'.repeat(600)}`,
         ])
       );
       const request = new Request('http://localhost/api/cli/event', {
@@ -721,7 +725,9 @@ describe('Telemetry API', () => {
           .first()
       );
       const persisted = Schema.decodeUnknownSync(StoredMetadataSchema)(JSON.parse(stored.metadata));
+      expect(Object.keys(persisted).length).toBeGreaterThan(0);
       expect(Object.keys(persisted).length).toBeLessThanOrEqual(32);
+      expect(new TextEncoder().encode(stored.metadata).byteLength).toBeLessThanOrEqual(4096);
       for (const [key, value] of Object.entries(persisted)) {
         expect(key.length).toBeLessThanOrEqual(64);
         expect(value.length).toBeLessThanOrEqual(512);

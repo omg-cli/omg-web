@@ -74,6 +74,57 @@ describe('docs ingestion resource boundary', () => {
     expect(total).toBe(stored);
   });
 
+  it('stores delayed events under their server receipt time', async () => {
+    const start = await env.DB.prepare('SELECT CURRENT_TIMESTAMP AS instant').first('instant');
+    expect((await fetchWorker(request(false))).status).toBe(200);
+    const row = await env.DB.prepare(
+      'SELECT timestamp = created_at AND timestamp BETWEEN ? AND CURRENT_TIMESTAMP AS valid FROM docs_analytics_events'
+    )
+      .bind(start)
+      .first('valid');
+    expect(row).toBe(1);
+  });
+
+  it('applies seven-day event and thirty-day session retention only to raw records', async () => {
+    for (const [session, age] of [
+      ['older', '-1 minute'],
+      ['newer', '+1 minute'],
+    ]) {
+      await env.DB.prepare(
+        `INSERT INTO docs_analytics_sessions (session_id, first_seen_at, last_seen_at)
+         VALUES (?, datetime('now','-30 days',?), CURRENT_TIMESTAMP)`
+      )
+        .bind(session, age)
+        .run();
+      await env.DB.prepare(
+        `INSERT INTO docs_analytics_events (id,event_type,event_name,properties,timestamp,session_id,created_at)
+         VALUES (?, 'pageview','view','{}',CURRENT_TIMESTAMP,?,datetime('now','-7 days',?))`
+      )
+        .bind(session, session, age)
+        .run();
+    }
+    await env.DB.prepare(
+      "INSERT INTO docs_analytics_pageviews_daily (date,path,views) VALUES ('2000-01-01','/docs',10)"
+    ).run();
+    const ctx = createExecutionContext();
+    await worker.scheduled(
+      createScheduledController({ cron: '0 2 * * *', scheduledTime: Date.now() }),
+      env,
+      ctx
+    );
+    await waitOnExecutionContext(ctx);
+    for (const table of ['docs_analytics_events', 'docs_analytics_sessions']) {
+      expect((await env.DB.prepare(`SELECT session_id FROM ${table}`).all()).results).toEqual([
+        { session_id: 'newer' },
+      ]);
+    }
+    expect(
+      await env.DB.prepare(
+        "SELECT views FROM docs_analytics_pageviews_daily WHERE date = '2000-01-01'"
+      ).first('views')
+    ).toBe(10);
+  });
+
   it('aggregates documentation CTA clicks without a legacy target property', async () => {
     const response = await fetchWorker(
       new Request('https://example.test/api/site/analytics/track', {
