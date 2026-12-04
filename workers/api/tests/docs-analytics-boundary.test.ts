@@ -113,6 +113,16 @@ describe('docs ingestion resource boundary', () => {
       ctx
     );
     await waitOnExecutionContext(ctx);
+    expect(
+      await env.DB.prepare(
+        "SELECT COUNT(*) FROM docs_analytics_pageviews_daily WHERE date = date('now')"
+      ).first('COUNT(*)')
+    ).toBe(0);
+    expect(
+      await env.DB.prepare(
+        "SELECT pageviews FROM docs_analytics_referrers_daily WHERE referrer = 'direct' AND date = date('now')"
+      ).first('pageviews')
+    ).toBeGreaterThan(0);
     for (const table of ['docs_analytics_events', 'docs_analytics_sessions']) {
       expect((await env.DB.prepare(`SELECT session_id FROM ${table}`).all()).results).toEqual([
         { session_id: 'newer' },
