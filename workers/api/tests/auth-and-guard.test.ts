@@ -562,6 +562,19 @@ describe('POST /api/auth/verify-code', () => {
     expect((await readLatestStoredCode()).used).toBe(0);
   });
 
+  it('sweeps malformed OTP expiration on the next issuance', async () => {
+    await sendCodeWithTestMailer();
+    await env.DB.prepare("UPDATE auth_codes SET expires_at = 'bad-date' WHERE email = ?")
+      .bind(TEST_EMAIL)
+      .run();
+    await sendCodeWithTestMailer();
+    const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_codes WHERE email = ?')
+      .bind(TEST_EMAIL)
+      .first('n');
+    expect(rows).toBe(1);
+    expect((await readLatestStoredCode()).used).toBe(0);
+  });
+
   it.each(['expired ISO', 'now ISO', 'malformed', 'future ISO', 'future SQLite'])(
     'enforces session expiry for %s',
     async variant => {

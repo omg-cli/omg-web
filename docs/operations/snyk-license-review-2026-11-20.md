@@ -19,7 +19,7 @@ Wrangler production dry-run metafiles for both the site and API contain no Sharp
 
 ## Enforcement
 
-`npm run check:snyk-policy` validates every exception against the approved inventory and the lockfiles. It rejects security ignores, source exclusions, unapproved licenses, wildcard package versions and dependency-version changes. The root check runs this gate before audits. Snyk remains the independent check that policy paths match actual dependency findings.
+See the [enforcement fixtures](../../tools/release/snyk-license-policy.test.mjs) for exception handling.
 
 `npm run audit:snyk` scans code with ignored findings included, then scans all dependency projects with development dependencies included. A normal dependency scan can report zero open findings while retaining accepted license findings. Run `snyk test --all-projects --dev --ignore-policy` when reviewing the raw underlying findings; those approved licenses remain visible in that view.
 

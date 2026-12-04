@@ -21,7 +21,7 @@ it('renders commit details as text, links to the revision and displays the UTC d
             },
           ],
           syncedAt: '2026-10-04T08:00:00Z',
-          stale: false,
+          stale: true,
         },
       },
     },
@@ -30,4 +30,6 @@ it('renders commit details as text, links to the revision and displays the UTC d
   expect(body).not.toContain('<b>reviewed</b>');
   expect(body).toContain(`href="https://github.com/omg-cli/omg-web/commit/${sha}"`);
   expect(body).toContain('Oct 4, 2026');
+  expect(body).toContain('Showing saved updates');
+  expect(body).toContain('datetime="2026-10-04T08:00:00Z"');
 });

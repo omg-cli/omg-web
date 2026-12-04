@@ -22,7 +22,7 @@ Keep supported x86_64 Linux and Apple Silicon macOS scope, including supported L
 
 ## Motion and access
 
-The terminal types one real command, reveals source-matched Arch example output, then stops. Values are representative fixtures labeled Example output. Pause/replay stay operable; selecting another example cancels the prior timer, and background tabs pause. Reduced motion and server rendering show the complete transcript. Assistive technology receives a separate complete transcript rather than character announcements. The demo executes no commands and makes no network calls.
+Use representative examples labeled as such. Keep a complete transcript available to assistive technology and a readable prompt before hydration. The [browser suite](../../site/e2e/discovery.spec.ts) exercises the interactive terminal.
 
 Preserve native details navigation/disclosure, visible focus, wrapping commands, 44px control targets, clipboard success/denial status, and narrow layouts. No decorative entrance sequence, imagery, badges, fabricated social proof, or affiliate/plugin advertising is part of the direction.
 

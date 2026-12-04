@@ -29,7 +29,7 @@ Key external sources:
 
 ### Svelte status on 2026-09-04
 
-The website owns canonical metadata, crawl directives, and structured data for every public route. One shared origin contract sets `https://getomg.xyz` across pages, JSON-LD, the sitemap, robots, installers, billing returns, invitations, CORS, and analytics. The sitemap contains only canonical URLs. It omits `<priority>` and `<changefreq>` because Google ignores both fields. It also omits `<lastmod>` until the build can supply accurate content dates.
+See the [sitemap and public documentation tests](../../site/e2e/documentation.spec.ts) for the current canonical origin and published content.
 
 ### Slice 0. Launch the canonical domain
 
@@ -55,11 +55,7 @@ The homepage and documentation page include complete Open Graph and Twitter meta
 
 ### Slice 2. Crawlability fixes
 
-5. [x] Point `/privacy/` and `/terms/` canonicals at their final slash URLs.
-6. [x] List only final 200 URLs in the sitemap. Omit advisory fields unless the build can prove them.
-7. [x] Return a real 404 page and status for unknown routes.
-8. [x] Use permanent redirects for canonical trailing-slash routes.
-9. [x] Disallow the API and protected workspace prefixes. Keep route-level `noindex` metadata.
+See the [crawl and sharing checks](../../site/e2e/anonymous.spec.ts) and [public route probes](../../site/e2e/discovery.spec.ts). Recheck edge redirects after launch.
 
 ### Slice 3. Performance
 

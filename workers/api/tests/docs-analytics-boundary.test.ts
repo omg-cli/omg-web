@@ -1,5 +1,5 @@
 import '../src/cloudflare-test.d.ts';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   env,
   createExecutionContext,
@@ -212,6 +212,7 @@ describe('docs ingestion resource boundary', () => {
   it.each([true, false])('does not schedule aggregates for empty=%s', async empty => {
     const ctx = createExecutionContext();
     const queries: string[] = [];
+    const batch = vi.spyOn(env.DB, 'batch');
     const prepare = env.DB.prepare;
     env.DB.prepare = function (sql: string) {
       queries.push(sql);
@@ -222,8 +223,10 @@ describe('docs ingestion resource boundary', () => {
       await waitOnExecutionContext(ctx);
       expect(response.status).toBe(200);
       expect(queries.some(query => /GROUP BY/i.test(query))).toBe(false);
+      expect(batch).toHaveBeenCalledTimes(empty ? 0 : 1);
       if (empty) expect(queries).toHaveLength(0);
     } finally {
+      batch.mockRestore();
       env.DB.prepare = prepare;
     }
   });

@@ -646,23 +646,27 @@ describe('Telemetry API', () => {
       };
     }
 
-    it('rejects an over-cap single event with no Content-Length', async () => {
-      const request = chunkedJsonRequest(
-        'http://localhost/api/cli/event',
-        validEnvelope({
-          type: 'command',
-          command: 'search',
-          packages: [`pkg-${'x'.repeat(150 * 1024)}`],
-          success: true,
-        })
-      );
+    it.each([null, '1'])(
+      'rejects an over-cap single event with declared length %s',
+      async length => {
+        const request = chunkedJsonRequest(
+          'http://localhost/api/cli/event',
+          validEnvelope({
+            type: 'command',
+            command: 'search',
+            packages: [`pkg-${'x'.repeat(150 * 1024)}`],
+            success: true,
+          })
+        );
 
-      const ctx = createExecutionContext();
-      const response = await worker.fetch(request, env, ctx);
-      await waitOnExecutionContext(ctx);
+        if (length !== null) request.headers.set('Content-Length', length);
+        const ctx = createExecutionContext();
+        const response = await worker.fetch(request, env, ctx);
+        await waitOnExecutionContext(ctx);
 
-      expect(response.status).toBe(400);
-    });
+        expect(response.status).toBe(400);
+      }
+    );
 
     it('truncates oversized packages elements before persistence', async () => {
       const request = new Request('http://localhost/api/cli/event', {

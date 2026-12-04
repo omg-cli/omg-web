@@ -53,12 +53,7 @@ Local Worker tests use `workers/api/wrangler.test.toml` and intentionally omit p
 
 ## Sampling
 
-Production configuration for both deployed Workers persists:
-
-- Logs and invocation logs at `head_sampling_rate = 1`.
-- Traces at `head_sampling_rate = 0.01`.
-
-The configured log ingestion rate is 100%; query results may still carry adaptive sampling weights. Check the returned sampling metadata before interpreting counts. Traces are sampled because a trace can contain several spans. Review traffic and observability-event volume monthly. Change sampling in version control, validate it with the installed Wrangler version, and deploy through the normal release process.
+[Deployment configuration checks](../../tools/check-staging.mjs) enforce sampling settings. Retained queries can carry adaptive sampling weights. Check the returned sampling metadata before interpreting counts. Traces are sampled because a trace can contain several spans. Review traffic and observability-event volume monthly. Change sampling in version control, validate it with the installed Wrangler version, and deploy through the normal release process.
 
 ## Event format and privacy
 
@@ -69,7 +64,7 @@ Worker application logs use Effect's JSON logger. Each event contains a stable `
 - Email addresses, names, IP addresses, machine identifiers, or other customer data unless an approved incident procedure requires it.
 - D1 records or provider payloads.
 
-Browser failures are sent through Sentry only when the server-owned `SENTRY_DSN` configuration is present. Browser code must not receive Worker credentials. Query-string redaction is verified enabled on both production and staging Workers. Application error messages still need their own privacy review.
+Browser code must not receive Worker credentials. Query-string redaction is verified enabled on both production and staging Workers. Application error messages still need their own privacy review.
 
 ## Alerting
 
@@ -184,10 +179,7 @@ The deployed production API emits `<task>_completed` only after success and `<ta
 The deployed scheduler additionally runs `stripe_inbox.health` independently of
 aggregation and retention. It emits `stripe_inbox.health_completed` on success
 or `stripe_inbox.health_failed` and rejects the invocation when the inbox needs
-review. Its error text contains no event IDs, customer data, payload, or claim.
-Real Worker/D1 tests verify dead/stale detection, fresh lease protection, missing
-timestamps, inbox preservation, and independent daily retention. The scheduler,
-webhook, and reconciliation suites pass 40 tests. Production native healthy
+review. See the [scheduled Worker tests](../../workers/api/tests/scheduled.test.ts) for the failure response and unchanged inbox rows. Production native healthy
 completion is accepted; actual incident notification delivery remains unverified.
 
 The webhook follow-up emits `stripe_webhook.retry_limit_exhausted` when an incoming
@@ -221,13 +213,7 @@ Both implementations expose `version` from `CF_VERSION_METADATA` in `/health`: C
 
 ## Release validation
 
-Before deploying an observability change:
-
-1. Run repository checks and Worker tests.
-2. Run `wrangler types --check` for Workers with generated bindings.
-3. Run `wrangler deploy --dry-run` for each standalone Worker.
-4. Build the SvelteKit application and run its production client bundle budget.
-5. After an approved deployment, confirm invocation logs, one structured application event, and sampled traces in the Cloudflare dashboard.
+After an approved deployment, confirm invocation logs, one structured application event and sampled traces in the Cloudflare dashboard.
 
 Never mutate production bindings or sampling settings during an audit-only task.
 

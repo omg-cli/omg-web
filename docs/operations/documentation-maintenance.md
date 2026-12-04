@@ -39,32 +39,13 @@ node site/tools/check-upstream-review.mjs --clone /path/to/omg
 node site/tools/check-upstream-review.mjs --clone /path/to/omg --revision v0.1.224
 ```
 
-The clone must contain the pinned commit and release tag. The checker verifies
-that the tag resolves to the recorded commit, then reads each file with
-`git show <commit>:<path>`, checks that it is a blob, and compares both hashes.
-The second command also confirms no recorded source files differ at that release.
-No clone is inferred from a sibling directory. These commands never fetch,
-checkout, reset, stage, commit or read dirty working-file contents.
-
 For an intentional drift review, select the comparison revision explicitly:
 
 ```sh
 node site/tools/check-upstream-review.mjs --clone /path/to/omg --revision origin/main
 ```
 
-Changed recorded Markdown **or implementation** paths produce a nonzero exit and
-list the affected topics and public guide hrefs. An implementation change
-requires review even if its Markdown did not change. Unchanged recorded inputs produce a zero exit; unrecorded
-files and newly introduced dependencies still need human assessment. A moved or
-missing tag, missing blob or mismatched stored hash is an integrity failure to
-investigate, not permission to refresh the record automatically.
-
-The fixture tests cover missing hashes, duplicate paths, registry/date mismatch,
-released blobs in a dirty checkout, changed implementation with unchanged docs,
-missing release tags and the explicit-clone requirement. Guide fixtures also
-cover added/missing pages, malformed YAML, missing implementation metadata,
-release/implementation mismatches and guide-only implementation drift with no
-Markdown changes.
+Review changed implementation files even when their Markdown is unchanged. Assess unrecorded inputs and new dependencies separately. Investigate tag or hash mismatches before updating the record. See the [source-review fixtures](../../site/tools/check-upstream-review.node-test.mjs).
 
 ## Release, main and local changes
 

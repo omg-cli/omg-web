@@ -2,16 +2,7 @@
 
 The licensing Worker owns documentation analytics ingestion, aggregation, dashboard queries, and retention. Wrangler configuration and the canonical D1 migrations are the deployment authorities.
 
-## Runtime behavior
-
-- `POST /api/docs/analytics` accepts Schema-validated batches of at most 50 events.
-- The shared API rate limiter permits 100 requests per minute for each source IP.
-- Accepted events and session updates are written through one D1 batch.
-- Daily aggregates are refreshed through `ExecutionContext.waitUntil` after ingestion.
-- `GET /api/docs/analytics/dashboard` requires an authenticated admin session.
-- The `0 2 * * *` scheduled handler deletes raw events older than seven days and sessions older than 30 days. Aggregate tables are retained.
-
-The source contracts in `src/contracts/http-bodies.ts`, handler behavior in `src/handlers/docs-analytics.ts`, and route registry are authoritative. Do not maintain a second payload schema in this document.
+See the [ingestion and rollup tests](tests/docs-analytics-boundary.test.ts), [dashboard authorization tests](tests/auth-and-guard.test.ts) and [retention handler](src/handlers/docs-analytics.ts).
 
 ## Local verification
 
@@ -82,13 +73,13 @@ Do not log raw payloads, session identifiers, user agents, IP addresses, or cust
 ### Ingestion rejects a request
 
 - Check the HTTP status before inspecting storage.
-- Confirm the request body matches the installed Schema contract and contains no more than 50 events.
+- Confirm the request body matches the installed Schema contract.
 - Check rate-limit events and structured Worker errors.
 - Confirm the request reached `omg-api.latham.cloud` and was not rejected by routing or CORS policy.
 
 ### Aggregates are stale
 
-- Check structured logs for `Docs analytics background aggregation failed`.
+- Check structured logs for `docs_analytics.aggregate_failed`.
 - Verify raw events exist with a read-only D1 query.
 - Confirm the scheduled trigger in `wrangler.toml` is present in the deployed version.
 - Inspect traces for D1 failures or latency before considering any repair.
