@@ -756,26 +756,21 @@ describe('admin handler authorization', () => {
       .run();
   });
 
-  it('allows an admin session but denies an authenticated non-admin session', async () => {
-    const userContext = createExecutionContext();
-    const userResponse = await worker.fetch(
-      getPath('/api/admin/health', userToken),
-      env,
-      userContext
-    );
-    await waitOnExecutionContext(userContext);
+  it.each(['/api/admin/health', '/api/docs/analytics/dashboard'])(
+    'allows an admin session but denies an authenticated non-admin on %s',
+    async path => {
+      const userContext = createExecutionContext();
+      const userResponse = await worker.fetch(getPath(path, userToken), env, userContext);
+      await waitOnExecutionContext(userContext);
 
-    const adminContext = createExecutionContext();
-    const adminResponse = await worker.fetch(
-      getPath('/api/admin/health', adminToken),
-      env,
-      adminContext
-    );
-    await waitOnExecutionContext(adminContext);
+      const adminContext = createExecutionContext();
+      const adminResponse = await worker.fetch(getPath(path, adminToken), env, adminContext);
+      await waitOnExecutionContext(adminContext);
 
-    expect(userResponse.status).toBe(403);
-    expect(adminResponse.status).toBe(200);
-  });
+      expect(userResponse.status).toBe(403);
+      expect(adminResponse.status).toBe(200);
+    }
+  );
 
   it('allows only the Svelte Service Binding to poll the internal firehose', async () => {
     const previousSecret = env.SVELTE_BFF_SECRET;

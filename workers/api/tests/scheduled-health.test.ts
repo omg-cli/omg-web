@@ -166,31 +166,6 @@ describe('durable scheduled health', () => {
     expect((await health()).status).toBe(200);
   });
 
-  it('does not run aggregation when its pending receipt is rejected', async () => {
-    await env.DB.exec(
-      "CREATE TRIGGER reject_docs_start BEFORE INSERT ON scheduled_task_health WHEN NEW.task = 'docs_analytics.aggregate' BEGIN SELECT RAISE(FAIL, 'Start unavailable'); END"
-    );
-    try {
-      await env.DB.prepare(
-        "INSERT INTO docs_analytics_events (id,event_type,event_name,properties,timestamp,session_id) VALUES ('start-test','pageview','view','{\"url\":\"/docs\"}',datetime('now'),'start-test')"
-      ).run();
-      await expect(scheduled()).rejects.toThrow();
-      expect(
-        await env.DB.prepare('SELECT COUNT(*) AS count FROM docs_analytics_pageviews_daily').first(
-          'count'
-        )
-      ).toBe(0);
-    } finally {
-      await env.DB.exec('DROP TRIGGER reject_docs_start');
-    }
-    await scheduled();
-    expect(
-      await env.DB.prepare('SELECT COUNT(*) AS count FROM docs_analytics_pageviews_daily').first(
-        'count'
-      )
-    ).toBe(1);
-  });
-
   it('stays unavailable if the completion receipt cannot be written', async () => {
     await scheduled();
     await env.DB.exec(

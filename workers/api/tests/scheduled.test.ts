@@ -24,6 +24,27 @@ async function seedExpiredStripeEvent(id: string): Promise<void> {
 }
 
 describe('scheduled invocation outcome', () => {
+  it('keeps a task from running if its pending receipt is rejected', async () => {
+    const id = crypto.randomUUID();
+    await seedExpiredStripeEvent(id);
+    const event = env.DB.prepare('SELECT id FROM stripe_events WHERE id = ?').bind(id);
+    try {
+      await env.DB.exec(
+        "CREATE TRIGGER reject_cleanup_start BEFORE INSERT ON scheduled_task_health WHEN NEW.task = 'stripe_events.cleanup' BEGIN SELECT RAISE(FAIL, 'Start unavailable'); END"
+      );
+      try {
+        await expect(invokeScheduled('0 2 * * *')).rejects.toThrow('scheduled OMG task(s) failed');
+        expect(await event.first('id')).toBe(id);
+      } finally {
+        await env.DB.exec('DROP TRIGGER reject_cleanup_start');
+      }
+      await invokeScheduled('0 2 * * *');
+      expect(await event.first('id')).toBeNull();
+    } finally {
+      await env.DB.prepare('DELETE FROM stripe_events WHERE id = ?').bind(id).run();
+    }
+  });
+
   it.each([
     ['dead', '-1 minute', null, true],
     ['failed', '-16 minutes', null, true],

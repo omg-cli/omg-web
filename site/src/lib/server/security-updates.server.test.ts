@@ -67,6 +67,21 @@ describe('public security feed', () => {
     expect(feed.updates.at(-1)?.date).toBe(commits[25]?.commit.committer.date);
   });
 
+  it('passes an eight-second abort deadline to each upstream request', async () => {
+    const { securityFeed } = await import('./security-updates.server');
+    const deadline = vi.spyOn(AbortSignal, 'timeout');
+    try {
+      const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json([]));
+      await securityFeed(fetcher);
+      expect(deadline.mock.calls).toEqual([[8000], [8000]]);
+      for (const [index, [, options]] of fetcher.mock.calls.entries()) {
+        expect(options?.signal).toBe(deadline.mock.results[index]?.value);
+      }
+    } finally {
+      deadline.mockRestore();
+    }
+  });
+
   it('keeps saved entries when GitHub is rate limited', async () => {
     const { securityFeed } = await import('./security-updates.server');
     const fetcher = vi
