@@ -58,16 +58,6 @@ for (const path of LOCKFILES) {
       failures.push('site docs must resolve the reviewed YAML frontmatter adapter');
     }
   }
-  for (const [location, entry] of Object.entries(document.packages ?? {})) {
-    if (
-      (entry.name === 'gray-matter' ||
-        location.endsWith('/node_modules/gray-matter') ||
-        location === 'node_modules/gray-matter') &&
-      entry.resolved?.startsWith('https://registry.npmjs.org/')
-    ) {
-      failures.push(`${path}: registry gray-matter parser installed at ${location}`);
-    }
-  }
   const scriptPolicy = manifest.allowScripts ?? {};
   const direct = {
     ...manifest.dependencies,
@@ -105,6 +95,9 @@ for (const path of LOCKFILES) {
         failures.push(`${path}: invalid tracked YAML frontmatter adapter`);
       }
       continue;
+    }
+    if (entry.name === 'gray-matter' || /(?:^|\/)node_modules\/gray-matter$/u.test(packagePath)) {
+      failures.push(`${path}: unexpected gray-matter distribution at ${packagePath}`);
     }
     if (entry.resolved === undefined || entry.integrity === undefined) {
       failures.push(`${path}: ${packagePath} lacks resolved registry integrity`);

@@ -275,7 +275,9 @@ test('the production environment is available only downstream of source verifica
   assert.equal(production.environment, 'production');
   assert.equal(production.needs, 'verify');
   assert.equal(production.if, undefined);
-  const step = verify.steps.find(step => step.name === 'Verify the exact production commit');
+  const step = verify.steps.find(
+    candidate => candidate.name === 'Verify the exact production commit'
+  );
   assert.equal(step.env.EXPECTED_SOURCE, '${{ github.sha }}');
   assert.match(step.run, /git rev-parse HEAD/u);
   assert.match(step.run, /node tools\/release\/production\.mjs/u);
