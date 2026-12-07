@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { type Env, errorResponse, logAudit, rateLimitClientIp, respondFromEffect } from '../api';
+import { type Env, errorResponse, logAudit, respondFromEffect } from '../api';
 import { decodeJsonBody, type InvalidJsonBodyError } from '../body';
 import * as Schema from 'effect/Schema';
 import {
@@ -8,16 +8,15 @@ import {
   SiteSessionRequestSchema,
   type SiteSessionWorkerResponse,
 } from '../../../../shared/site-session';
-import { requireInternalSecret } from '../admin-secret';
 import { casesHandled } from '../prelude';
 import { deriveSiteSessionToken, hashSessionToken } from '../session-token';
 import {
-  enforceInternalRateLimit,
   enforceInternalPrincipalRateLimit,
   InternalRateLimitError,
+  requireInternalRequest,
 } from '../internal-rate-limit';
 
-/** D1 was unavailable or returned an unreadable row during site-session minting. */
+/** The database was unavailable or returned an unreadable row during site-session minting. */
 class CustomerStoreUnavailable extends Error {
   readonly _tag = 'CustomerStoreUnavailable';
   constructor(
@@ -116,14 +115,14 @@ function mintSiteSession(
     }
 
     if (customer.admin !== admin) {
-      yield* storeOperation('syncRole', () =>
-        env.DB.prepare(`UPDATE customers SET admin = ? WHERE id = ?`).bind(admin, customerId).run()
-      );
-      // A privilege change revokes outstanding sessions: the stored Bearer [REDACTED]
-      // would otherwise survive demotion until expiry. The fresh session
+      // Atomically update role and revoke outstanding sessions so a stored
+      // Bearer token cannot survive demotion until expiry. The fresh session
       // minted below keeps the current login working.
-      yield* storeOperation('revokeSessionsOnRoleChange', () =>
-        env.DB.prepare('DELETE FROM sessions WHERE customer_id = ?').bind(customerId).run()
+      yield* storeOperation('syncRole', () =>
+        env.DB.batch([
+          env.DB.prepare(`UPDATE customers SET admin = ? WHERE id = ?`).bind(admin, customerId),
+          env.DB.prepare('DELETE FROM sessions WHERE customer_id = ?').bind(customerId),
+        ])
       );
       customer = { ...customer, admin };
     }
@@ -145,7 +144,7 @@ function mintSiteSession(
       env.DB.prepare(
         `INSERT INTO sessions (id, customer_id, token, token_hash, expires_at)
          VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT DO UPDATE SET expires_at = excluded.expires_at`
+         ON CONFLICT (token) DO UPDATE SET expires_at = excluded.expires_at`
       )
         .bind(sessionId, customer.id, tokenHash, tokenHash, expiresAt)
         .run()
@@ -164,21 +163,15 @@ function mintSiteSession(
 export async function handleCreateSiteSession(request: Request, env: Env): Promise<Response> {
   // Defense-in-depth: this route is publicly reachable; only the BFF service
   // binding should ever call it.
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
-  const authorization = Effect.runSyncExit(
-    requireInternalSecret(request.headers.get('X-Admin-Secret'), [
-      env.ADMIN_API_SECRET,
-      env.SVELTE_BFF_SECRET,
-    ])
-  );
-  if (authorization._tag === 'Failure') {
-    const limited = await enforceInternalRateLimit(
-      env,
-      `internal_site_session:${rateLimitClientIp(request)}`
-    );
-    return limited ?? errorResponse('Unauthorized', 401);
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_site_session',
+    mode: 'secret-first',
+    secrets: () => [env.ADMIN_API_SECRET, env.SVELTE_BFF_SECRET],
+    unauthorizedStatus: 401,
+    unauthorizedMessage: 'Unauthorized',
+  });
+  if (denied !== null) {
+    return denied;
   }
   return respondFromEffect(mintSiteSession(request, env), error => {
     switch (error._tag) {

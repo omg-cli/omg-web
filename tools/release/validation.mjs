@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 
 export const accountId = 'f1e95b3e1b502cf366dfc81a863695fa';
 export const repository = 'omg-cli/omg-web';
+export const requiredCiJobs = ['check', 'e2e-anonymous', 'postgres-integration'];
 export const stagingDatabaseId = '0f059202-7042-4588-a89f-ce0ae3f6deba';
 export const targets = [
   {
@@ -34,7 +35,7 @@ export function assertCi(run, jobs, revision) {
   assert.equal(run.head_sha, revision, 'CI source revision differs');
   assert.equal(run.status, 'completed', 'CI is not complete');
   assert.equal(run.conclusion, 'success', 'CI did not pass');
-  for (const name of ['check', 'e2e-anonymous']) {
+  for (const name of requiredCiJobs) {
     const matches = jobs.filter(job => job.name === name);
     assert.equal(matches.length, 1, `Expected one ${name} job`);
     assert.equal(matches[0].conclusion, 'success', `${name} did not pass`);
@@ -45,6 +46,45 @@ export function assertCi(run, jobs, revision) {
       `${name} lacks source verification`
     );
   }
+}
+
+export function assertProductionCi(run, jobs, revision) {
+  assert.equal(run.head_branch, 'main', 'Production requires CI from main');
+  assert.ok(
+    run.event === 'push' || run.event === 'workflow_dispatch',
+    'Production requires a main push or dispatch CI run'
+  );
+  assertCi(run, jobs, revision);
+  const postgres = jobs.find(job => job.name === 'postgres-integration');
+  assert.equal(postgres.run_id, run.id, 'PostgreSQL job belongs to a different CI run');
+  assert.equal(
+    postgres.run_attempt,
+    run.run_attempt,
+    'PostgreSQL job belongs to a different CI attempt'
+  );
+  assert.equal(postgres.head_sha, revision, 'PostgreSQL job source revision differs');
+  assert.equal(postgres.status, 'completed', 'PostgreSQL job is not complete');
+  const steps = postgres.steps.filter(step => step.name === 'Run npm run test:postgres');
+  assert.equal(steps.length, 1, 'Expected one PostgreSQL test step');
+  assert.equal(steps[0].conclusion, 'success', 'PostgreSQL test step did not pass');
+}
+
+export function assertProductionWorkflow(env, revision) {
+  assert.equal(
+    env.GITHUB_ACTIONS,
+    'true',
+    'Start the Production release workflow in GitHub Actions'
+  );
+  assert.equal(env.GITHUB_REPOSITORY, repository, 'Unexpected production release repository');
+  assert.equal(env.GITHUB_REF, 'refs/heads/main', 'Production must run from main');
+  assert.equal(
+    env.GITHUB_WORKFLOW_REF,
+    `${repository}/.github/workflows/production.yml@refs/heads/main`,
+    'Unexpected production release workflow'
+  );
+  assert.equal(env.GITHUB_EVENT_NAME, 'workflow_dispatch', 'Production requires a manual dispatch');
+  assert.equal(env.GITHUB_SHA, revision, 'Workflow SHA differs from the checkout');
+  assert.ok(env.CLOUDFLARE_API_TOKEN?.trim(), 'Missing the production environment token');
 }
 
 export function activeVersion(deployments) {

@@ -22,3 +22,22 @@ export const TagColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/
 
 /** Machine hostname or label reported by the CLI. */
 export const MachineText = Schema.String.check(Schema.isMaxLength(256));
+
+/** Normalize optional persisted text while preserving an explicit unavailable state. */
+export function normalizedOptionalText(value: string | null): string | null {
+  const normalized = value?.trim();
+  return normalized ? normalized : null;
+}
+
+export function compactLabelRows<T extends object, P>(
+  rows: ReadonlyArray<T>,
+  labelOf: (row: T) => string | null,
+  project: (row: T, label: string) => P
+): ReadonlyArray<P> {
+  const result: Array<P> = [];
+  for (const row of rows) {
+    const label = normalizedOptionalText(labelOf(row));
+    if (label !== null) result.push(project(row, label));
+  }
+  return result;
+}

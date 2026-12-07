@@ -5,6 +5,8 @@ import {
   assertBindings,
   assertCi,
   assertHealth,
+  assertProductionCi,
+  assertProductionWorkflow,
   repository,
   stagingDatabaseId,
   targets,
@@ -19,13 +21,13 @@ const run = {
   status: 'completed',
   conclusion: 'success',
 };
-const jobs = ['check', 'e2e-anonymous'].map(name => ({
+const jobs = ['check', 'e2e-anonymous', 'postgres-integration'].map(name => ({
   name,
   conclusion: 'success',
   steps: [{ name: 'Verify tested source', conclusion: 'success' }],
 }));
 
-test('requires both successful jobs from the exact source and repository', () => {
+test('requires all successful jobs from the exact source and repository', () => {
   assert.doesNotThrow(() => assertCi(run, jobs, sha));
   assert.throws(() => assertCi(run, jobs, 'b'.repeat(40)), /source revision/);
   assert.throws(() => assertCi({ ...run, conclusion: 'failure' }, jobs, sha), /did not pass/);
@@ -52,6 +54,81 @@ test('requires both successful jobs from the exact source and repository', () =>
       ),
     /source verification/
   );
+});
+
+test('refuses a release without a successful PostgreSQL integration job on the exact source', () => {
+  assert.throws(() => assertCi(run, jobs.slice(0, 2), sha), /Expected one postgres-integration/);
+  for (const pgJob of [
+    { ...jobs[2], conclusion: 'skipped' },
+    { ...jobs[2], steps: [] },
+  ]) {
+    assert.throws(() => assertCi(run, [...jobs.slice(0, 2), pgJob], sha), /postgres-integration/);
+  }
+});
+
+test('production requires the actual PostgreSQL test step on the exact main commit and run attempt', () => {
+  const mainRun = { ...run, id: 1, run_attempt: 2, head_branch: 'main', event: 'push' };
+  const attemptJobs = jobs.map(job => ({
+    ...job,
+    run_id: 1,
+    run_attempt: 2,
+    head_sha: sha,
+    status: 'completed',
+    steps:
+      job.name === 'postgres-integration'
+        ? [...job.steps, { name: 'Run npm run test:postgres', conclusion: 'success' }]
+        : job.steps,
+  }));
+  assert.doesNotThrow(() => assertProductionCi(mainRun, attemptJobs, sha));
+  assert.throws(() => assertProductionCi(mainRun, attemptJobs, 'b'.repeat(40)), /source revision/);
+  assert.throws(
+    () => assertProductionCi({ ...mainRun, head_branch: 'topic' }, attemptJobs, sha),
+    /main/
+  );
+  assert.throws(
+    () => assertProductionCi(mainRun, attemptJobs.slice(0, 2), sha),
+    /Expected one postgres-integration/
+  );
+  const pg = attemptJobs[2];
+  for (const [change, message] of [
+    [{ run_attempt: 1 }, /CI attempt/],
+    [{ head_sha: 'b'.repeat(40) }, /job source revision/],
+    [{ run_id: 20 }, /CI run/],
+    [{ steps: pg.steps.slice(0, 1) }, /PostgreSQL test step/],
+    [{ steps: [pg.steps[0], { ...pg.steps[1], conclusion: 'skipped' }] }, /PostgreSQL test step/],
+  ]) {
+    assert.throws(
+      () => assertProductionCi(mainRun, [...attemptJobs.slice(0, 2), { ...pg, ...change }], sha),
+      message
+    );
+  }
+});
+
+test('production mutation and credential checks require the hosted main release workflow and token', () => {
+  const hosted = {
+    GITHUB_ACTIONS: 'true',
+    GITHUB_REPOSITORY: repository,
+    GITHUB_WORKFLOW_REF: `${repository}/.github/workflows/production.yml@refs/heads/main`,
+    GITHUB_EVENT_NAME: 'workflow_dispatch',
+    GITHUB_REF: 'refs/heads/main',
+    GITHUB_SHA: sha,
+    CLOUDFLARE_API_TOKEN: 'fixture',
+  };
+  assert.doesNotThrow(() => assertProductionWorkflow(hosted, sha));
+  assert.throws(() => assertProductionWorkflow({}, sha), /GitHub Actions/);
+  for (const [override, message] of [
+    [{ GITHUB_REPOSITORY: 'other/omg-web' }, /repository/],
+    [
+      { GITHUB_WORKFLOW_REF: hosted.GITHUB_WORKFLOW_REF.replace('production.yml', 'ci.yml') },
+      /workflow/,
+    ],
+    [{ GITHUB_EVENT_NAME: 'push' }, /dispatch/],
+    [{ GITHUB_REF: 'refs/heads/other' }, /main/],
+    [{ GITHUB_SHA: 'b'.repeat(40) }, /SHA/],
+    [{ CLOUDFLARE_API_TOKEN: '' }, /production environment token/],
+  ]) {
+    assert.throws(() => assertProductionWorkflow({ ...hosted, ...override }, sha), message);
+  }
 });
 
 test('selects the newest deployment independently of CLI ordering', () => {

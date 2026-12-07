@@ -5,19 +5,18 @@ import { reportError } from './observability';
 const HealthRow = Schema.Struct({ healthy: Schema.Literal(0, 1) });
 
 export async function beginScheduledTaskHealth(db: D1Database, task: string): Promise<string> {
-  const now = Date.now();
   const attempt = crypto.randomUUID();
   await db
     .prepare(
       `INSERT INTO scheduled_task_health
        (task, attempt_token, last_success_at, last_attempt_at, last_attempt_succeeded)
-     VALUES (?, ?, NULL, ?, 0)
+     VALUES (?, ?, NULL, round(unixepoch('subsec') * 1000), 0)
      ON CONFLICT(task) DO UPDATE SET
        attempt_token = excluded.attempt_token,
        last_attempt_at = excluded.last_attempt_at,
        last_attempt_succeeded = 0`
     )
-    .bind(task, attempt, now)
+    .bind(task, attempt)
     .run();
   return attempt;
 }
@@ -27,26 +26,36 @@ export async function completeScheduledTaskHealth(
   task: string,
   attempt: string
 ): Promise<void> {
-  const completedAt = Date.now();
   await db
     .prepare(
-      `UPDATE scheduled_task_health SET last_success_at = ?,
-       last_attempt_succeeded = CASE WHEN ? > last_failure_at THEN 1 ELSE 0 END
-     WHERE task = ? AND attempt_token = ?`
+      `UPDATE scheduled_task_health
+       SET last_success_at = round(unixepoch('subsec') * 1000),
+           last_attempt_succeeded = CASE
+             WHEN round(unixepoch('subsec') * 1000) > last_failure_at THEN 1
+             ELSE 0
+           END
+       WHERE task = ? AND attempt_token = ?`
     )
-    .bind(completedAt, completedAt, task, attempt)
+    .bind(task, attempt)
     .run();
 }
 
 export async function failScheduledTaskHealth(db: D1Database, task: string): Promise<void> {
-  const failedAt = Date.now();
   await db
     .prepare(
-      `UPDATE scheduled_task_health SET last_failure_at = MAX(last_failure_at, ?),
-       last_attempt_succeeded = CASE WHEN last_success_at > ? THEN last_attempt_succeeded ELSE 0 END
-     WHERE task = ?`
+      `UPDATE scheduled_task_health
+       SET last_failure_at = CASE
+             WHEN last_failure_at < round(unixepoch('subsec') * 1000)
+               THEN round(unixepoch('subsec') * 1000)
+             ELSE last_failure_at
+           END,
+           last_attempt_succeeded = CASE
+             WHEN last_success_at > round(unixepoch('subsec') * 1000) THEN last_attempt_succeeded
+             ELSE 0
+           END
+       WHERE task = ?`
     )
-    .bind(failedAt, failedAt, task)
+    .bind(task)
     .run();
 }
 

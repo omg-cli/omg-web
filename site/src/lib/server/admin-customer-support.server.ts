@@ -1,6 +1,6 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
-import { TagColor } from './shared-schemas.server';
+import { normalizedOptionalText, TagColor } from './shared-schemas.server';
 import type {
   AdminCustomerCatalogTag,
   AdminCustomerCollectionState,
@@ -22,7 +22,6 @@ import {
   type LicensingSummaryIdentity,
   LicensingSummaryWorkerRejected,
 } from './licensing-service.server';
-import { normalizedOptionalText } from './optional-text.server';
 
 const SUPPORT_RESPONSE_LIMIT = 128 * 1024;
 const ShortText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256));

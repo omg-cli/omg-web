@@ -12,7 +12,11 @@ import {
 
 const productionRoots = ['shared', 'site/src', 'workers/api/src'];
 const consumerRoots = ['site/e2e', 'site/tests', 'site/tools', 'workers/api/tests'];
-const consumerEntryFiles = ['site/alchemy.run.ts', 'tools/check-source-policy.mjs'];
+const consumerEntryFiles = [
+  'site/alchemy.run.ts',
+  'site/worker.js',
+  'tools/check-source-policy.mjs',
+];
 const frameworkEntries = new Set([
   'site/src/hooks.server.ts',
   'site/src/params.ts',

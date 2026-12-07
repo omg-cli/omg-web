@@ -4,12 +4,19 @@ import { fileURLToPath } from 'node:url';
 const alchemyArguments = process.argv.slice(2);
 const stageFlagIndex = alchemyArguments.indexOf('--stage');
 const inlineStage = alchemyArguments.find(argument => argument.startsWith('--stage='));
+const stageFlags = alchemyArguments.filter(
+  argument => argument === '--stage' || argument.startsWith('--stage=')
+);
 const stage =
   inlineStage?.slice('--stage='.length) ??
   (stageFlagIndex >= 0 ? alchemyArguments[stageFlagIndex + 1] : undefined);
 const allowedStages = new Set(['shadow', 'prod']);
-if (stage === undefined || !allowedStages.has(stage)) {
+if (stageFlags.length !== 1 || stage === undefined || !allowedStages.has(stage)) {
   process.stderr.write('[alchemy-env] --stage must be exactly shadow or prod\n');
+  process.exit(1);
+}
+if (alchemyArguments.includes('deploy') && stage === 'prod') {
+  process.stderr.write('[alchemy-env] use npm run release:production for production deploys\n');
   process.exit(1);
 }
 if (

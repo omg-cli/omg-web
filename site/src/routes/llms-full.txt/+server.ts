@@ -7,7 +7,7 @@ export const GET: RequestHandler = async () => {
   return agentResponse(
     [
       '# OMG complete documentation',
-      'Release reference: v0.1.224. Individual guides retain their own source references and review dates. Source review is not platform execution certification.',
+      'Release reference: v0.2.0. Individual guides retain their own source references and review dates. Source review is not platform execution certification.',
       ...entries.map(entry => entry.markdown),
     ].join('\n\n---\n\n'),
     'text/plain; charset=utf-8'

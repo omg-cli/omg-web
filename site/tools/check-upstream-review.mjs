@@ -80,6 +80,9 @@ const Registry = Schema.Record(
   Schema.String,
   Schema.Struct({
     slug: Slug,
+    navLabel: Schema.optional(Schema.String),
+    title: Schema.optional(Schema.String),
+    summary: Schema.optional(Schema.String),
     source: Schema.Struct({
       repo: Schema.Literal('omg-cli/omg'),
       path: DocumentationPath,
@@ -90,7 +93,7 @@ const Registry = Schema.Record(
 );
 
 /** Read literal registry metadata without evaluating website modules. */
-function topicRegistry(path) {
+export function topicRegistry(path = defaultRegistry) {
   const tree = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true);
   const bindings = new Map();
   for (const statement of tree.statements) {

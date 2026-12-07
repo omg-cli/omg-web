@@ -2,6 +2,7 @@ import * as Sentry from '@sentry/cloudflare';
 import { runScheduledJobs } from './scheduled';
 import { handleScheduledHealth } from './scheduled-health';
 import { billingIsEnabled, deploymentIsReady, deploymentAccountOrigin } from './deployment';
+import { createPgD1 } from '../../../shared/pg-d1';
 import { forbiddenUnlessAdminSession } from './admin-auth';
 import {
   type Env,
@@ -101,45 +102,25 @@ import {
 } from './handlers/privacy';
 import { normalizeLicensingPath, resolveLicensingRoute } from '../../../shared/licensing-routes';
 
-function badgeResponse(message: string): Response {
-  return new Response(
-    JSON.stringify({
-      schemaVersion: 1,
-      label: 'installs',
-      message,
-      color: 'blue',
-    }),
-    {
-      status: 200,
-      headers: {
-        'Content-Type': 'application/json',
-        // Install totals change slowly and tolerate brief staleness; SWR lets
-        // caches serve the previous count while revalidating instead of
-        // blocking on the D1 COUNT(DISTINCT) behind every expired entry.
-        'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
-        ...corsHeaders,
-      },
-    }
-  );
-}
+// Install totals change slowly and tolerate brief staleness; SWR lets
+// caches serve the previous count while revalidating instead of
+// blocking on the D1 COUNT(DISTINCT) behind every expired entry.
+const BADGE_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
 
-function unavailableBadgeResponse(): Response {
-  return new Response(
-    JSON.stringify({
-      schemaVersion: 1,
-      label: 'installs',
-      message: 'unavailable',
-      color: 'lightgrey',
-    }),
-    {
-      status: 503,
-      headers: {
-        'Content-Type': 'application/json',
-        'Cache-Control': 'no-store',
-        ...corsHeaders,
-      },
-    }
-  );
+function badgeResponse(
+  message: string,
+  color: 'blue' | 'lightgrey' = 'blue',
+  status = 200,
+  cacheControl = BADGE_CACHE_CONTROL
+): Response {
+  return new Response(JSON.stringify({ schemaVersion: 1, label: 'installs', message, color }), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Cache-Control': cacheControl,
+      ...corsHeaders,
+    },
+  });
 }
 
 async function handleInstallsBadge(env: Env): Promise<Response> {
@@ -154,12 +135,12 @@ async function handleInstallsBadge(env: Env): Promise<Response> {
     );
     if (badgeLookup._tag !== 'present') {
       Sentry.captureMessage('Installs badge row is unavailable or has an invalid shape');
-      return unavailableBadgeResponse();
+      return badgeResponse('unavailable', 'lightgrey', 503, 'no-store');
     }
     return badgeResponse(badgeLookup.value.total.toLocaleString());
   } catch (error: unknown) {
     Sentry.captureException(error);
-    return unavailableBadgeResponse();
+    return badgeResponse('unavailable', 'lightgrey', 503, 'no-store');
   }
 }
 
@@ -199,13 +180,6 @@ function handleAdminCustomerTagsRoute(
   }
 }
 
-/**
- * Deny non-admin sessions, otherwise delegate to `handler`.
- *
- * Denied attempts are logged (path only — query strings can carry PII such as
- * search terms) so repeated probing of admin surfaces is detectable in Worker
- * logs even when Sentry is unconfigured.
- */
 async function rateLimitTokenKey(request: Request): Promise<string> {
   const token = getAuthToken(request);
   return token === null || token.length === 0 || token.length > 256
@@ -226,6 +200,13 @@ async function enforceSessionRouteRateLimit(request: Request, env: Env): Promise
   return enforceRateLimit(env.API_RATE_LIMITER, `session_token:${tokenKey}`);
 }
 
+/**
+ * Deny non-admin sessions, otherwise delegate to `handler`.
+ *
+ * Denied attempts are logged (path only — query strings can carry PII such as
+ * search terms) so repeated probing of admin surfaces is detectable in Worker
+ * logs even when Sentry is unconfigured.
+ */
 async function adminGated(
   request: Request,
   env: Env,
@@ -239,12 +220,47 @@ async function adminGated(
   return denial ?? handler(request, env);
 }
 
+function needsPostgres(env: Env): boolean {
+  return env.DEPLOYMENT_STAGE === 'prod' || env.DB_BACKEND === 'postgres';
+}
+
+async function withPostgres<T>(
+  env: Env,
+  context: ExecutionContext,
+  route: string,
+  handler: (resolved: Env) => Promise<T>
+): Promise<T> {
+  if (!needsPostgres(env)) return handler(env);
+  if (env.DB_BACKEND !== 'postgres' || env.HYPERDRIVE === undefined) {
+    throw new Error('Production PostgreSQL binding is unavailable');
+  }
+  const postgres = createPgD1(env.HYPERDRIVE.connectionString, {
+    application: 'omg-saas',
+    route: route.slice(0, 64),
+  });
+  try {
+    return await handler({ ...env, DB: postgres.db });
+  } finally {
+    context.waitUntil(postgres.close());
+  }
+}
+
 /** Decorate every outgoing response, including legacy cache entries and preflight. */
 function withApiSecurityHeaders(
   handler: (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>
 ) {
   return async (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => {
-    const response = await handler(request, env, ctx);
+    const route = URL.parse(request.url)?.pathname ?? 'unknown';
+    let response: Response;
+    if (needsPostgres(env) && (env.DB_BACKEND !== 'postgres' || env.HYPERDRIVE === undefined)) {
+      reportError(
+        'deployment.invalid_configuration',
+        'Production PostgreSQL binding is unavailable'
+      );
+      response = errorResponse('Service configuration unavailable', 503);
+    } else {
+      response = await withPostgres(env, ctx, route, resolved => handler(request, resolved, ctx));
+    }
     // Cached responses can have immutable headers; retain the streaming body and metadata.
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(apiSecurityHeaders)) {
@@ -477,9 +493,15 @@ export default Sentry.withSentry(
     async scheduled(
       controller: ScheduledController,
       env: Env,
-      _ctx: ExecutionContext
+      ctx: ExecutionContext
     ): Promise<void> {
-      await runScheduledJobs(env.DB, controller);
+      await withPostgres(env, ctx, 'cron:' + controller.cron, resolved =>
+        runScheduledJobs(
+          resolved.DB,
+          controller,
+          resolved.DB_BACKEND === 'postgres' ? 'postgres' : 'd1'
+        )
+      );
     },
   }
 );

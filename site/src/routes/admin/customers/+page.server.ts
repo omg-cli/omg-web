@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { Cause, Effect, Exit, Option } from 'effect';
+import { Effect } from 'effect';
 import {
   changeAdminCustomerTagAction,
   createAdminCustomerNoteAction,
@@ -13,17 +13,8 @@ import {
   loadAdminCustomers,
   parseAdminCustomerDirectoryQuery,
 } from '../../../lib/server/admin-customers.server';
-import { requireAdminPageContext } from '../../../lib/server/admin-page.server';
-import { AdminOverviewForbidden } from '../../../lib/server/licensing-service.server';
+import { adminPageValue, requireAdminPageContext } from '../../../lib/server/admin-page.server';
 import type { Actions, PageServerLoad } from './$types';
-
-function rejectAdminFailure(exit: Exit.Exit<unknown, unknown>, message: string): never {
-  const failure = Exit.isFailure(exit) ? Option.getOrNull(Cause.findErrorOption(exit.cause)) : null;
-  if (failure instanceof AdminOverviewForbidden) {
-    error(403, 'Admin access required');
-  }
-  error(503, message);
-}
 
 export const load: PageServerLoad = async event => {
   const { env, identity } = await requireAdminPageContext(event);
@@ -34,11 +25,8 @@ export const load: PageServerLoad = async event => {
   const exit = await Effect.runPromiseExit(
     loadAdminCustomers(identity, env, query.page, query.search)
   );
-  if (Exit.isFailure(exit)) {
-    rejectAdminFailure(exit, 'Customer directory unavailable');
-  }
   return {
-    directory: exit.value,
+    directory: adminPageValue(exit, 'Customer directory unavailable'),
     operatorName: identity.name,
     search: query.search,
   };

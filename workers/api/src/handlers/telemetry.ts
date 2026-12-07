@@ -10,6 +10,9 @@ import {
   type TelemetryEvent,
 } from '../contracts/cli-telemetry';
 import { resolveTelemetryIngestion } from '../telemetry-policy';
+import { hashSessionToken } from '../session-token';
+
+const METADATA_ENCODER = new TextEncoder();
 
 const MAX_EVENT_PAYLOAD_BYTES = 100 * 1024;
 const MAX_BATCH_PAYLOAD_BYTES = 1024 * 1024;
@@ -70,7 +73,7 @@ function sanitizeMetadata(metadata: TelemetryEvent['metadata']): TelemetryEvent[
       decoded._tag === 'Right' && decoded.right.length > MAX_METADATA_VALUE_LENGTH
         ? decoded.right.slice(0, MAX_METADATA_VALUE_LENGTH)
         : value;
-    if (new TextEncoder().encode(JSON.stringify(bounded)).byteLength > MAX_METADATA_BYTES) {
+    if (METADATA_ENCODER.encode(JSON.stringify(bounded)).byteLength > MAX_METADATA_BYTES) {
       delete bounded[boundedKey];
       break;
     }
@@ -121,7 +124,8 @@ async function authorizeTelemetry(
   | { readonly _tag: 'optedOut' }
   | { readonly _tag: 'rejected'; readonly response: Response }
 > {
-  const limited = await enforceRateLimit(env.API_RATE_LIMITER, `telemetry:${licenseKey}`);
+  const licenseRateKey = await hashSessionToken(licenseKey);
+  const limited = await enforceRateLimit(env.API_RATE_LIMITER, `telemetry:${licenseRateKey}`);
   if (limited !== null) {
     if (limited.status === 429) {
       limited.headers.set('Retry-After', String(RATE_LIMIT_WINDOW_SECONDS));
@@ -174,11 +178,11 @@ function prepareTelemetryStatement(
             event.command,
             event.subcommand,
             JSON.stringify(event.packages),
-            event.duration_ms || 0,
+            event.duration_ms ?? 0,
             event.success ? 1 : 0,
             event.error,
-            event.result_count || null,
-            event.updated_count || null
+            event.result_count ?? null,
+            event.updated_count ?? null
           ),
       };
     case 'session':
@@ -199,8 +203,8 @@ function prepareTelemetryStatement(
             event.event_type,
             event.start_time,
             event.end_time,
-            event.commands_run || null,
-            event.duration_secs || null
+            event.commands_run ?? null,
+            event.duration_secs ?? null
           ),
       };
     case 'performance':

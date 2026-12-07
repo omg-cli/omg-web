@@ -36,7 +36,7 @@ export const runtimesTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'warning',
-          text: 'Unknown runtime names fail explicitly. OMG does not invoke or download another version manager.',
+          text: 'Unknown runtime names fail explicitly. OMG does not invoke or download another version manager. In v0.2.0, runtime downloads and archive extractions enforce bounded overall deadlines, async subprocess waits, and symlink-safe staging across all runtime managers.',
         },
       ],
     },
@@ -145,7 +145,7 @@ export const runtimesTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'Record the required installed Python version in .python-version before relying on the shell hook. At a new prompt, verify python3 --version and which -a python3. Then create a fresh environment with python3 -m venv .venv. Invoke .venv/bin/python and .venv/bin/python -m pip explicitly: the v0.1.224 Bash and Zsh hooks reset PATH at each prompt and can undo virtual-environment activation.',
+            'Record the required installed Python version in .python-version before relying on the shell hook. At a new prompt, verify python3 --version and which -a python3. Then create a fresh environment with python3 -m venv .venv. Invoke .venv/bin/python and .venv/bin/python -m pip explicitly: the v0.2.0 Bash and Zsh hooks reset PATH at each prompt and can undo virtual-environment activation.',
           ],
         },
         {

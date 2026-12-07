@@ -72,10 +72,10 @@ export async function handleUpdateProfile(request: Request, env: Env): Promise<R
         .prepare(`UPDATE customers SET company = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`)
         .bind(decoded.value.company || null, userId)
         .run();
+      await Effect.runPromise(
+        logAudit(db, userId, 'user.profile_updated', 'customer', userId, request)
+      );
     }
-    await Effect.runPromise(
-      logAudit(db, userId, 'user.profile_updated', 'customer', userId, request)
-    );
     return jsonResponse({ success: true });
   });
 }

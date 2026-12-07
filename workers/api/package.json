@@ -10,7 +10,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "deploy": "node ../../tools/release/production.mjs --target api --deploy",
     "check:migrations": "node tools/check-migrations.mjs",
     "db:create": "wrangler d1 create omg-platform",
     "db:migrate:local": "wrangler d1 migrations apply DB --local",
@@ -34,17 +34,18 @@
     "wrangler": "4.149.0"
   },
   "dependencies": {
-    "@sentry/cloudflare": "10.74.0",
+    "@sentry/cloudflare": "10.78.0",
     "effect": "3.22.2"
   },
   "overrides": {
     "miniflare": {
-      "undici": "7.30.1",
+      "undici": "7.30.2",
       "sharp": "0.35.5"
     },
     "source-map-js": "1.2.2",
     "zod": "4.6.6",
-    "vite": "8.2.4"
+    "vite": "8.4.1",
+    "ws": "8.23.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,

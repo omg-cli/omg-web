@@ -1,10 +1,23 @@
-import { headSafeFetch } from './head-safe-fetch';
 import { documentationResponse } from './documentation-response';
+
+type SiteHandler = (request: Request) => Promise<Response>;
+
+/** The generated Alchemy shim caches responses using GET-only Cache API keys. */
+export async function headSafeFetch(request: Request, dispatch: SiteHandler): Promise<Response> {
+  if (request.method !== 'HEAD') return dispatch(request);
+
+  const headers = new Headers(request.headers);
+  headers.delete('content-length');
+  headers.delete('content-type');
+  const response = await dispatch(new Request(request.url, { method: 'GET', headers }));
+  void response.body?.cancel().catch(() => undefined);
+  return new Response(null, response);
+}
 
 /** Apply stage policy after adapter cache hits and prerendered asset responses. */
 export async function websiteFetch(
   request: Request,
-  fetch: Parameters<typeof headSafeFetch>[1],
+  fetch: SiteHandler,
   deploymentStage: string | undefined
 ): Promise<Response> {
   const read = (resource: Request) => headSafeFetch(resource, fetch);

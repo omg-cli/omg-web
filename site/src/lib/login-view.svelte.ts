@@ -15,6 +15,7 @@ export class LoginView {
 
   async submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
+    if (this.pending) return;
     const problem = validateLoginCredentials({ email: this.email, password: this.password });
     if (problem !== null) {
       this.error = problem;
@@ -37,6 +38,7 @@ export class LoginView {
   }
 
   async github(): Promise<void> {
+    if (this.pending) return;
     this.pending = true;
     this.error = '';
     this.error = await githubSignInError(

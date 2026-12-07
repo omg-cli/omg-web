@@ -582,4 +582,27 @@ describe('loadLicensingSummary', () => {
 
     expect(failureOf(exit)).toBeInstanceOf(LicensingSummaryServiceUnavailable);
   });
+
+  it('cancels unconsumed response bodies when the Worker rejects a request', async () => {
+    let canceled = false;
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('error payload'));
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+    const service = serviceWith(
+      () => new Response(stream, { status: 503 }),
+      () => Response.json(dashboardPayload())
+    );
+
+    const exit = await Effect.runPromiseExit(
+      loadLicensingSummary(identity, environment('user', service))
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(canceled).toBe(true);
+  });
 });

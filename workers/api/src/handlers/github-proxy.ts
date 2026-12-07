@@ -7,8 +7,8 @@ import { decodeBoundedJsonResponse } from '../body';
 
 const CACHE_TTL_SECONDS = 120;
 const STALE_TTL_SECONDS = 3600;
-const GITHUB_COMMIT_ACTIVITY_URL =
-  'https://api.github.com/repos/PyRo1121/omg/stats/commit_activity';
+const GITHUB_COMMIT_ACTIVITY_URL = 'https://api.github.com/repos/omg-cli/omg/stats/commit_activity';
+const GITHUB_STATS_CACHE_URL = 'https://omg-api.latham.cloud/api/github-stats';
 const RETRY_AFTER_SECONDS = 60;
 /** Internal header recording when a response entered the edge cache. */
 const STORED_AT_HEADER = 'X-OMG-Stored-At';
@@ -52,12 +52,9 @@ export async function handleGitHubProxy(
   }
 
   const cache = caches.default;
-  // Cache key ignores the query string: arbitrary attacker-controlled query
-  // params would otherwise fragment the cache and multiply upstream calls.
-  const cacheKey = new Request(originUrl.origin + originUrl.pathname, {
-    method: 'GET',
-    headers: request.headers,
-  });
+  // Every caller reads the same public JSON under one key per Worker cache.
+  // Caller hosts, query strings, Range and conditional headers cannot change it.
+  const cacheKey = new Request(GITHUB_STATS_CACHE_URL);
 
   const cachedResponse = await cache.match(cacheKey);
 
@@ -85,6 +82,7 @@ export async function handleGitHubProxy(
       headers.set('X-Cache-Age', ageSeconds.toString());
       return new Response(cachedResponse.body, { headers });
     }
+    void cachedResponse.body?.cancel().catch(() => undefined);
   }
 
   return refreshCache(cache, cacheKey);
@@ -123,6 +121,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
         Accept: 'application/vnd.github.v3+json',
         'User-Agent': 'OMG-Package-Manager-Site/1.0',
       },
+      signal: AbortSignal.timeout(8_000),
     });
   } catch (error: unknown) {
     reportError('GitHub API network error:', error);
@@ -135,6 +134,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (ghResponse.status === 202) {
+    void ghResponse.body?.cancel().catch(() => undefined);
     return new Response(
       JSON.stringify({
         computing: true,
@@ -154,6 +154,7 @@ async function refreshCache(cache: Cache, cacheKey: Request): Promise<Response> 
   }
 
   if (!ghResponse.ok) {
+    void ghResponse.body?.cancel().catch(() => undefined);
     // Keep the real upstream status server-side; visitors get a generic
     // gateway error so provider coupling and auth states are not leaked.
     reportError(`GitHub API error: ${ghResponse.status}`);

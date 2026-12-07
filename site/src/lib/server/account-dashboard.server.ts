@@ -3,15 +3,16 @@ import { Exit } from 'effect';
 import * as Schema from 'effect/Schema';
 import {
   createShadowAuth,
+  parseServerDate,
   type AuthRequestEvent,
   type AuthSessionLookupInput,
 } from './auth.server';
-import { normalizedOptionalText } from './optional-text.server';
+import { normalizedOptionalText } from './shared-schemas.server';
 
 const SESSION_QUERY =
-  'SELECT id, token, ip_address AS ipAddress, user_agent AS userAgent, created_at AS createdAt, expires_at AS expiresAt FROM auth_session WHERE user_id = ?';
+  'SELECT id, token, ip_address AS "ipAddress", user_agent AS "userAgent", created_at AS "createdAt", expires_at AS "expiresAt" FROM auth_session WHERE user_id = ?';
 const ACCOUNT_QUERY =
-  'SELECT provider_id AS providerId, account_id AS accountId FROM auth_account WHERE user_id = ?';
+  'SELECT provider_id AS "providerId", account_id AS "accountId" FROM auth_account WHERE user_id = ?';
 
 const SessionRowSchema = Schema.Struct({
   id: Schema.String.check(Schema.isMaxLength(256)),
@@ -75,15 +76,10 @@ async function lookupDashboardSession({
   headers,
   requestUrl,
 }: AuthSessionLookupInput): Promise<DashboardProviderSession | null> {
-  return createShadowAuth(env, requestUrl).api.getSession({ headers });
-}
-
-function dashboardDate(timestamp: Date | number | string): Date {
-  const date = timestamp instanceof Date ? timestamp : new Date(timestamp);
-  if (Number.isNaN(date.getTime())) {
-    error(500, 'Dashboard data unavailable');
+  if (!headers.has('cookie') && !headers.has('authorization')) {
+    return null;
   }
-  return date;
+  return createShadowAuth(env, requestUrl).api.getSession({ headers });
 }
 
 function decodeSessionRows(
@@ -95,8 +91,8 @@ function decodeSessionRows(
   }
   return decoded.value.map(row => ({
     ...row,
-    createdAt: dashboardDate(row.createdAt),
-    expiresAt: dashboardDate(row.expiresAt),
+    createdAt: parseServerDate(row.createdAt, 'Dashboard data unavailable'),
+    expiresAt: parseServerDate(row.expiresAt, 'Dashboard data unavailable'),
   }));
 }
 
@@ -159,7 +155,10 @@ export async function loadAccountIdentity(
       email: providerSession.user.email,
       emailVerified: providerSession.user.emailVerified,
       image: providerSession.user.image ?? null,
-      createdAt: dashboardDate(providerSession.user.createdAt).toISOString(),
+      createdAt: parseServerDate(
+        providerSession.user.createdAt,
+        'Dashboard data unavailable'
+      ).toISOString(),
     },
   };
 }
@@ -180,9 +179,9 @@ export async function loadAccountDashboardContext(
   let sessionRows: DashboardBoundaryInput;
   let accountRows: DashboardBoundaryInput;
   try {
-    const [sessions, accounts] = await Promise.all([
-      env.DB.prepare(SESSION_QUERY).bind(identity.user.id).all(),
-      env.DB.prepare(ACCOUNT_QUERY).bind(identity.user.id).all(),
+    const [sessions, accounts] = await env.DB.batch([
+      env.DB.prepare(SESSION_QUERY).bind(identity.user.id),
+      env.DB.prepare(ACCOUNT_QUERY).bind(identity.user.id),
     ]);
     sessionRows = sessions.results;
     accountRows = accounts.results;

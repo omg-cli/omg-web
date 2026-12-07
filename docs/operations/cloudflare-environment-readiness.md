@@ -43,9 +43,9 @@ The Alchemy production plan can read the pending zone, but do not deploy the red
 ```bash
 npm run plan --prefix site -- --stage shadow
 npm run plan --prefix site -- --stage prod
-npm run deploy --prefix site -- --stage shadow --yes
-npm run deploy --prefix site -- --stage prod --yes
 ```
+
+Use the [staging and production release commands](./staging-release.md) to publish.
 
 Do not create `site/.env` from remote secret values. Local files are for developer-owned configuration only and remain ignored.
 

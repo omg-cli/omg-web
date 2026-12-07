@@ -29,6 +29,7 @@ async function seedSchema(): Promise<void> {
       license_key TEXT UNIQUE NOT NULL,
       tier TEXT NOT NULL DEFAULT 'free',
       status TEXT DEFAULT 'active',
+      max_seats INTEGER,
       max_machines INTEGER,
       expires_at DATETIME,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -106,6 +107,46 @@ describe('POST /api/dashboard/link', () => {
     expect(body.tier).toBe('free');
     expect(body.expires_at).toBeNull();
     expect(body.machine_count).toBe(0);
+    const provisioned = await env.DB.prepare(
+      'SELECT tier, status, max_seats, max_machines FROM licenses WHERE customer_id = ?'
+    )
+      .bind(TEST_CUSTOMER)
+      .first<{ tier: string; status: string; max_seats: number; max_machines: number }>();
+    expect(provisioned).toEqual({
+      tier: 'free',
+      status: 'active',
+      max_seats: 1,
+      max_machines: 1,
+    });
+  });
+
+  it('rejects a second concurrent machine for a dashboard-link provisioned free license', async () => {
+    const body = await linkBody();
+    const license = await env.DB.prepare('SELECT id FROM licenses WHERE customer_id = ?')
+      .bind(TEST_CUSTOMER)
+      .first<{ id: string }>();
+    await env.DB.prepare(
+      'INSERT INTO machines (id, license_id, machine_id, hostname, is_active) VALUES (?, ?, ?, ?, 1)'
+    )
+      .bind('machine-1', license?.id, 'machine-id-1', 'laptop')
+      .run();
+
+    const ctx = createExecutionContext();
+    const validation = await worker.fetch(
+      new Request('https://omg-api.latham.cloud/api/validate-license', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: body.license_key, machine_id: 'machine-id-2' }),
+      }),
+      env,
+      ctx
+    );
+    await waitOnExecutionContext(ctx);
+    expect(validation.status).toBe(200);
+    expect(await validation.json()).toEqual({
+      valid: false,
+      error: 'Machine limit reached (1). Revoke a machine in your dashboard or upgrade.',
+    });
   });
 
   it('returns the same credential on repeat calls without extra license rows', async () => {

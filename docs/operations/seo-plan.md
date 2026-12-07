@@ -1,6 +1,6 @@
 # OMG SEO plan
 
-The report table records the retired production implementation audited on 2026-08-25. The implementation sections track the SvelteKit website. `https://getomg.xyz` is the new canonical origin. Recheck production after launch and after `omg.latham.cloud` becomes a permanent redirect.
+The report table records the retired production implementation audited on 2026-08-25. The implementation sections track the SvelteKit website. The historical launch plan used `getomg.xyz`. Current public URLs use `getomg.dev`; accounts still use `getomg.xyz`.
 
 ## Verification verdicts on the 10 research reports
 
@@ -31,7 +31,7 @@ Key external sources:
 
 The website owns canonical metadata, crawl directives, and structured data for every public route. One shared origin contract sets `https://getomg.xyz` across pages, JSON-LD, the sitemap, robots, installers, billing returns, invitations, CORS, and analytics. The sitemap contains only canonical URLs. It omits `<priority>` and `<changefreq>` because Google ignores both fields. It also omits `<lastmod>` until the build can supply accurate content dates.
 
-### Slice 0. Launch the canonical domain
+### Slice 0. September launch record
 
 1. [x] Model `getomg.xyz` in `shared/public-site.ts`. Keep deployment hostnames in `site/alchemy.run.ts`, and make source policy enforce their exact values.
 2. [x] Configure the production Alchemy Website with `getomg.xyz` as the Custom Domain.
@@ -40,7 +40,7 @@ The website owns canonical metadata, crawl directives, and structured data for e
 5. [x] Wait for the `getomg.xyz` Cloudflare zone to become active.
 6. [ ] Give the deployment credential `Dynamic URL Redirects Write`.
 7. [ ] Launch and observe `getomg.xyz` before changing the old hostname.
-8. [ ] Redirect each `omg.latham.cloud` URL to the same path on `getomg.xyz`.
+8. The legacy public redirect allowlist is recorded in [SEO discovery release](seo-discovery-release.md). Account, installer and API paths have separate contracts. Expanding the allowlist requires a migration decision.
 9. [ ] Keep the old-host redirect for at least one year.
 10. [ ] Verify both Search Console properties, submit Change of Address, and submit the new sitemap.
 

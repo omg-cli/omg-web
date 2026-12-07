@@ -6,7 +6,7 @@ const InboxHealthSchema = Schema.Struct({ unhealthy: Schema.Literal(0, 1) });
 export async function checkStripeInboxHealth(db: D1Database): Promise<void> {
   const row = await db
     .prepare(
-      `SELECT EXISTS (
+      `SELECT CASE WHEN EXISTS (
        SELECT 1 FROM stripe_events
        WHERE processed = 0 AND (
          status = 'dead' OR (
@@ -19,7 +19,7 @@ export async function checkStripeInboxHealth(db: D1Database): Promise<void> {
            )
          )
        )
-     ) AS unhealthy`
+     ) THEN 1 ELSE 0 END AS unhealthy`
     )
     .first();
   const health = Schema.decodeUnknownSync(InboxHealthSchema)(row);

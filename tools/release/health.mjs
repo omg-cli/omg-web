@@ -4,6 +4,7 @@ import { assertHealth } from './validation.mjs';
 
 export async function waitForHealth({
   origin,
+  fetchHealth = fetch,
   revision,
   versionId,
   previous,
@@ -16,15 +17,23 @@ export async function waitForHealth({
   assert.ok(Number.isSafeInteger(intervalMs) && intervalMs > 0);
   const deadline = performance.now() + timeoutMs;
   while (performance.now() < deadline) {
-    const response = await fetch(`${origin}/health`, {
+    const response = await fetchHealth(`${origin}/health`, {
       redirect: 'error',
       signal: AbortSignal.timeout(
         Math.max(1, Math.ceil(Math.min(10_000, deadline - performance.now())))
       ),
     });
+    const observedAt = new Date().toISOString();
+    if (response.status !== 200) {
+      const reason =
+        response.headers.get('cf-mitigated') === 'challenge' ? ', Cloudflare challenge' : '';
+      void response.body?.cancel().catch(() => undefined);
+      await onObservation({ observedAt, status: response.status });
+      throw new Error(`Health did not return 200 (HTTP ${response.status}${reason})`);
+    }
     const body = await response.json();
     const observation = {
-      observedAt: new Date().toISOString(),
+      observedAt,
       status: response.status,
       version: body.version,
       features: body.features,

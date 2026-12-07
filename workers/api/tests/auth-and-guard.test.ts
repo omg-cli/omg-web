@@ -707,8 +707,8 @@ describe('admin analytics endpoints require an admin session', () => {
 describe('admin handler authorization', () => {
   const adminCustomerId = 'admin-gate-admin';
   const userCustomerId = 'admin-gate-user';
-  const adminToken = 'admin-gate-admin-token';
-  const userToken = 'admin-gate-user-token';
+  const adminToken = crypto.randomUUID();
+  const userToken = crypto.randomUUID();
 
   beforeEach(async () => {
     await ensureSchema();
@@ -1082,6 +1082,166 @@ describe('admin handler authorization', () => {
     await waitOnExecutionContext(context);
 
     expect(response.status).toBe(200);
+  });
+
+  it('aggregates churn risk segments per license with inactive NULL rows and avoids Cartesian expansion totals', async () => {
+    const suffix = crypto.randomUUID();
+    const customerIds = [
+      `adv-free-inactive-${suffix}`,
+      `adv-free-critical-${suffix}`,
+      `adv-pro-healthy-1-${suffix}`,
+      `adv-pro-healthy-2-${suffix}`,
+      `adv-free-upsell-${suffix}`,
+    ] as const;
+    const licenseIds = [
+      `adv-lic-inactive-${suffix}`,
+      `adv-lic-critical-${suffix}`,
+      `adv-lic-healthy-1-${suffix}`,
+      `adv-lic-healthy-2-${suffix}`,
+      `adv-lic-upsell-${suffix}`,
+    ] as const;
+
+    try {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM usage_daily'),
+        env.DB.prepare('DELETE FROM machines'),
+        env.DB.prepare('DELETE FROM licenses'),
+        env.DB.prepare(`INSERT INTO customers (id, email, tier) VALUES (?, ?, 'free')`).bind(
+          customerIds[0],
+          `inactive-${suffix}@example.com`
+        ),
+        env.DB.prepare(`INSERT INTO customers (id, email, tier) VALUES (?, ?, 'free')`).bind(
+          customerIds[1],
+          `critical-${suffix}@example.com`
+        ),
+        env.DB.prepare(`INSERT INTO customers (id, email, tier) VALUES (?, ?, 'pro')`).bind(
+          customerIds[2],
+          `healthy1-${suffix}@example.com`
+        ),
+        env.DB.prepare(`INSERT INTO customers (id, email, tier) VALUES (?, ?, 'pro')`).bind(
+          customerIds[3],
+          `healthy2-${suffix}@example.com`
+        ),
+        env.DB.prepare(`INSERT INTO customers (id, email, tier) VALUES (?, ?, 'free')`).bind(
+          customerIds[4],
+          `upsell-${suffix}@example.com`
+        ),
+        // 1. Free active license with zero usage_daily rows -> 'inactive'
+        env.DB.prepare(
+          `INSERT INTO licenses (id, customer_id, license_key, tier, status) VALUES (?, ?, ?, 'free', 'active')`
+        ).bind(licenseIds[0], customerIds[0], `key-0-${suffix}`),
+        // 2. Free active license with last usage > 14 days ago -> 'critical'
+        env.DB.prepare(
+          `INSERT INTO licenses (id, customer_id, license_key, tier, status) VALUES (?, ?, ?, 'free', 'active')`
+        ).bind(licenseIds[1], customerIds[1], `key-1-${suffix}`),
+        // 3. Pro active license #1 with multiple daily rows -> 'healthy' (counted once!)
+        env.DB.prepare(
+          `INSERT INTO licenses (id, customer_id, license_key, tier, status) VALUES (?, ?, ?, 'pro', 'active')`
+        ).bind(licenseIds[2], customerIds[2], `key-2-${suffix}`),
+        // 4. Pro active license #2 with multiple daily rows -> 'healthy' (user_count = 2 for pro/healthy)
+        env.DB.prepare(
+          `INSERT INTO licenses (id, customer_id, license_key, tier, status) VALUES (?, ?, ?, 'pro', 'active')`
+        ).bind(licenseIds[3], customerIds[3], `key-3-${suffix}`),
+        // 5. Free active license with 3 active machines and 200 commands in last 30d -> NOT >500 (no Cartesian inflation!)
+        env.DB.prepare(
+          `INSERT INTO licenses (id, customer_id, license_key, tier, status) VALUES (?, ?, ?, 'free', 'active')`
+        ).bind(licenseIds[4], customerIds[4], `key-4-${suffix}`),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now', '-20 days'), 15)`
+        ).bind(`u-crit-${suffix}`, licenseIds[1]),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now'), 10)`
+        ).bind(`u-h1-a-${suffix}`, licenseIds[2]),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now', '-1 day'), 20)`
+        ).bind(`u-h1-b-${suffix}`, licenseIds[2]),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now'), 5)`
+        ).bind(`u-h2-a-${suffix}`, licenseIds[3]),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now', '-2 days'), 5)`
+        ).bind(`u-h2-b-${suffix}`, licenseIds[3]),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now'), 120)`
+        ).bind(`u-up-a-${suffix}`, licenseIds[4]),
+        env.DB.prepare(
+          `INSERT INTO usage_daily (id, license_id, date, commands_run) VALUES (?, ?, date('now', '-1 day'), 80)`
+        ).bind(`u-up-b-${suffix}`, licenseIds[4]),
+        // 3 active machines on the free license (200 * 3 = 600 would falsely trigger upsell_to_pro if Cartesian)
+        env.DB.prepare(
+          `INSERT INTO machines (id, license_id, machine_id, is_active) VALUES (?, ?, ?, 1)`
+        ).bind(`m-up-1-${suffix}`, licenseIds[4], `mac-1-${suffix}`),
+        env.DB.prepare(
+          `INSERT INTO machines (id, license_id, machine_id, is_active) VALUES (?, ?, ?, 1)`
+        ).bind(`m-up-2-${suffix}`, licenseIds[4], `mac-2-${suffix}`),
+        env.DB.prepare(
+          `INSERT INTO machines (id, license_id, machine_id, is_active) VALUES (?, ?, ?, 1)`
+        ).bind(`m-up-3-${suffix}`, licenseIds[4], `mac-3-${suffix}`),
+        // 3 active machines on pro license #1 -> triggers upsell_to_team with exact total_commands_30d = 30
+        env.DB.prepare(
+          `INSERT INTO machines (id, license_id, machine_id, is_active) VALUES (?, ?, ?, 1)`
+        ).bind(`m-pro-1-${suffix}`, licenseIds[2], `pmac-1-${suffix}`),
+        env.DB.prepare(
+          `INSERT INTO machines (id, license_id, machine_id, is_active) VALUES (?, ?, ?, 1)`
+        ).bind(`m-pro-2-${suffix}`, licenseIds[2], `pmac-2-${suffix}`),
+        env.DB.prepare(
+          `INSERT INTO machines (id, license_id, machine_id, is_active) VALUES (?, ?, ?, 1)`
+        ).bind(`m-pro-3-${suffix}`, licenseIds[2], `pmac-3-${suffix}`),
+      ]);
+
+      const context = createExecutionContext();
+      const response = await worker.fetch(
+        getPath('/api/admin/advanced-metrics', adminToken),
+        env,
+        context
+      );
+      await waitOnExecutionContext(context);
+
+      expect(response.status).toBe(200);
+      const AdvancedMetricsRegressionSchema = Schema.Struct({
+        churn_risk_segments: Schema.Array(
+          Schema.Struct({
+            tier: Schema.NullOr(Schema.String),
+            user_count: Schema.Number,
+            risk_segment: Schema.String,
+          })
+        ),
+        expansion_opportunities: Schema.Array(
+          Schema.Struct({
+            email: Schema.NullOr(Schema.String),
+            tier: Schema.NullOr(Schema.String),
+            active_machines: Schema.Number,
+            total_commands_30d: Schema.Number,
+            opportunity_type: Schema.NullOr(Schema.String),
+          })
+        ),
+      });
+      const payload = Schema.decodeUnknownSync(AdvancedMetricsRegressionSchema)(
+        await response.json()
+      );
+      expect(payload.churn_risk_segments).toEqual([
+        { tier: 'free', user_count: 1, risk_segment: 'critical' },
+        { tier: 'free', user_count: 1, risk_segment: 'healthy' },
+        { tier: 'free', user_count: 1, risk_segment: 'inactive' },
+        { tier: 'pro', user_count: 2, risk_segment: 'healthy' },
+      ]);
+      expect(payload.expansion_opportunities).toEqual([
+        {
+          email: `healthy1-${suffix}@example.com`,
+          tier: 'pro',
+          active_machines: 3,
+          total_commands_30d: 30,
+          opportunity_type: 'upsell_to_team',
+        },
+      ]);
+    } finally {
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM usage_daily'),
+        env.DB.prepare('DELETE FROM machines'),
+        env.DB.prepare('DELETE FROM licenses'),
+        env.DB.prepare('DELETE FROM customers WHERE id IN (?, ?, ?, ?, ?)').bind(...customerIds),
+      ]);
+    }
   });
 });
 

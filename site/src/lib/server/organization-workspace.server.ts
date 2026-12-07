@@ -3,16 +3,18 @@ import * as Schema from 'effect/Schema';
 import { NormalizedEmail, OrganizationSlug } from './shared-schemas.server';
 import { BoundedFormRejected, readBoundedUrlEncodedForm } from './bounded-form.server';
 import type { AuthEnvironment } from './auth.server';
+import { sendInternalWorkerPayload } from './licensing-service.server';
+import { reportEffectFailure } from './observability.server';
 
 const MEMBERSHIP_QUERY = `SELECT
-  organization.billing_customer_id AS billingCustomerId,
+  organization.billing_customer_id AS "billingCustomerId",
   organization.name,
   organization.slug,
   member.role,
   license.tier,
   license.status,
-  license.max_seats AS maxSeats,
-  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS usedSeats
+  license.max_seats AS "maxSeats",
+  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS "usedSeats"
 FROM auth_member AS member
 JOIN auth_organization AS organization ON organization.id = member.organization_id
 LEFT JOIN licenses AS license ON license.customer_id = organization.billing_customer_id
@@ -20,10 +22,10 @@ WHERE member.user_id = ?
 ORDER BY member.created_at
 LIMIT 2`;
 const ENTITLEMENT_QUERY = `SELECT
-  customer.id AS customerId,
+  customer.id AS "customerId",
   license.tier,
   license.status,
-  license.max_seats AS maxSeats
+  license.max_seats AS "maxSeats"
 FROM customers AS customer
 JOIN licenses AS license ON license.customer_id = customer.id
 WHERE lower(customer.email) = ?
@@ -32,16 +34,16 @@ const USER_MEMBERSHIP_QUERY = 'SELECT id FROM auth_member WHERE user_id = ? LIMI
 const ACTIVE_ORGANIZATION_QUERY = `SELECT COALESCE(
   (SELECT active_organization_id FROM auth_session WHERE user_id = ? AND token = ? LIMIT 1),
   (SELECT organization_id FROM auth_member WHERE user_id = ? ORDER BY created_at, id LIMIT 1)
-) AS organizationId`;
+) AS "organizationId"`;
 const ORGANIZATION_SUMMARY_QUERY = `SELECT
-  organization.billing_customer_id AS billingCustomerId,
+  organization.billing_customer_id AS "billingCustomerId",
   organization.name,
   organization.slug,
   member.role,
   license.tier,
   license.status,
-  license.max_seats AS maxSeats,
-  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS usedSeats
+  license.max_seats AS "maxSeats",
+  (SELECT COUNT(*) FROM auth_member AS seat WHERE seat.organization_id = organization.id) AS "usedSeats"
 FROM auth_member AS member
 JOIN auth_organization AS organization ON organization.id = member.organization_id
 LEFT JOIN licenses AS license ON license.customer_id = organization.billing_customer_id
@@ -49,11 +51,11 @@ WHERE organization.id = ? AND member.user_id = ?
 LIMIT 1`;
 const ORGANIZATION_MEMBER_ROWS_QUERY = `SELECT
   member.id,
-  member.user_id AS userId,
+  member.user_id AS "userId",
   auth_user.name,
   auth_user.email,
   member.role,
-  member.created_at AS joinedAt
+  member.created_at AS "joinedAt"
 FROM auth_member AS member
 JOIN auth_user ON auth_user.id = member.user_id
 WHERE member.organization_id = ?
@@ -63,7 +65,7 @@ const ORGANIZATION_INVITATION_ROWS_QUERY = `SELECT
   invitation.id,
   invitation.email,
   invitation.role,
-  invitation.expires_at AS expiresAt
+  invitation.expires_at AS "expiresAt"
 FROM auth_invitation AS invitation
 WHERE invitation.organization_id = ? AND invitation.status = 'pending'
 ORDER BY invitation.created_at, invitation.id
@@ -78,7 +80,7 @@ VALUES (?, ?, ?, 'owner', ?)`;
 const SET_ACTIVE_ORGANIZATION_QUERY = `UPDATE auth_session
 SET active_organization_id = ?, updated_at = ?
 WHERE user_id = ? AND token = ?`;
-const MEMBERSHIP_LIMIT_QUERY = `SELECT license.max_seats AS maxSeats
+const MEMBERSHIP_LIMIT_QUERY = `SELECT license.max_seats AS "maxSeats"
 FROM auth_organization AS organization
 JOIN licenses AS license ON license.customer_id = organization.billing_customer_id
 WHERE organization.id = ?
@@ -445,6 +447,64 @@ export async function loadOrganizationWorkspaceState(
   }
 }
 
+export async function queryActiveOrganizationId(
+  identity: OrganizationWorkspaceIdentity,
+  database: AuthEnvironment['DB']
+): Promise<string | null> {
+  const row = await database
+    .prepare(ACTIVE_ORGANIZATION_QUERY)
+    .bind(identity.id, identity.sessionToken, identity.id)
+    .first();
+  const decoded = Schema.decodeUnknownExit(Schema.NullOr(OrganizationIdRowSchema))(row);
+  if (Exit.isFailure(decoded)) {
+    throw new Error('Active organization lookup returned an invalid row');
+  }
+  return decoded.value?.organizationId ?? null;
+}
+
+export async function loadOrganizationInternalState<
+  S extends Schema.Top & { readonly DecodingServices: never },
+  R,
+>(
+  identity: OrganizationWorkspaceIdentity,
+  env: Pick<AuthEnvironment, 'DB' | 'LICENSING_API' | 'SVELTE_BFF_SECRET'>,
+  path: `/${string}`,
+  operation: 'organization-audit' | 'organization-usage',
+  limit: number,
+  schema: S,
+  buildBody: (organizationId: string) => OrganizationBoundaryInput,
+  failureEvent: string,
+  onSuccess: (value: S['Type']) => R
+): Promise<R | { readonly status: 'verification-required' | 'no-organization' | 'unavailable' }> {
+  if (!identity.emailVerified) {
+    return { status: 'verification-required' };
+  }
+  const exit = await Effect.runPromiseExit(
+    Effect.gen(function* () {
+      const organizationId = yield* Effect.tryPromise({
+        try: () => queryActiveOrganizationId(identity, env.DB),
+        catch: cause => new OrganizationBootstrapUnavailable(cause),
+      });
+      if (organizationId === null) {
+        return null;
+      }
+      return yield* sendInternalWorkerPayload(
+        env,
+        path,
+        operation,
+        limit,
+        schema,
+        buildBody(organizationId)
+      );
+    })
+  );
+  if (Exit.isSuccess(exit)) {
+    return exit.value === null ? { status: 'no-organization' } : onSuccess(exit.value);
+  }
+  reportEffectFailure(failureEvent, exit.cause);
+  return { status: 'unavailable' };
+}
+
 export async function loadOrganizationMembersState(
   identity: OrganizationWorkspaceIdentity,
   database: AuthEnvironment['DB'],
@@ -457,25 +517,15 @@ export async function loadOrganizationMembersState(
     return { status: 'unavailable' };
   }
 
-  let organizationIdRow: OrganizationBoundaryInput;
+  let activeOrganizationId: string | null;
   try {
-    organizationIdRow = await database
-      .prepare(ACTIVE_ORGANIZATION_QUERY)
-      .bind(identity.id, identity.sessionToken, identity.id)
-      .first();
+    activeOrganizationId = await queryActiveOrganizationId(identity, database);
   } catch {
     return { status: 'unavailable' };
   }
-  const organizationId = Schema.decodeUnknownExit(Schema.NullOr(OrganizationIdRowSchema))(
-    organizationIdRow
-  );
-  if (Exit.isFailure(organizationId)) {
-    return { status: 'unavailable' };
-  }
-  if (organizationId.value === null || organizationId.value.organizationId === null) {
+  if (activeOrganizationId === null) {
     return { status: 'no-organization' };
   }
-  const activeOrganizationId = organizationId.value.organizationId;
 
   try {
     const [summary, members, invitations] = await Promise.all([
@@ -579,6 +629,11 @@ export async function bootstrapOrganization(
         .bind(organizationId, createdAt, identity.id, identity.sessionToken),
     ]);
   } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    const postgresConflict = cause instanceof Error && 'code' in cause && cause.code === '23505';
+    if (postgresConflict || message.includes('UNIQUE constraint failed')) {
+      throw new OrganizationBootstrapConflict();
+    }
     throw new OrganizationBootstrapUnavailable(cause);
   }
 }

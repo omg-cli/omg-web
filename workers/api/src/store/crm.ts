@@ -69,8 +69,11 @@ function listRows<S extends Schema.Schema.AnyNoContext>(
     },
     catch: fail(operation),
   }).pipe(
-    Effect.flatMap(result => decodeExtraRowArray(schema, reason, result.results ?? [])),
-    Effect.mapError(cause => new CrmStoreError(`${operation}:decode`, cause))
+    Effect.flatMap(result =>
+      decodeExtraRowArray(schema, reason, result.results ?? []).pipe(
+        Effect.mapError(cause => new CrmStoreError(`${operation}:decode`, cause))
+      )
+    )
   );
 }
 

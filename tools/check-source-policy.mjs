@@ -51,6 +51,7 @@ const repositoryConfigFiles = [
   '.gitattributes',
   '.github/CODEOWNERS',
   '.github/workflows/ci.yml',
+  '.github/workflows/production.yml',
   '.gitignore',
   'CONTRIBUTING.md',
   'README.md',
@@ -152,6 +153,22 @@ for (const dependency of Object.keys(siteDependencies)) {
 if (sitePackage.name !== 'omg-site') {
   report('site/package.json', 'the sole website package must be named omg-site');
 }
+const apiPackagePath = 'workers/api/package.json';
+const apiPackage = JSON.parse(await readFile(new URL(apiPackagePath, workspaceRoot), 'utf8'));
+for (const [path, script, expected] of [
+  [
+    'site/package.json',
+    sitePackage.scripts?.deploy,
+    'node ../tools/release/production.mjs --target site --deploy',
+  ],
+  [
+    apiPackagePath,
+    apiPackage.scripts?.deploy,
+    'node ../../tools/release/production.mjs --target api --deploy',
+  ],
+]) {
+  if (script !== expected) report(path, 'production deploy must use the exact-commit CI gate');
+}
 
 const alchemyEnvironmentPath = 'site/alchemy.environment.mjs';
 const invalidStageResult = spawnSync(
@@ -178,6 +195,23 @@ if (
   unapprovedDeployResult.stderr.trim() !== '[alchemy-env] non-interactive deploy requires --yes'
 ) {
   report(alchemyEnvironmentPath, 'non-interactive deployments must require explicit approval');
+}
+const legacyProductionDeploy = spawnSync(
+  process.execPath,
+  [
+    fileURLToPath(new URL(alchemyEnvironmentPath, workspaceRoot)),
+    'deploy',
+    '--stage=prod',
+    '--yes',
+  ],
+  { encoding: 'utf8' }
+);
+if (
+  legacyProductionDeploy.status !== 1 ||
+  legacyProductionDeploy.stderr.trim() !==
+    '[alchemy-env] use npm run release:production for production deploys'
+) {
+  report(alchemyEnvironmentPath, 'production deploys must use the exact-commit CI gate');
 }
 
 const serviceContractPath = 'contracts/service-api-v1.json';

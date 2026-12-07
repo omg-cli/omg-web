@@ -156,7 +156,9 @@ function queryDashboardReads(db: D1Database, customerId: string, licenseId: stri
        LIMIT 1`
           )
           .bind(licenseId),
-        db.prepare(`SELECT COUNT(DISTINCT license_id) as count FROM usage_daily`),
+        db.prepare(
+          `SELECT COUNT(DISTINCT license_id) as count FROM usage_daily WHERE date >= date('now', '-30 days')`
+        ),
         db.prepare(
           `SELECT SUBSTR(c.email, 1, 1) || '***' as user, SUM(u.time_saved_ms) as time_saved
        FROM usage_daily u
@@ -220,7 +222,11 @@ function getAccountDashboard(
   | DashboardStoreUnavailable
 > {
   return Effect.gen(function* () {
-    const auth = yield* requireSession(request, env);
+    const auth = yield* requireSession(request, env).pipe(
+      Effect.catchTag('SessionStoreUnavailableError', error =>
+        Effect.fail(new DashboardStoreUnavailable('session', error))
+      )
+    );
     const user = auth.user;
 
     const isAdmin = yield* isAdminCustomer(env.DB, user.id).pipe(
@@ -379,8 +385,10 @@ function getAccountDashboard(
     const rankRow = yield* queryFirst(
       env.DB,
       `SELECT COUNT(*) as better_users FROM (
-         SELECT SUM(commands_run) as total FROM usage_daily GROUP BY license_id HAVING total > ?
-       )`,
+         SELECT license_id FROM usage_daily
+         WHERE date >= date('now', '-30 days')
+         GROUP BY license_id HAVING SUM(commands_run) > ?
+       ) AS ranked_licenses`,
       [usageStats.total_commands],
       'percentileRank'
     );

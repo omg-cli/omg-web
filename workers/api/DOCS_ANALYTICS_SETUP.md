@@ -89,7 +89,7 @@ Do not log raw payloads, session identifiers, user agents, IP addresses, or cust
 ### Aggregates are stale
 
 - Check structured logs for `Docs analytics background aggregation failed`.
-- Verify raw events exist with a read-only D1 query.
+- Check the active backend. For D1, query `SELECT EXISTS(SELECT 1 FROM docs_analytics_source_events) AS has_docs_input`. The view includes docs-scoped site events even when the legacy `docs_analytics_events` table is empty.
 - Confirm the scheduled trigger in `wrangler.toml` is present in the deployed version.
 - Inspect traces for D1 failures or latency before considering any repair.
 

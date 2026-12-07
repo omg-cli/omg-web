@@ -1,4 +1,5 @@
-import { Effect, Logger, Schema } from 'effect';
+import { Schema } from 'effect';
+import { reportServerWarning } from './observability.server';
 import {
   isSecurityUpdate,
   securityCategory,
@@ -29,6 +30,10 @@ let expiresAt = 0;
 let pending: Promise<SecurityFeed> | undefined;
 const pendingEdgeRefreshes = new Map<string, Promise<void>>();
 
+function nextRefreshTime(stale: boolean): number {
+  return Date.now() + (stale ? 60_000 : 300_000);
+}
+
 async function refresh(fetcher: typeof fetch, previousFeed: SecurityFeed): Promise<SecurityFeed> {
   const results = await Promise.allSettled(
     SOURCES.map(async source => {
@@ -43,7 +48,10 @@ async function refresh(fetcher: typeof fetch, previousFeed: SecurityFeed): Promi
           signal: AbortSignal.timeout(8000),
         }
       );
-      if (!response.ok) throw new Error(`GitHub returned ${response.status}`);
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => undefined);
+        throw new Error(`GitHub returned ${response.status}`);
+      }
       return decodeCommits(await response.json())
         .filter(commit => isSecurityUpdate(commit.commit.message.split('\n')[0] ?? ''))
         .map(commit => {
@@ -96,12 +104,6 @@ const decodeCachedFeed = Schema.decodeUnknownSync(
   Schema.Struct({ feed: SecurityFeedSchema, refreshAfter: Schema.Number })
 );
 
-function reportCacheFailure(event: string): void {
-  Effect.runSync(
-    Effect.logWarning({ event }).pipe(Effect.provide(Logger.layer([Logger.consoleJson])))
-  );
-}
-
 async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promise<SecurityFeed> {
   const key = `${new URL(runtime.origin).origin}/__omg-cache/security-feed/v1`;
   let previous: SecurityFeed = SECURITY_SNAPSHOT;
@@ -113,11 +115,10 @@ async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promi
       if (Date.now() < entry.refreshAfter) return previous;
     }
   } catch {
-    reportCacheFailure('security_feed.cache_read_failed');
+    reportServerWarning('security_feed.cache_read_failed');
   }
-  let refreshTask = pendingEdgeRefreshes.get(key);
-  if (refreshTask === undefined) {
-    refreshTask = (async () => {
+  if (!pendingEdgeRefreshes.has(key)) {
+    const refreshTask = (async () => {
       try {
         const feed = await refresh(fetcher, previous);
         await (
@@ -125,19 +126,19 @@ async function edgeFeed(fetcher: typeof fetch, runtime: FeedCacheRuntime): Promi
         ).put(
           key,
           Response.json(
-            { feed, refreshAfter: Date.now() + (feed.stale ? 60_000 : 300_000) },
+            { feed, refreshAfter: nextRefreshTime(feed.stale) },
             { headers: { 'Cache-Control': 'public, max-age=86400' } }
           )
         );
       } catch {
-        reportCacheFailure('security_feed.cache_refresh_failed');
+        reportServerWarning('security_feed.cache_refresh_failed');
       } finally {
         pendingEdgeRefreshes.delete(key);
       }
     })();
     pendingEdgeRefreshes.set(key, refreshTask);
+    runtime.ctx.waitUntil(refreshTask);
   }
-  runtime.ctx.waitUntil(refreshTask);
   return { ...previous, stale: true };
 }
 
@@ -150,7 +151,7 @@ export async function securityFeed(
   if (pending) return pending;
   pending = refresh(fetcher, cached).then(feed => {
     cached = feed;
-    expiresAt = Date.now() + 300_000;
+    expiresAt = nextRefreshTime(feed.stale);
     return feed;
   });
   try {

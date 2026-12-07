@@ -83,35 +83,11 @@
 </main>
 
 <style>
-  .workspace {
-    width: min(calc(100% - clamp(2rem, 4vw, 5rem)), 96rem);
-    margin-inline: auto;
-    padding-block: clamp(2rem, 4vw, 4rem) 6rem;
-  }
-  .page-header {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem;
-    align-items: end;
-    justify-content: space-between;
-  }
-  .page-header p,
-  .page-header span,
-  header span,
-  th,
   label {
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.68rem;
     text-transform: uppercase;
-  }
-  .page-header h1 {
-    max-width: 12ch;
-    margin: 0.55rem 0 0.8rem;
-    font-family: var(--font-display);
-    font-size: clamp(2.6rem, 6vw, 5.5rem);
-    letter-spacing: -0.07em;
-    line-height: 0.9;
   }
   .exports {
     display: flex;
@@ -153,47 +129,13 @@
   .filters button {
     cursor: pointer;
   }
-  .panel {
-    margin-top: 1rem;
-    border: 1px solid var(--rule-strong);
-    background: var(--paper-raised);
-  }
-  .panel > header {
-    display: flex;
-    gap: 1rem;
-    align-items: baseline;
-    justify-content: space-between;
-    padding: 1rem 1.2rem;
-    border-bottom: 1px solid var(--rule-strong);
-  }
-  h2 {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.15rem;
-    letter-spacing: -0.04em;
-  }
-  .table-scroll {
-    overflow-x: auto;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    text-align: left;
-  }
   th,
   td {
     padding: 0.8rem 1rem;
-    border-bottom: 1px solid var(--rule);
     white-space: nowrap;
   }
   td {
     font-size: 0.75rem;
-  }
-  .empty {
-    margin: 0;
-    padding: 1.3rem 1.2rem;
-    color: var(--ink-muted);
-    font-size: 0.78rem;
   }
   .pagination {
     display: flex;

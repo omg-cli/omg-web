@@ -21,7 +21,7 @@ const EDGE_CACHE_POLICY =
 
 describe('public file endpoints', () => {
   it.each([
-    ['install.sh', '6943fd1930367af2045bcb4636f9b26da1c5840a038c34944e8df3d63c7d5649'],
+    ['install.sh', 'e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd'],
     ['install.ps1', 'cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462'],
     [
       '.well-known/omg-license-ed25519-v1.pem',
@@ -166,6 +166,35 @@ Sitemap: https://getomg.dev/sitemap.xml
 
     expect(response.headers.get('cache-control')).toBe(EDGE_CACHE_POLICY);
     expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+  });
+
+  it('preserves wildcard Vary and suppresses shared caching', () => {
+    const original = htmlResponse();
+    original.headers.set('Vary', '*');
+    const secured = withSiteHeaders(original, 'prod');
+    const response = withPublicHtmlCache(secured, 'GET', '/');
+
+    expect(response.headers.get('Vary')).toBe('*');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('preserves an explicit no-cache policy', () => {
+    const original = htmlResponse();
+    original.headers.set('Cache-Control', 'no-cache, max-age=0');
+
+    const response = withPublicHtmlCache(original, 'GET', '/');
+
+    expect(response.headers.get('Cache-Control')).toBe('no-cache, max-age=0');
+  });
+
+  it('marks cookie-setting HTML as private even when the route supplies no cache policy', () => {
+    const original = htmlResponse();
+    original.headers.set('Set-Cookie', 'preference=compact; Secure');
+
+    const response = withPublicHtmlCache(original, 'GET', '/');
+
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(response.headers.get('Set-Cookie')).toBe('preference=compact; Secure');
   });
 
   it.each(['GET', 'HEAD', 'POST'])('caches the homepage only for read %s requests', method => {

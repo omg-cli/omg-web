@@ -4,12 +4,12 @@ description: Install a verified OMG release, inspect your system, and select a p
 navLabel: Getting started
 section: Start here
 order: 10
-release: v0.1.224
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/getting-started.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - install.sh
   - src/cli/args.rs
@@ -31,7 +31,7 @@ Use a terminal on one of the released platforms. Linux archives target x86_64 an
 | Apple Silicon macOS     | Homebrew                                  |
 | Windows                 | Use a supported Linux distribution in WSL |
 
-Debian 13 and Ubuntu 26.04 need the APT 7 archive included in v0.1.224. Intel macOS, native Windows, and Linux ARM do not have matching published archives. Read [installation](/docs/installation/) before choosing a download for another system.
+Debian 13 and Ubuntu 26.04 need the APT 7 archive included in v0.2.0. Intel macOS, native Windows, and Linux ARM do not have matching published archives. Read [installation](/docs/installation/) before choosing a download for another system.
 
 Keep your native package manager available. OMG is still approaching beta, and package transactions can affect the whole system.
 
@@ -45,12 +45,12 @@ curl -fsSL https://getomg.dev/install.sh | bash
 
 To read the installer before running it, open [install.sh](https://getomg.dev/install.sh).
 
-The public script URL can change independently of this guide's release. For a fixed installer source, use the reviewed release's script as described in [installation](/docs/installation/).
+The public script URL can change independently of this guide's release. For a pinned installer source, use the release script as described in [installation](/docs/installation/).
 
 The one-liner installs the current release. To install this guide's pinned release without editing shell startup files instead:
 
 ```bash
-curl -fsSL https://getomg.dev/install.sh | OMG_VERSION=v0.1.224 OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 bash
+curl -fsSL https://getomg.dev/install.sh | OMG_VERSION=v0.2.0 OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 bash
 export PATH="$HOME/.local/bin:$PATH"
 omg --version
 omgd --version
@@ -97,7 +97,7 @@ eval "$(omg hook bash)"
 
 Zsh and Fish setup, pin precedence, and removal are covered in [shell integration](/docs/shell/). The hook selects installed versions. It does not download missing ones.
 
-Enter a project that has a reviewed `.node-version` file and check both selection and execution:
+Enter a project with a `.node-version` file and check both selection and execution:
 
 ```bash
 omg which node

@@ -153,6 +153,41 @@ describe('bounded provider JSON responses', () => {
 
     expect(Exit.isFailure(exit)).toBe(true);
   });
+
+  it.each([false, true])(
+    'reports the size error with pending cleanup and a length header of %s',
+    async declared => {
+      const cleanup = new AbortController();
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new Uint8Array([1, 2]));
+        },
+        cancel() {
+          return new Promise<void>(resolve => {
+            cleanup.signal.addEventListener('abort', () => resolve(), { once: true });
+          });
+        },
+      });
+      const headers = new Headers();
+      if (declared) headers.set('Content-Length', '2');
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const result = await Promise.race([
+          Effect.runPromise(
+            Effect.flip(decodeBoundedJsonResponse(new Response(body, { headers }), 1))
+          ),
+          new Promise<null>(resolve => {
+            timer = setTimeout(() => resolve(null), 250);
+          }),
+        ]);
+        expect(result?.reason).toBe('Body exceeds the maximum allowed size');
+        expect(body.locked).toBe(false);
+      } finally {
+        clearTimeout(timer);
+        cleanup.abort();
+      }
+    }
+  );
 });
 
 describe('CLI telemetry JSON decode', () => {

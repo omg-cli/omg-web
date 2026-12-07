@@ -17,6 +17,8 @@ import { hashSessionToken } from './session-token';
 export interface Env
   extends Pick<Cloudflare.Env, 'DB'>, Partial<Pick<Cloudflare.Env, 'CF_VERSION_METADATA'>> {
   DEPLOYMENT_STAGE?: string;
+  DB_BACKEND?: string | undefined;
+  HYPERDRIVE?: Hyperdrive;
   BILLING_ENABLED?: string;
   STRIPE_SECRET_KEY: string;
   STRIPE_WEBHOOK_SECRET: string;
@@ -450,6 +452,7 @@ export function verifyTurnstile(
           method: 'POST',
           headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
           body: formData,
+          signal: AbortSignal.timeout(8_000),
         }),
       catch: cause => new TurnstileVerificationUnavailable(cause),
     });

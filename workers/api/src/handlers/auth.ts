@@ -262,9 +262,12 @@ export function sendVerificationCode(
           env.DB.prepare(
             `DELETE FROM auth_codes WHERE (julianday(expires_at) <= julianday('now') OR julianday(expires_at) IS NULL)`
           ),
-          env.DB.prepare(`UPDATE auth_codes SET used = 1 WHERE email = ? AND used = 0`).bind(
-            body.email
-          ),
+          env.DB.prepare(
+            `UPDATE auth_codes SET used = 1
+             WHERE email = ? AND used = 0
+               AND (SELECT COUNT(*) FROM auth_codes
+                    WHERE email = ? AND created_at > datetime('now', '-10 minutes')) < 3`
+          ).bind(body.email, body.email),
           env.DB.prepare(
             `INSERT INTO auth_codes (id, email, code, expires_at)
              SELECT ?, ?, ?, ?

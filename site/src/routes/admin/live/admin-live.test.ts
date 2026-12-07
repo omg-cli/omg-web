@@ -44,6 +44,9 @@ describe('operator live polling', () => {
     stop = feed.start();
     fetcher.mockResolvedValueOnce(response([second, { ...first, durationMs: 140 }]));
     await vi.advanceTimersByTimeAsync(5000);
+    expect(new URL(String(fetcher.mock.calls[0]?.[0])).searchParams.get('since')).toBe(
+      '2026-08-30T12:00:00'
+    );
     expect(feed.events).toHaveLength(2);
     expect(feed.events.find(event => event.eventKey === first.eventKey)?.durationMs).toBe(140);
     fetcher.mockResolvedValueOnce(response([second, { ...first, durationMs: 140 }]));

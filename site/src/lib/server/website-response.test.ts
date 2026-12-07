@@ -1,5 +1,83 @@
-import { describe, expect, it } from 'vitest';
-import { websiteFetch } from './website-response';
+import { describe, expect, it, vi } from 'vitest';
+import { documentationResponse } from './documentation-response';
+import { headSafeFetch, websiteFetch } from './website-response';
+
+describe('headSafeFetch', () => {
+  it('returns HEAD metadata even when the upstream body refuses cleanup', async () => {
+    const body = new ReadableStream({
+      cancel() {
+        throw new Error('asset body cleanup failed');
+      },
+    });
+    const response = await headSafeFetch(
+      new Request('https://getomg.xyz/docs/installation/', { method: 'HEAD' }),
+      async () => new Response(body, { status: 200, headers: { ETag: '"known"' } })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('ETag')).toBe('"known"');
+    expect(response.body).toBeNull();
+  });
+
+  it('runs HEAD through the GET-only asset cache, cancels the upstream body, and returns no body', async () => {
+    let canceled = false;
+    const stream = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('page contents'));
+      },
+      cancel() {
+        canceled = true;
+      },
+    });
+    const fetch = vi.fn(async (request: Request) => {
+      expect(request.method).toBe('GET');
+      expect(request.url).toBe('https://getomg.xyz/docs/installation/');
+      return new Response(stream, {
+        status: 200,
+        headers: { 'content-type': 'text/html', 'content-length': '13' },
+      });
+    });
+
+    const response = await headSafeFetch(
+      new Request('https://getomg.xyz/docs/installation/', { method: 'HEAD' }),
+      fetch
+    );
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(canceled).toBe(true);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/html');
+    expect(response.headers.get('content-length')).toBe('13');
+    expect(await response.text()).toBe('');
+  });
+
+  it('leaves GET requests and responses unchanged', async () => {
+    const response = new Response('page contents');
+    const fetch = vi.fn(async () => response);
+
+    expect(await headSafeFetch(new Request('https://getomg.xyz/'), fetch)).toBe(response);
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it('does not copy an incoming HEAD body into the GET request', async () => {
+    // Some HTTP clients send a body stream on HEAD despite the Fetch restriction.
+    const request = new Request('https://getomg.xyz/install.sh', {
+      method: 'POST',
+      body: 'unexpected body',
+    });
+    Object.defineProperty(request, 'method', { value: 'HEAD' });
+    const fetch = vi.fn(async (safeRequest: Request) => {
+      expect(safeRequest.method).toBe('GET');
+      expect(safeRequest.body).toBeNull();
+      expect(safeRequest.headers.get('content-type')).toBeNull();
+      return new Response('installer');
+    });
+
+    const response = await headSafeFetch(request, fetch);
+
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(await response.text()).toBe('');
+  });
+});
 
 describe('outer website response policy', () => {
   it.each([
@@ -36,6 +114,16 @@ describe('outer website response policy', () => {
       expect(await response.text()).toBe(body);
     }
   );
+
+  it('keeps a wildcard Vary value on documentation responses', async () => {
+    const response = await websiteFetch(
+      new Request('https://example.test/docs/installation/'),
+      async () => new Response('documentation', { headers: { Vary: '*' } }),
+      'prod'
+    );
+
+    expect(response.headers.get('Vary')).toBe('*');
+  });
 
   it('keeps a production endpoint noindex policy and its rendered CSP', async () => {
     const original = new Response('agent index', {
@@ -111,6 +199,44 @@ describe('outer website response policy', () => {
     expect(response.headers.get('Content-Location')).toBe('/markdown/docs/cli/?section=packages');
     expect(response.headers.get('Link')).toContain('</docs/cli/#packages>; rel="canonical"');
     expect(await response.text()).toBe('');
+  });
+
+  it('cancels unconsumed upstream bodies on HEAD in documentationResponse', async () => {
+    for (const status of [200, 404]) {
+      let canceled = false;
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('body'));
+        },
+        cancel() {
+          canceled = true;
+        },
+      });
+      const response = await documentationResponse(
+        new Request('https://example.test/docs/installation/', { method: 'HEAD' }),
+        async () => new Response(stream, { status }),
+        async () => new Response(null, { status: 500 })
+      );
+      expect(canceled).toBe(true);
+      expect(response.status).toBe(status);
+      expect(await response.text()).toBe('');
+    }
+  });
+
+  it('returns the original documentation error when cancelling a HEAD body fails', async () => {
+    const body = new ReadableStream({
+      cancel() {
+        throw new Error('document body cleanup failed');
+      },
+    });
+    const response = await documentationResponse(
+      new Request('https://example.test/docs/installation/', { method: 'HEAD' }),
+      async () => new Response(body, { status: 404 }),
+      async () => new Response(null, { status: 500 })
+    );
+    expect(response.status).toBe(404);
+    expect(response.body).toBeNull();
+    expect(response.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
   it.each(['/dashboard/', '/api/analytics/', '/docs/search/', '/docs/invented.md'])(

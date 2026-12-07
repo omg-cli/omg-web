@@ -85,7 +85,7 @@ function database(options: DatabaseOptions = {}): AuthEnvironment['DB'] {
           if (options.unavailable) {
             throw new Error('database unavailable');
           }
-          if (sql.includes('COALESCE')) {
+          if (sql.startsWith('SELECT COALESCE(')) {
             return { organizationId: 'organization-1' };
           }
           if (sql.includes('SELECT invitation.organization_id')) {

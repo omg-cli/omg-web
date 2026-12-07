@@ -4,12 +4,12 @@ description: Start and inspect omgd, configure a user service, understand cached
 navLabel: Daemon
 section: Guides
 order: 40
-release: v0.1.224
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/daemon.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/daemon/server.rs
   - src/cli/commands.rs
@@ -44,7 +44,7 @@ omg daemon-status
 
 Status prints whether the socket exists, whether the daemon answers, and available metrics. When reachable, it also reports cached package status.
 
-In v0.1.224, `daemon-status` can return success after printing a missing socket, failed connection, or failed ping. Read its diagnostic text. Do not use its exit status alone as a readiness check.
+In v0.2.0, `daemon-status` can return success after printing a missing socket, failed connection, or failed ping. Read its diagnostic text. Do not use its exit status alone as a readiness check.
 
 `omg metrics` requires a successful daemon connection and is a separate command. Read the [CLI reference](/docs/cli/) before parsing its output in monitoring scripts.
 
@@ -82,7 +82,7 @@ Use the actual UID of the account running the daemon. `omg daemon-status` shows 
 
 The socket uses mode `0600`; its private parent uses mode `0700`. Client and daemon validate directory type, ownership, and permissions. A stale socket is removed during startup only after the safety checks pass.
 
-Do not loosen socket permissions to share the daemon between users. Configure each user session deliberately. Starting OMG through `sudo` does not connect to your ordinary user state by inheriting overrides.
+Keep socket permissions private to one user and configure each user session separately. Running OMG through `sudo` uses root state paths instead of inheriting user overrides.
 
 Root ignores caller-controlled `OMG_CONFIG_DIR`, `OMG_DATA_DIR`, `OMG_CACHE_DIR`, `OMG_DAEMON_DATA_DIR`, and `OMG_SOCKET_PATH`. See [configuration](/docs/configuration/) for the complete path contract.
 

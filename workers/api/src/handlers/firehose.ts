@@ -2,9 +2,9 @@
 import { reportError } from '../observability';
 import { Effect, Exit } from 'effect';
 
-import { type Env, jsonResponse, errorResponse, enforceRateLimit, rateLimitClientIp } from '../api';
+import { type Env, jsonResponse, errorResponse } from '../api';
 import { forbiddenUnlessAdminSession } from '../admin-auth';
-import { requireInternalSecret } from '../admin-secret';
+import { requireInternalRequest } from '../internal-rate-limit';
 import {
   decodeExtraRowArray,
   decodeStoredProperties,
@@ -29,22 +29,14 @@ export async function handleGetFirehose(request: Request, env: Env): Promise<Res
 
 /** Private Svelte polling adapter that avoids minting a database session every five seconds. */
 export async function handleInternalFirehose(request: Request, env: Env): Promise<Response> {
-  if (request.headers.get('X-Internal-Call') !== 'service-binding') {
-    return errorResponse('Not found', 404);
-  }
   // The public domain also reaches this adapter. Throttle by edge client address,
   // never by the guessed secret; Svelte forwards its trusted client address.
-  const limited = await enforceRateLimit(
-    env.API_RATE_LIMITER,
-    `internal_firehose:${rateLimitClientIp(request)}`
-  );
-  if (limited !== null) return limited;
-  const secret = await Effect.runPromiseExit(
-    requireInternalSecret(request.headers.get('X-Admin-Secret'), [env.SVELTE_BFF_SECRET])
-  );
-  return Exit.isFailure(secret)
-    ? errorResponse('Not found', 404)
-    : loadFirehoseResponse(request, env);
+  const denied = await requireInternalRequest(request, env, {
+    scope: 'internal_firehose',
+    mode: 'rate-limit-first',
+    secrets: () => [env.SVELTE_BFF_SECRET],
+  });
+  return denied ?? loadFirehoseResponse(request, env);
 }
 
 async function loadFirehoseResponse(request: Request, env: Env): Promise<Response> {
@@ -77,7 +69,7 @@ async function loadFirehoseResponse(request: Request, env: Env): Promise<Respons
         duration_ms,
         created_at
       FROM analytics_events
-      ${since ? 'WHERE created_at > ?' : ''}
+      ${since ? 'WHERE created_at >= ?' : ''}
       ORDER BY created_at DESC LIMIT ?`);
     const { results } = since
       ? await statement.bind(since, limit).all()

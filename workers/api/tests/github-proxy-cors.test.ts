@@ -1,5 +1,5 @@
 import '../src/cloudflare-test.d.ts';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ACCOUNT_ORIGIN } from '../../../shared/public-site';
 import { fetchWorker } from './test-utils';
 
@@ -61,6 +61,30 @@ describe('GET /api/github-stats CORS', () => {
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ALLOWED_ORIGIN);
   });
 
+  it('returns the same complete JSON from the shared cache for range requests', async () => {
+    await seedStatsCache();
+    const response = await fetchWorker(
+      new Request(`${STATS_URL}?view=summary`, { headers: { Range: 'bytes=0-0' } })
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Cache')).toBe('HIT');
+    expect(await response.text()).toBe(COMMIT_ACTIVITY_BODY);
+  });
+
+  it('uses the same public cache entry for a different request host and query', async () => {
+    await seedStatsCache();
+    const response = await fetchWorker(
+      new Request('https://untrusted.invalid/api/github-stats?pattern=(a+)+$', {
+        headers: { 'If-None-Match': 'untrusted', Range: 'bytes=0-0' },
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('X-Cache')).toBe('HIT');
+    expect(await response.text()).toBe(COMMIT_ACTIVITY_BODY);
+  });
+
   it('answers preflight requests with exactly one allowed origin', async () => {
     const response = await fetchWorker(
       new Request(STATS_URL, {
@@ -71,5 +95,32 @@ describe('GET /api/github-stats CORS', () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Access-Control-Allow-Origin')).toBe(ALLOWED_ORIGIN);
+  });
+
+  it('returns the provider error while body cancellation is still pending', async () => {
+    await caches.default.delete(new Request(STATS_URL));
+    let finishCleanup: (() => void) | undefined;
+    const cleanup = new Promise<void>(resolve => {
+      finishCleanup = resolve;
+    });
+    const body = new ReadableStream<Uint8Array>({ cancel: () => cleanup });
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(body, { status: 503 }));
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+
+    try {
+      const response = await Promise.race([
+        fetchWorker(getStatsRequest(null)),
+        new Promise<null>(resolve => {
+          deadline = setTimeout(() => resolve(null), 250);
+        }),
+      ]);
+      expect(response?.status).toBe(502);
+    } finally {
+      finishCleanup?.();
+      clearTimeout(deadline);
+      fetchMock.mockRestore();
+    }
   });
 });

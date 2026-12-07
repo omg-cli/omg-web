@@ -1,13 +1,16 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import { NormalizedEmail } from './shared-schemas.server';
-import { ADMIN_CUSTOMER_NOTE_TYPES } from '../../../../shared/admin-customers';
 import { BillingPortalResponseSchema, type BillingPortalRedirect } from '../contracts/billing';
-import type {
-  AdminCustomerNoteCreateInput,
-  AdminCustomerNoteDeleteInput,
-  AdminCustomerTagAssignmentInput,
-  AdminCustomerTagCreateInput,
+import {
+  NoteCreateSchema,
+  NoteDeleteSchema,
+  TagAssignmentSchema,
+  TagCreateSchema,
+  type AdminCustomerNoteCreateInput,
+  type AdminCustomerNoteDeleteInput,
+  type AdminCustomerTagAssignmentInput,
+  type AdminCustomerTagCreateInput,
 } from './admin-customer-form.server';
 import { resolveAdminCustomerId } from './admin-customers.server';
 import {
@@ -31,32 +34,6 @@ const NoteIdentifierRowSchema = Schema.Struct({
   match_count: Schema.Number.check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0)),
 });
 
-const NoteCreateSchema = Schema.Struct({
-  email: NormalizedEmail,
-  content: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(4000)),
-  noteType: Schema.Literals(ADMIN_CUSTOMER_NOTE_TYPES),
-});
-const NoteDeleteSchema = Schema.Struct({
-  email: NormalizedEmail,
-  content: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(4000)),
-  createdAt: Schema.String.check(
-    Schema.isMaxLength(64),
-    Schema.makeFilter(value => Number.isFinite(Date.parse(value)))
-  ),
-});
-const TagAssignmentSchema = Schema.Struct({
-  email: NormalizedEmail,
-  tagName: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(64)),
-  intent: Schema.Literals(['assign', 'remove']),
-});
-const TagCreateSchema = Schema.Struct({
-  email: NormalizedEmail,
-  name: Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(64)),
-  color: Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/u)),
-  description: Schema.optional(
-    Schema.String.check(Schema.isTrimmed(), Schema.isMinLength(1), Schema.isMaxLength(256))
-  ),
-});
 const NOTE_ID_QUERY = `SELECT MIN(id) AS id, COUNT(*) AS match_count
   FROM customer_notes
   WHERE customer_id = ? AND content = ? AND created_at = ?`;
@@ -153,8 +130,10 @@ export function createAdminCustomerNote(
 ): Effect.Effect<void, AdminCustomerMutationError> {
   return Effect.gen(function* () {
     const safeInput = yield* parseLicensingInput(NoteCreateSchema, input, 'CRM note is invalid');
-    const session = yield* loadAdminServiceSession(identity, env);
-    const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
+    const [session, customerId] = yield* Effect.all(
+      [loadAdminServiceSession(identity, env), resolveAdminCustomerId(safeInput.email, env)],
+      { concurrency: 'unbounded' }
+    );
     yield* sendPrivateWorkerPayload(
       env,
       session,
@@ -175,8 +154,10 @@ export function deleteAdminCustomerNote(
 ): Effect.Effect<void, AdminCustomerMutationError> {
   return Effect.gen(function* () {
     const safeInput = yield* parseLicensingInput(NoteDeleteSchema, input, 'CRM note is invalid');
-    const session = yield* loadAdminServiceSession(identity, env);
-    const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
+    const [session, customerId] = yield* Effect.all(
+      [loadAdminServiceSession(identity, env), resolveAdminCustomerId(safeInput.email, env)],
+      { concurrency: 'unbounded' }
+    );
     const noteId = yield* resolveNoteId(env, customerId, safeInput.content, safeInput.createdAt);
     const query = new URLSearchParams({ noteId }).toString();
     yield* requestPrivateWorkerPayload(
@@ -203,9 +184,14 @@ export function changeAdminCustomerTag(
       input,
       'CRM tag assignment is invalid'
     );
-    const session = yield* loadAdminServiceSession(identity, env);
-    const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
-    const tagId = yield* resolveTagId(env, safeInput.tagName);
+    const [session, customerId, tagId] = yield* Effect.all(
+      [
+        loadAdminServiceSession(identity, env),
+        resolveAdminCustomerId(safeInput.email, env),
+        resolveTagId(env, safeInput.tagName),
+      ],
+      { concurrency: 'unbounded' }
+    );
     if (safeInput.intent === 'assign') {
       yield* sendPrivateWorkerPayload(
         env,

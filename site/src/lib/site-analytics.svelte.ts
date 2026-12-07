@@ -276,7 +276,13 @@ function sendAnalyticsBatch(batch: AnalyticsBatch): Effect.Effect<void> {
         ? Effect.void
         : Effect.fail(new AnalyticsBatchUnavailable(response.status, undefined))
     ),
-    Effect.catch(() => Effect.sync(() => restoreAnalyticsBatch(batch.events)))
+    Effect.catch(error =>
+      Effect.sync(() => {
+        if (error.status === undefined || error.status === 429 || error.status >= 500) {
+          restoreAnalyticsBatch(batch.events);
+        }
+      })
+    )
   );
 }
 
@@ -316,7 +322,7 @@ function trackPageView(): void {
  */
 function trackScrollDepth(depth: number): void {
   const thresholds = [25, 50, 75, 90, 100];
-  const roundedDepth = thresholds.find(t => depth >= t && maxScrollDepth < t);
+  const roundedDepth = thresholds.findLast(t => depth >= t && maxScrollDepth < t);
 
   if (roundedDepth !== undefined) {
     maxScrollDepth = roundedDepth;
