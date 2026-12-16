@@ -21,7 +21,7 @@ const EDGE_CACHE_POLICY =
 
 describe('public file endpoints', () => {
   it.each([
-    ['install.sh', 'e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd'],
+    ['install.sh', 'f0ae7f04db619dfa3de4ab614807d53fa2c1fce8b7bd0f43b23fb429c421320b'],
     ['install.ps1', 'cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462'],
     [
       '.well-known/omg-license-ed25519-v1.pem',
