@@ -68,7 +68,7 @@
     "workerd@1.20261006.1": true
   },
   "dependencies": {
-    "effect": "3.22.2",
+    "effect": "3.22.5",
     "postgres": "4.1.1"
   }
 }
