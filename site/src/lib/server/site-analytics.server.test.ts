@@ -12,7 +12,7 @@ class AnalyticsServiceStub {
 }
 
 function request(body: string | ArrayBuffer, contentType = 'application/json'): Request {
-  return new Request('https://getomg.xyz/api/analytics/site/', {
+  return new Request('https://getomg.dev/api/analytics/site/', {
     method: 'POST',
     headers: {
       'Content-Type': contentType,

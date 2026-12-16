@@ -235,7 +235,7 @@ describe('Stripe webhook inbox', () => {
         data: { object: { id: 'object_1' } },
       });
       const response = await handleStripeWebhook(
-        new Request('https://staging-api.getomg.xyz/api/webhooks/stripe', {
+        new Request('https://staging-api.getomg.dev/api/webhooks/stripe', {
           method: 'POST',
           headers: { 'stripe-signature': await stripeSignature(payload) },
           body: payload,
@@ -259,7 +259,7 @@ describe('Stripe webhook inbox', () => {
       data: { object: { id: 'object_1' } },
     });
     const response = await handleStripeWebhook(
-      new Request('https://staging-api.getomg.xyz/api/webhooks/stripe', {
+      new Request('https://staging-api.getomg.dev/api/webhooks/stripe', {
         method: 'POST',
         headers: { 'stripe-signature': await stripeSignature(payload) },
         body: payload,

@@ -34,8 +34,8 @@ const productionNamespaces = new Set(
 );
 
 for (const [staging, production, hostname] of [
-  [site, productionSite, 'staging.getomg.xyz'],
-  [api, productionApi, 'staging-api.getomg.xyz'],
+  [site, productionSite, 'staging.getomg.dev'],
+  [api, productionApi, 'staging-api.getomg.dev'],
 ]) {
   assert.notEqual(staging.name, production.name, 'staging must not overwrite a production Worker');
   assert.equal(staging.vars.DEPLOYMENT_STAGE, 'staging');

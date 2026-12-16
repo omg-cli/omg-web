@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 // Updated only when copying the reviewed canonical OMG installer. An optional
 // --stdin input checks exact cross-repository parity during synchronization.
-const expected = 'e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd';
+const expected = 'f0ae7f04db619dfa3de4ab614807d53fa2c1fce8b7bd0f43b23fb429c421320b';
 const installed = await readFile(new URL('../site/static/install.sh', import.meta.url));
 if (createHash('sha256').update(installed).digest('hex') !== expected) {
   throw new Error(

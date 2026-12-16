@@ -21,12 +21,12 @@ Unavailable: authenticated Search Console/Bing reports, keyword volumes, backlin
 
 | Live check | Result | Interpretation |
 | --- | --- | --- |
-| https://getomg.xyz/ | 200; canonical points to itself | Correct new homepage |
+| Original HTTPS homepage | 200; canonical points to itself | Correct new homepage |
 | https://omg.latham.cloud/ | 200; indexable; canonical points to old domain | Migration remains incomplete |
 | https://omg.latham.cloud/docs/ | 200; indexable; old-domain canonical | Same defect on docs |
-| http://getomg.xyz/ | 301 to HTTPS | Correct |
-| https://www.getomg.xyz/ | 301 to apex | Correct |
-| https://getomg.xyz/docs | 308 to /docs/ | Correct |
+| Original HTTP homepage | 301 to HTTPS | Correct |
+| Original www homepage | 301 to apex | Correct |
+| [retired hostname]/docs | 308 to /docs/ | Correct |
 | Deliberately nonexistent path | 404 and noindex | Correct error handling |
 
 The old domain still publishes an older version of OMG and claims it is canonical. This gives crawlers conflicting preferred locations and can divide discovery/link signals. The exact ranking impact cannot be measured without search reports.
@@ -41,7 +41,7 @@ Verify ownership of old and new properties, then submit Change of Address where 
 
 All 14 sitemap pages returned 200 with their own canonical URLs and unique titles. They each had one H1 and a description. Public content and links were present in the initial HTML. The homepage had parseable Organization/WebSite/SoftwareApplication JSON-LD; docs had parseable breadcrumbs. Syntax checks do not establish rich-result eligibility.
 
-The [live robots file](https://getomg.xyz/robots.txt) allows ordinary public crawling, points at the sitemap, and excludes API/dashboard/admin paths. Sitemap noindex applies to the XML resource itself; it does not mark its listed HTML pages noindex.
+The robots file on the retired site allows ordinary public crawling, points at the sitemap, and excludes API/dashboard/admin paths. Sitemap noindex applies to the XML resource itself; it does not mark its listed HTML pages noindex.
 
 Cloudflare settings inspected: HTTPS enforcement, Brotli, HTTP/2, HTTP/3, and Early Hints enabled; Rocket Loader disabled. A fingerprinted stylesheet returned a one-year immutable cache policy. Docs returned cache hits on repeat requests.
 

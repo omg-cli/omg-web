@@ -1,10 +1,10 @@
-import { ACCOUNT_ORIGIN } from '../../../shared/public-site';
+import { ACCOUNT_ORIGIN, SITE_HOSTNAME } from '../../../shared/public-site';
 import type { Env } from './api';
 
 /** Token issuers follow the configured environment, never the request host. */
 export function deploymentApiOrigin(env: Pick<Env, 'DEPLOYMENT_STAGE'>): string {
   return env.DEPLOYMENT_STAGE === 'staging'
-    ? 'https://staging-api.getomg.xyz'
+    ? `https://staging-api.${SITE_HOSTNAME}`
     : 'https://omg-api.latham.cloud';
 }
 

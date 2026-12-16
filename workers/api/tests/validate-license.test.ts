@@ -32,7 +32,7 @@ const LicenseJwtTimingSchema = Schema.Struct({
   exp: Schema.Number,
 });
 const StagingLicenseJwtTimingSchema = Schema.Struct({
-  iss: Schema.Literal('https://staging-api.getomg.xyz'),
+  iss: Schema.Literal('https://staging-api.getomg.dev'),
   aud: Schema.Literal('omg-cli'),
   iat: Schema.Number,
   exp: Schema.Number,
@@ -261,7 +261,7 @@ describe('POST /api/validate-license', () => {
     const payload = await decodeResponse(response, ValidLicensePayloadSchema);
     expect(payload.valid).toBe(true);
     const timing = decodeJwtSegment(payload.token, 1, StagingLicenseJwtTimingSchema);
-    expect(timing.iss).toBe('https://staging-api.getomg.xyz');
+    expect(timing.iss).toBe('https://staging-api.getomg.dev');
     expect(timing.aud).toBe('omg-cli');
     expect(timing.exp - timing.iat).toBe(60 * 60);
   });

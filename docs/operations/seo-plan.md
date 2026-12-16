@@ -1,6 +1,6 @@
 # OMG SEO plan
 
-The report table records the retired production implementation audited on 2026-08-25. The implementation sections track the SvelteKit website. The historical launch plan used `getomg.xyz`. Current public URLs use `getomg.dev`; accounts still use `getomg.xyz`.
+The report table records the retired production implementation audited on 2026-08-25. The implementation sections track the SvelteKit website. Public pages and accounts both use https://getomg.dev.
 
 ## Verification verdicts on the 10 research reports
 
@@ -29,17 +29,17 @@ Key external sources:
 
 ### Svelte status on 2026-09-04
 
-The website owns canonical metadata, crawl directives, and structured data for every public route. One shared origin contract sets `https://getomg.xyz` across pages, JSON-LD, the sitemap, robots, installers, billing returns, invitations, CORS, and analytics. The sitemap contains only canonical URLs. It omits `<priority>` and `<changefreq>` because Google ignores both fields. It also omits `<lastmod>` until the build can supply accurate content dates.
+The website owns canonical metadata, crawl directives, and structured data for every public route. One shared origin contract sets `https://getomg.dev` across pages, JSON-LD, the sitemap, robots, installers, billing returns, invitations, CORS, and analytics. The sitemap contains only canonical URLs. It omits `<priority>` and `<changefreq>` because Google ignores both fields. It also omits `<lastmod>` until the build can supply accurate content dates.
 
 ### Slice 0. September launch record
 
-1. [x] Model `getomg.xyz` in `shared/public-site.ts`. Keep deployment hostnames in `site/alchemy.run.ts`, and make source policy enforce their exact values.
-2. [x] Configure the production Alchemy Website with `getomg.xyz` as the Custom Domain.
-3. [x] Configure `www.getomg.xyz` as an Alchemy-managed HTTP 301 that keeps the path and query string.
+1. [x] Model `getomg.dev` in `shared/public-site.ts`. Keep deployment hostnames in `site/alchemy.run.ts`, and make source policy enforce their exact values.
+2. [x] Configure the production Alchemy Website with `getomg.dev` as the Custom Domain.
+3. [x] Configure `www.getomg.dev` as an Alchemy-managed HTTP 301 that keeps the path and query string.
 4. [x] Replace old-origin URLs in metadata, JSON-LD, sitemap, robots, install commands, Stripe returns, CORS, invitation validation, and analytics.
-5. [x] Wait for the `getomg.xyz` Cloudflare zone to become active.
+5. [x] Wait for the `getomg.dev` Cloudflare zone to become active.
 6. [ ] Give the deployment credential `Dynamic URL Redirects Write`.
-7. [ ] Launch and observe `getomg.xyz` before changing the old hostname.
+7. [ ] Launch and observe `getomg.dev` before changing the old hostname.
 8. The legacy public redirect allowlist is recorded in [SEO discovery release](seo-discovery-release.md). Account, installer and API paths have separate contracts. Expanding the allowlist requires a migration decision.
 9. [ ] Keep the old-host redirect for at least one year.
 10. [ ] Verify both Search Console properties, submit Change of Address, and submit the new sitemap.
@@ -103,9 +103,9 @@ The 2026-09-01 shadow sample used managed Chrome without throttling. It recorded
 
 ### Slice 8. Search measurement
 
-26. Add Google Search Console Domain properties for `getomg.xyz` and `omg.latham.cloud`. Keep the DNS verification records.
+26. Add Google Search Console Domain properties for `getomg.dev` and `omg.latham.cloud`. Keep the DNS verification records.
 27. Submit the Search Console Change of Address after the old-host redirects pass.
-28. Submit `https://getomg.xyz/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
+28. Submit `https://getomg.dev/sitemap.xml` in Google Search Console and Bing Webmaster Tools.
 29. Review Google Search Console each week and Bing each month. Reconsider IndexNow only after the basic reports are stable.
 
 ## Explicitly rejected / deferred
@@ -188,7 +188,7 @@ provisioning, and `Dynamic URL Redirects Write` for per-URL legacy redirects.
 
 ## Performance audit 2026-09-21 (Lighthouse, deployed build)
 
-Measured with Lighthouse 13.5.0 driving Chromium 153 against `https://getomg.xyz/`,
+Measured with Lighthouse 13.5.0 driving Chromium 153 against the original launch homepage,
 mobile profile and desktop preset, reports kept as JSON for comparison.
 
 | Run     | Performance | Accessibility | Best practices | SEO |

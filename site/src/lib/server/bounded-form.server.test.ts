@@ -12,7 +12,7 @@ describe('bounded URL-encoded forms', () => {
     const body = new Uint8Array(prefix.byteLength + 1);
     body.set(prefix);
     body[prefix.byteLength] = 0xff;
-    const request = new Request('https://getomg.xyz/dashboard/organization/', {
+    const request = new Request('https://getomg.dev/dashboard/organization/', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
