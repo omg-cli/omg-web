@@ -10,7 +10,7 @@ describe('headSafeFetch', () => {
       },
     });
     const response = await headSafeFetch(
-      new Request('https://getomg.xyz/docs/installation/', { method: 'HEAD' }),
+      new Request('https://getomg.dev/docs/installation/', { method: 'HEAD' }),
       async () => new Response(body, { status: 200, headers: { ETag: '"known"' } })
     );
     expect(response.status).toBe(200);
@@ -30,7 +30,7 @@ describe('headSafeFetch', () => {
     });
     const fetch = vi.fn(async (request: Request) => {
       expect(request.method).toBe('GET');
-      expect(request.url).toBe('https://getomg.xyz/docs/installation/');
+      expect(request.url).toBe('https://getomg.dev/docs/installation/');
       return new Response(stream, {
         status: 200,
         headers: { 'content-type': 'text/html', 'content-length': '13' },
@@ -38,7 +38,7 @@ describe('headSafeFetch', () => {
     });
 
     const response = await headSafeFetch(
-      new Request('https://getomg.xyz/docs/installation/', { method: 'HEAD' }),
+      new Request('https://getomg.dev/docs/installation/', { method: 'HEAD' }),
       fetch
     );
 
@@ -54,13 +54,13 @@ describe('headSafeFetch', () => {
     const response = new Response('page contents');
     const fetch = vi.fn(async () => response);
 
-    expect(await headSafeFetch(new Request('https://getomg.xyz/'), fetch)).toBe(response);
+    expect(await headSafeFetch(new Request('https://getomg.dev/'), fetch)).toBe(response);
     expect(fetch).toHaveBeenCalledOnce();
   });
 
   it('does not copy an incoming HEAD body into the GET request', async () => {
     // Some HTTP clients send a body stream on HEAD despite the Fetch restriction.
-    const request = new Request('https://getomg.xyz/install.sh', {
+    const request = new Request('https://getomg.dev/install.sh', {
       method: 'POST',
       body: 'unexpected body',
     });

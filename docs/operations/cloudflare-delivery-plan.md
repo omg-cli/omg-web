@@ -86,7 +86,7 @@ release policy supersedes the Stripe prerequisite.
 
 CLI preparation found that staging tokens still declared the production issuer.
 A real Worker regression reproduced the mismatch. The pending correction chooses
-`https://staging-api.getomg.xyz` only for the configured staging environment and
+`https://staging-api.getomg.dev` only for the configured staging environment and
 retains the production issuer otherwise; request hosts cannot choose the issuer.
 This change is not deployed. Both CI jobs passed for runtime revision `c7f7509`
 (run `37969502436`): 364 site tests, 348 API tests, and 22 public browser tests,
@@ -153,8 +153,7 @@ excluded; listed R2/Workers AI product caps do not increase the grant total.
 
 Main advanced to `dcf0895` (PR #131) during this work and was deployed separately.
 Integrate its billing reconciliation fix, migration 026, dependency patches, and
-public-site move to `getomg.dev`. Account OAuth and billing returns remain on
-`getomg.xyz`; staging remains on `staging.getomg.xyz`. All three merged dependency
+public-site move to `getomg.dev`. Account OAuth and billing returns now use the same origin. All three merged dependency
 audits pass. The new staging database now has migration 026 as well (17 canonical
 migrations total).
 

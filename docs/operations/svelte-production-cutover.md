@@ -1,15 +1,15 @@
 # SvelteKit website cutover
 
-The September launch used `getomg.xyz`. Current public pages use `getomg.dev`, accounts use `getomg.xyz`, and `omg-site` still serves the legacy host. Use the [production release procedure](staging-release.md) for current deployments. The launch record and original procedure below describe the September migration.
+The original launch domain has been retired. Public pages, sign-in and billing returns now share the canonical https://getomg.dev origin.
 
 ## Production launch record
 
 The September deployment ran source commit `ac94eee8a83a6bf45f7a84aaeaffefbb7858340e`, merged through PR #81. Production Worker version `ff4f26b1-cef9-4685-a402-76a5a7503dcc` was uploaded at `2026-09-04T19:41:15Z`.
 
-- Alchemy attached `getomg.xyz` and `www.getomg.xyz` to the production website Worker.
+- Alchemy attached the original apex and www names to the production website Worker.
 - The `www` rule returns HTTP 301 and preserves paths and query strings.
 - The separate GitHub OAuth application uses client ID `Ov23lim96hwzllDXL6Dm`. The sign-in button reaches GitHub with the production callback.
-- The deployment credential gained Dynamic URL Redirects Write for the `getomg.xyz` zone only. Existing permissions were preserved.
+- The deployment credential gained Dynamic URL Redirects Write for the `[retired hostname]` zone only. Existing permissions were preserved.
 - Alchemy's local default profile now uses environment authentication, matching Wrangler's saved API-token environment. Its previous OAuth profile could not resolve the zone.
 - The follow-up Alchemy plan reports two no-ops.
 - All 13 deployed anonymous and authentication-entry Playwright tests passed. Desktop and mobile homepage rendering were inspected.
@@ -25,10 +25,10 @@ The next production step is a separately authorized API origin deployment. Keep 
 
 - Alchemy owns the SvelteKit Worker, its bindings, its secrets, its observability settings, and its website domains.
 - Wrangler owns `omg-saas` and the `omg-platform` D1 migrations.
-- `getomg.xyz` serves the complete website. Do not split paths between Workers.
-- `www.getomg.xyz` returns a path-preserving HTTP 301 before the Worker runs.
+- `getomg.dev` serves the complete website. Do not split paths between Workers.
+- `www.getomg.dev` returns a path-preserving HTTP 301 before the Worker runs.
 - Keep `omg.latham.cloud` on `omg-site` until the new domain passes the observation period.
-- The SvelteKit Worker keeps its Alchemy-managed auth secret. Existing sessions on `omg.latham.cloud` do not move to `getomg.xyz`.
+- The SvelteKit Worker keeps its Alchemy-managed auth secret. Existing sessions on `omg.latham.cloud` do not move to `getomg.dev`.
 - Stop for approval before each production deploy, domain attachment, domain detachment, OAuth application change, or Worker deletion.
 
 ## Topology before launch
@@ -51,15 +51,15 @@ Before the first production write:
 3. Run `npm run test:e2e:public` from `site/`.
 4. Deploy the same commit to the `shadow` stage and pass the external Playwright suite.
 5. Run `npm run plan --prefix site -- --stage prod`.
-6. Confirm that the plan adds only `getomg.xyz`, the `www.getomg.xyz` redirect, and the expected website update.
+6. Confirm that the plan adds only `getomg.dev`, the `www.getomg.dev` redirect, and the expected website update.
 7. Run `npm run check:cloudflare:remote`.
-8. Confirm that Cloudflare owns an active `getomg.xyz` zone and that neither launch hostname has a conflicting CNAME or Custom Domain.
+8. Confirm that Cloudflare owns an active `getomg.dev` zone and that neither launch hostname has a conflicting CNAME or Custom Domain.
 9. Confirm that the Cloudflare credential can manage Workers, Custom Domains, DNS, certificates, and dynamic redirect rules.
 10. Pass the focused authentication, billing, account, organization, and operator tests.
 11. Create or configure a GitHub OAuth application with this callback URL:
 
 ```text
-https://getomg.xyz/api/auth/callback/github
+https://getomg.dev/api/auth/callback/github
 ```
 
 12. Load that application's client ID and secret into the production Alchemy environment. Keep the old OAuth application unchanged until rollback ends.
@@ -84,12 +84,12 @@ The production Website resource must contain this domain policy:
 
 ```ts
 domain: {
-  name: 'getomg.xyz',
-  redirects: ['www.getomg.xyz'],
+  name: 'getomg.dev',
+  redirects: ['www.getomg.dev'],
 }
 ```
 
-Alchemy infers the zone for each hostname. It creates the Custom Domain DNS record and certificate. It also creates a Cloudflare dynamic redirect rule for `www.getomg.xyz`. The redirect returns HTTP 301 and preserves the path and query string.
+Alchemy infers the zone for each hostname. It creates the Custom Domain DNS record and certificate. It also creates a Cloudflare dynamic redirect rule for `www.getomg.dev`. The redirect returns HTTP 301 and preserves the path and query string.
 
 Do not add `omg.latham.cloud` yet. Its Custom Domain still belongs to `omg-site`.
 
@@ -103,9 +103,9 @@ gh workflow run production.yml --repo omg-cli/omg-web --ref main -f target=site 
 
 Verify these requests before changing the API Worker:
 
-- `GET https://getomg.xyz/health` returns `runtime: sveltekit-alchemy`.
-- Check the public home, docs, privacy, terms and updates pages on `getomg.dev` for HTTP 200. Check login and signup on the account host `getomg.xyz`.
-- The tested `www.getomg.xyz/docs/cli/?runtime=node` redirects with 302 to `https://getomg.dev/docs/cli/?runtime=node`. The corresponding `www.getomg.dev` request uses 301.
+- `GET https://getomg.dev/health` returns `runtime: sveltekit-alchemy`.
+- Check the public home, docs, privacy, terms and updates pages on `getomg.dev` for HTTP 200. Check login and signup on the account host `getomg.dev`.
+- The tested `www.getomg.dev/docs/cli/?runtime=node` redirects with 302 to `https://getomg.dev/docs/cli/?runtime=node`. The corresponding `www.getomg.dev` request uses 301.
 - Public canonical, Open Graph, JSON-LD, sitemap and robots URLs use `https://getomg.dev`.
 - Unknown routes return a real 404.
 - Protected routes redirect to login.
@@ -113,7 +113,7 @@ Verify these requests before changing the API Worker:
 
 ### 4. Deploy the API origin change
 
-The API commit changes Stripe return URLs, CORS, invitation URL validation, and the analytics hash domain to `getomg.xyz`.
+The API commit changes Stripe return URLs, CORS, invitation URL validation, and the analytics hash domain to `getomg.dev`.
 
 After approval, deploy `omg-saas` through the production release gate.
 
@@ -133,11 +133,11 @@ Observe production for at least 15 minutes. Check at launch and every five minut
 - The sitemap contains only canonical public URLs.
 - The `www` redirect keeps the full path and query string.
 
-If a gate fails, remove the `getomg.xyz` domain policy or roll back the Svelte Worker version. Keep `omg.latham.cloud` on `omg-site` while investigating.
+If a gate fails, remove the `getomg.dev` domain policy or roll back the Svelte Worker version. Keep `omg.latham.cloud` on `omg-site` while investigating.
 
 ## Legacy hostname and search migration
 
-`omg-site` continues to serve `omg.latham.cloud`. The [public redirect allowlist](seo-discovery-release.md) preserves the query string. For example, the legacy docs URL returns 301 to `getomg.xyz`, then 302 to `getomg.dev`. The legacy installer and dashboard return 200, and the legacy API health path returns 404.
+`omg-site` continues to serve `omg.latham.cloud`. The [public redirect allowlist](seo-discovery-release.md) preserves the query string. For example, the legacy docs URL returns 301 to `getomg.dev`, then 302 to `getomg.dev`. The legacy installer and dashboard return 200, and the legacy API health path returns 404.
 
 Moving more paths, shortening the redirect chain, or retiring the legacy Worker requires an owner decision covering the account, installer and API consumers. Public search properties and sitemap submissions should use the canonical host `getomg.dev`.
 

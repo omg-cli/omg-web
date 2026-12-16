@@ -9,7 +9,7 @@
   "preview_urls": false,
   "keep_vars": false,
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
-  "routes": [{ "pattern": "staging-api.getomg.xyz", "custom_domain": true }],
+  "routes": [{ "pattern": "staging-api.getomg.dev", "custom_domain": true }],
   "vars": { "DEPLOYMENT_STAGE": "staging", "BILLING_ENABLED": "false" },
   "d1_databases": [
     {

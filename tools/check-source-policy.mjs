@@ -298,6 +298,10 @@ if (
   report('shared/public-site.ts', `SITE_HOSTNAME must be ${canonicalSiteHostname}`);
 }
 
+if (!publicSiteSource?.includes('export const ACCOUNT_ORIGIN = SITE_ORIGIN;')) {
+  report('shared/public-site.ts', 'Account sessions must use the canonical site origin');
+}
+
 for (const [path, source] of runtimeSourceMap) {
   if (isTestFile(path) || path === 'shared/public-site.ts') continue;
   if (source.includes(canonicalSiteHostname)) {

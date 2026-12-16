@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SECURITY_SNAPSHOT } from '../security-snapshot';
 
-function runtime(origin = 'https://getomg.xyz') {
+function runtime(origin = 'https://getomg.dev') {
   const entries = new Map<string, Response>();
   const tasks: Promise<unknown>[] = [];
   const cache = {
@@ -82,16 +82,16 @@ describe('security feed edge cache', () => {
       .mockImplementation(async () => (await upstream.promise).clone());
     await Promise.all([
       securityFeed(fetcher, state),
-      securityFeed(fetcher, { ...state, origin: 'https://getomg.xyz/security/?ignored=true' }),
-      securityFeed(fetcher, { ...state, origin: 'https://staging.getomg.xyz' }),
+      securityFeed(fetcher, { ...state, origin: 'https://getomg.dev/security/?ignored=true' }),
+      securityFeed(fetcher, { ...state, origin: 'https://staging.getomg.dev' }),
     ]);
     upstream.resolve(Response.json([]));
     await Promise.all(state.tasks);
 
     expect(fetcher).toHaveBeenCalledTimes(4);
     expect([...state.entries.keys()]).toEqual([
-      'https://getomg.xyz/__omg-cache/security-feed/v1',
-      'https://staging.getomg.xyz/__omg-cache/security-feed/v1',
+      'https://getomg.dev/__omg-cache/security-feed/v1',
+      'https://staging.getomg.dev/__omg-cache/security-feed/v1',
     ]);
   });
 
@@ -142,16 +142,16 @@ describe('security feed edge cache', () => {
 
   it('isolates origins and never adds caller cookies or query parameters to the key', async () => {
     const { securityFeed } = await import('./security-updates.server');
-    const state = runtime('https://getomg.xyz/security/feed.json?token=ignored');
+    const state = runtime('https://getomg.dev/security/feed.json?token=ignored');
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json([]));
     await securityFeed(fetcher, state);
     await Promise.all(state.tasks);
-    await securityFeed(fetcher, { ...state, origin: 'https://staging.getomg.xyz' });
+    await securityFeed(fetcher, { ...state, origin: 'https://staging.getomg.dev' });
     await Promise.all(state.tasks);
     expect(fetcher).toHaveBeenCalledTimes(4);
     expect([...state.entries.keys()]).toEqual([
-      'https://getomg.xyz/__omg-cache/security-feed/v1',
-      'https://staging.getomg.xyz/__omg-cache/security-feed/v1',
+      'https://getomg.dev/__omg-cache/security-feed/v1',
+      'https://staging.getomg.dev/__omg-cache/security-feed/v1',
     ]);
   });
 
@@ -169,7 +169,7 @@ describe('security feed edge cache', () => {
     const { securityFeed } = await import('./security-updates.server');
     const state = runtime();
     state.entries.set(
-      'https://getomg.xyz/__omg-cache/security-feed/v1',
+      'https://getomg.dev/__omg-cache/security-feed/v1',
       Response.json({ feed: {} })
     );
     const fetcher = vi.fn<typeof fetch>().mockImplementation(async () => Response.json([]));

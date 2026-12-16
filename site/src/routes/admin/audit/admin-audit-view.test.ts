@@ -21,7 +21,7 @@ describe('admin audit navigation', () => {
     action => {
       const href = adminAuditActionHref(action);
       if (href === null) throw new Error('Expected a supported action link');
-      expect(parseAdminAuditQuery(new URL(href, 'https://getomg.xyz'))).toEqual({
+      expect(parseAdminAuditQuery(new URL(href, 'https://getomg.dev'))).toEqual({
         action,
         page: 1,
       });

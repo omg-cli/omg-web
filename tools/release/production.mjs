@@ -26,7 +26,7 @@ const targets = {
     name: 'omgsveltesite-website-prod-dlaqgfttmir2ky5x',
     config: 'site/wrangler.production.jsonc',
     prefix: 'site',
-    origin: 'https://getomg.xyz',
+    origin: 'https://getomg.dev',
   },
 };
 const { values } = parseArgs({

@@ -10,7 +10,7 @@ describe('provider response boundaries', () => {
     const decoded = Schema.decodeUnknownEither(TurnstileSiteverifySchema)({
       success: false,
       'error-codes': ['invalid-input-response'],
-      hostname: 'getomg.xyz',
+      hostname: 'getomg.dev',
     });
 
     expect(decoded._tag).toBe('Right');

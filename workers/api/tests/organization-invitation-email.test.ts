@@ -54,7 +54,7 @@ function validBody() {
 
 describe('organization invitation email capability', () => {
   it.each([
-    { origin: 'https://staging.getomg.xyz', status: 200 },
+    { origin: 'https://staging.getomg.dev', status: 200 },
     { origin: ACCOUNT_ORIGIN, status: 400 },
     { origin: 'https://another.latham.workers.dev', status: 400 },
   ])('limits staging invitation links to its own origin: $origin', async ({ origin, status }) => {

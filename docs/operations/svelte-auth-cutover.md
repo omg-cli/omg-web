@@ -1,6 +1,6 @@
 # Website authentication operations
 
-- **Status:** SvelteKit is the only maintained website runtime. The [production launch record](./svelte-production-cutover.md) records deployment on `getomg.xyz`; consult it for outstanding API and legacy-host work.
+- **Status:** SvelteKit handles sign-in and the public website on https://getomg.dev.
 - **Authority:** `site/src/lib/server/auth.server.ts`
 - **Persistence:** `omg-platform` D1 Better Auth tables
 
@@ -8,7 +8,7 @@
 
 The production SvelteKit Worker uses an Alchemy-managed `BETTER_AUTH_SECRET`. The secret is stable across ordinary plans and deployments and is redacted from output. The shadow and production stages use different secrets.
 
-Sessions issued by the previous website Worker are not portable. Cookies for `omg.latham.cloud` are not sent to `getomg.xyz`. Existing database rows may remain during rollback, but users sign in again and receive a SvelteKit-owned session.
+Sessions issued by the previous website Worker are not portable. Cookies for `omg.latham.cloud` are not sent to `getomg.dev`. Existing database rows may remain during rollback, but users sign in again and receive a SvelteKit-owned session.
 
 Do not copy the shadow secret into production. Do not log, print, export, or persist either secret outside Alchemy state.
 
@@ -17,8 +17,8 @@ Do not copy the shadow secret into production. Do not log, print, export, or per
 - `/api/auth/*` is handled by Better Auth through the SvelteKit server hook.
 - Login and signup entry routes expose no provider secrets.
 - Mutating auth requests use the `AUTH_RATE_LIMITER` binding and fail closed when it is unavailable.
-- GitHub OAuth requires the production callback URL `https://getomg.xyz/api/auth/callback/github`.
-- Use a separate GitHub OAuth application for `getomg.xyz` during rollback. Do not break sign-in on `omg.latham.cloud` before the new domain passes production checks.
+- GitHub OAuth requires the production callback URL `https://getomg.dev/api/auth/callback/github`.
+- Use a separate GitHub OAuth application for `getomg.dev` during rollback. Do not break sign-in on `omg.latham.cloud` before the new domain passes production checks.
 - Customer and administrator authority is re-read from D1 before private Worker access.
 - Private Worker calls use the caller-specific `SVELTE_BFF_SECRET`; browser code never receives it.
 - Organization invitation email delivery crosses the private `LICENSING_API` Service Binding and returns a bounded acknowledgement.
@@ -35,7 +35,7 @@ Do not copy the shadow secret into production. Do not log, print, export, or per
 
 ## Launch behavior
 
-- Attach the whole `getomg.xyz` hostname. Never route `/api/auth/*` separately from the pages that consume its cookies.
+- Attach the whole `getomg.dev` hostname. Never route `/api/auth/*` separately from the pages that consume its cookies.
 - Do not rotate the production SvelteKit secret during domain attachment.
 - Do not prune old session rows until the rollback Worker has been retired.
 - Watch auth failures, 5xx responses, and rate-limit errors during the observation window.

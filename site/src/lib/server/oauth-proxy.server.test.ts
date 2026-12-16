@@ -3,8 +3,8 @@ import { memoryAdapter } from 'better-auth/adapters/memory';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createShadowAuth, type AuthEnvironment } from './auth.server';
 
-const PRODUCTION = 'https://getomg.xyz';
-const STAGING = 'https://staging.getomg.xyz';
+const PRODUCTION = 'https://getomg.dev';
+const STAGING = 'https://staging.getomg.dev';
 const PROXY_SECRET = crypto.randomUUID();
 const PROVIDER_SECRET = crypto.randomUUID();
 const STAGING_AUTH_SECRET = crypto.randomUUID();

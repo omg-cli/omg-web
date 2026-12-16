@@ -8,8 +8,8 @@ export const SOCIAL_CARD = {
   alt: 'OMG homepage showing package and runtime management with an Arch Linux command demo.',
 } as const;
 
-// Account sessions and the registered GitHub OAuth callback remain on .xyz.
-export const ACCOUNT_ORIGIN = 'https://getomg.xyz';
+// Keep account sessions and OAuth callbacks on the public site origin.
+export const ACCOUNT_ORIGIN = SITE_ORIGIN;
 
 type JsonLdValue =
   | string
