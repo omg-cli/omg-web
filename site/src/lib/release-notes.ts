@@ -8,6 +8,36 @@ interface ReleaseNote {
 /** Reviewed summaries of published OMG releases, newest first. */
 export const RELEASE_NOTES: ReadonlyArray<ReleaseNote> = [
   {
+    version: 'v0.2.1',
+    date: '2026-12-04',
+    title: 'Live RubyGems admission & getomg.dev migration',
+    changes: [
+      'Protect pinned RubyGems tool installs with live version admission before execution.',
+      'Update website, installer, and AI endpoint links across the CLI and docs to getomg.dev.',
+      'Ship Sigstore build provenance bundles (omg-release.sigstore.json) across Linux and macOS archives.',
+    ],
+  },
+  {
+    version: 'v0.2.0',
+    date: '2026-12-02',
+    title: 'OMG v0.2.0 beta: unified package admission & hardened runtimes',
+    changes: [
+      'Wire the CLI package scanner to live behavioral & advisory assessment (/v2/packages/assess/local) and enforce package review on Debian/Ubuntu and Homebrew installs.',
+      'Harden runtime staging ownership, download deadlines, and async subprocess waits across 13 supported runtimes.',
+      'Harden Native CI, Inspector, and Coder boundaries with verified advisory publisher failover.',
+    ],
+  },
+  {
+    version: 'v0.1.225',
+    date: '2026-11-16',
+    title: 'Transaction-bound admission across 13 runtimes',
+    changes: [
+      'Require fresh, content-bound advisory admission across 13 runtimes and route managed npm tools through pre-materialization dependency review.',
+      'Authenticate Node.js release manifests with pinned publisher keys before downloading or executing candidate archives.',
+      'Add OpenSSF Scorecard, governance docs, and downloadable Sigstore provenance bundles.',
+    ],
+  },
+  {
     version: 'v0.1.223',
     date: '2026-09-16',
     title: 'Paired CLI and daemon releases',

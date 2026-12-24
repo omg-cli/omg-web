@@ -37,13 +37,13 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'In v0.1.224, omg audit scan prefers a running omgd and falls back to direct package-backend scanning when the daemon is unavailable. It uses Arch Linux advisories on Arch, native DNF advisories on Fedora, and OSV on Debian and Ubuntu. Effective Homebrew finding coverage has not been verified. A scan with no findings is not proof that every package is safe. Findings are reported without failing by default; use omg audit scan --fail-on-findings for a nonzero exit when vulnerabilities are found.',
+            'In v0.2.1, omg audit scan prefers a running omgd and falls back to direct package-backend scanning when the daemon is unavailable. It combines native distribution advisories (Arch, Fedora DNF, Debian/Ubuntu OSV) with live behavioral and advisory checks via security.getomg.dev. A scan with no findings is not proof that every package is safe. Findings are reported without failing by default; use omg audit scan --fail-on-findings for a nonzero exit when vulnerabilities are found.',
           ],
         },
         {
           kind: 'note',
           tone: 'info',
-          text: 'Scan coverage depends on the advisory source and its freshness. This website has not verified continuously up-to-date production CVE ingestion. GitHub security commits are a record of code changes, not a live vulnerability-database status check.',
+          text: 'Live advisory freshness, zero-storage YARA-X firehose telemetry, and public SLA checks are published continuously at security.getomg.dev/status and security.getomg.dev/detections.',
         },
         {
           kind: 'commands',
