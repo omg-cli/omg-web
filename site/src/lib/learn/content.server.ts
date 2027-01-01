@@ -18,6 +18,9 @@ const loaders = {
   'omg-vs-nvm': () => import('./content/omg-vs-nvm'),
   'omg-vs-pyenv': () => import('./content/omg-vs-pyenv'),
   'omg-vs-volta': () => import('./content/omg-vs-volta'),
+  'omg-vs-fnm': () => import('./content/omg-vs-fnm'),
+  'omg-vs-paru': () => import('./content/omg-vs-paru'),
+  'omg-vs-homebrew': () => import('./content/omg-vs-homebrew'),
 };
 
 export async function loadLearningPage(category: string, slug: string) {

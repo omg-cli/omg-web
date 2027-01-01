@@ -55,7 +55,7 @@ async function markdownAt(href: string) {
 describe('assembled documentation catalog and agent exports', () => {
   it('makes all fourteen runtime providers and nine operational guides discoverable', async () => {
     const entries = await documentationEntries();
-    expect(entries).toHaveLength(43);
+    expect(entries).toHaveLength(46);
     expect(entries.filter(entry => entry.category === 'Handbook')).toHaveLength(8);
     expect(entries.filter(entry => entry.category === 'Runtime guides')).toHaveLength(14);
     expect(entries.filter(entry => entry.release === 'v0.2.0')).toHaveLength(26);
