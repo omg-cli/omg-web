@@ -21,7 +21,9 @@
           <li>
             <a href={SECURITY_ORIGIN} rel="noopener noreferrer">
               Security Advisories<span class="ext-mark" aria-hidden="true">↗</span><span
-                class="sr-only"> (external site)</span
+                class="sr-only"
+              >
+                (external site)</span
               >
             </a>
           </li>

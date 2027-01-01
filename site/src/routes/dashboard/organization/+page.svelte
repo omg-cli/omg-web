@@ -92,9 +92,7 @@
           </p>
           <h2 id="workspace-title">{data.organization.organization.name}</h2>
         </div>
-        <span
-          class={['status-mark', { restricted: data.organization.status === 'restricted' }]}
-        >
+        <span class={['status-mark', { restricted: data.organization.status === 'restricted' }]}>
           {data.organization.status}
         </span>
       </div>

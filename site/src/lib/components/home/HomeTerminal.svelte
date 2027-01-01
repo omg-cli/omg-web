@@ -125,14 +125,21 @@
       <div class="transcript" role="log" aria-label="Terminal output" tabindex="0">
         <div class="entry seed">
           <p class="echo">$ omg install ripgrep</p>
-          <pre><span class="ok">  ✓</span> Resolved <b>ripgrep</b> <span class="version">15.2.0-1</span> <span class="official">(official · pacman)</span>
-<span class="ok">  ✓</span> Security admission · <span class="dim">0 CVEs · 0 behavioral flags</span>
+          <pre><span class="ok">  ✓</span> Resolved <b>ripgrep</b> <span class="version"
+              >15.2.0-1</span
+            > <span class="official">(official · pacman)</span>
+<span class="ok">  ✓</span> Security admission · <span class="dim">0 CVEs · 0 behavioral flags</span
+            >
 <span class="ok">  ✓</span> 1 package installed <span class="dim">(0.4s)</span></pre>
         </div>
         <div class="entry seed">
           <p class="echo">$ omg use node 22</p>
-          <pre><span class="ok">  ✓</span> Activated <b>Node.js</b> <span class="version">22.23.5</span> <span class="dim">(direct PATH · zero shims)</span>
-<span class="dim">  │ Updated .node-version → 22.23.5 · run `omg audit` to inspect project deps</span></pre>
+          <pre><span class="ok">  ✓</span> Activated <b>Node.js</b> <span class="version"
+              >22.23.5</span
+            > <span class="dim">(direct PATH · zero shims)</span>
+<span
+              class="dim">  │ Updated .node-version → 22.23.5 · run `omg audit` to inspect project deps</span
+            ></pre>
         </div>
       </div>
       <form method="dialog" autocomplete="off">

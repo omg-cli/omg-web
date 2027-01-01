@@ -106,8 +106,10 @@
         Link your workstation from the terminal to sync machines and 30-day usage stats. OMG CLI
         continues to work locally without signing in.
       </p>
-      <pre class="cli-snippet"><code>$ omg login
-$ omg status</code></pre>
+      <pre class="cli-snippet"><code
+          >$ omg login
+$ omg status</code
+        ></pre>
       <div class="card-actions">
         <a class="card-link" href="/dashboard/machines/">View linked machines →</a>
         <a class="card-link" href="/dashboard/achievements/">View achievements →</a>

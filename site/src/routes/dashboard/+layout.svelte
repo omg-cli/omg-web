@@ -9,12 +9,7 @@
   const signOutView = new SignOutView();
 
   type AccountWorkspaceRoute =
-    | 'overview'
-    | 'analytics'
-    | 'achievements'
-    | 'machines'
-    | 'organization'
-    | 'settings';
+    'overview' | 'analytics' | 'achievements' | 'machines' | 'organization' | 'settings';
 
   let activeRoute = $derived.by((): AccountWorkspaceRoute => {
     const pathname = page.url.pathname;
