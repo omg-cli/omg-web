@@ -13,7 +13,7 @@
 <section id="workflow" class="workflow-band" aria-labelledby="workflow-title">
   <div class="workflow home-shell">
     <div class="workflow-left">
-      <p class="section-kicker">Unified interface</p>
+      <p class="section-kicker">01 / Unified interface</p>
       <h2 id="workflow-title">Same command, native backend</h2>
       <p class="lead">
         OMG delegates to your system’s native package manager instead of replacing it, so system

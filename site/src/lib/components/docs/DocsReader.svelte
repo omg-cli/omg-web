@@ -118,7 +118,7 @@
     align-items: center;
     min-height: 2.75rem;
     padding: 0.65rem 0.75rem;
-    border-radius: 6px;
+    border-radius: var(--radius-control, 2px);
     color: var(--ink-muted);
     font-size: 0.8125rem;
     text-decoration: none;
@@ -235,7 +235,7 @@
       padding: 1rem 1.25rem;
       border-right: 0;
       border-bottom: 1px solid var(--rule);
-      border-radius: 6px;
+      border-radius: var(--radius-control, 2px);
       mask-image: none;
     }
     .desktop-topics {

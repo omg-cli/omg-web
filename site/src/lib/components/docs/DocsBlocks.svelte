@@ -126,7 +126,7 @@
     margin-top: 1rem;
     overflow-x: auto;
     border: 1px solid var(--rule);
-    border-radius: 6px;
+    border-radius: var(--radius-card, 2px);
   }
 
   table {

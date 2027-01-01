@@ -53,7 +53,7 @@
     min-height: 2.75rem;
     padding: 0.85rem 1rem;
     border: 1px solid var(--rule);
-    border-radius: 8px;
+    border-radius: var(--radius-card, 2px);
     background: var(--panel, var(--paper-raised));
     color: var(--ink-muted);
     text-decoration: none;

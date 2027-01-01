@@ -208,7 +208,9 @@
           >{/each}
       </div>
       <label
-        >Repository <select bind:value={repository} aria-label="Filter security updates by repository"
+        >Repository <select
+          bind:value={repository}
+          aria-label="Filter security updates by repository"
           ><option value="all">Both projects</option><option value="omg">OMG</option><option
             value="omg-web">OMG-Web</option
           ></select
@@ -505,7 +507,7 @@
     min-height: 2.25rem;
     padding: 0.35rem 0.6rem;
     border: 1px solid var(--rule);
-    border-radius: 6px;
+    border-radius: var(--radius-control, 2px);
     background: var(--paper);
     color: var(--ink);
     font: inherit;

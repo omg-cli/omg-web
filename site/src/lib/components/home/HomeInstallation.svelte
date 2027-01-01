@@ -11,9 +11,12 @@
 <section id="install" class="install-wrap home-shell" aria-labelledby="install-title">
   <div class="cta-band">
     <div class="install-intro">
-      <p class="section-kicker">Get started</p>
+      <p class="section-kicker">02 / Get started</p>
       <h2 id="install-title">Install OMG</h2>
-      <p>x86_64 Linux and Apple Silicon macOS. On Windows, use a supported WSL2 distribution.</p>
+      <p>
+        x86_64 Linux and Apple Silicon macOS. On Windows, use a supported WSL2 distribution. Run
+        <code>omg doctor</code> after install to verify your PATH and backend.
+      </p>
     </div>
     <div class="install-details">
       <div class="command-row">
@@ -34,6 +37,7 @@
         <a href="/docs/installation/">installation guide <Icon name="right" size={14} /></a>.
       </p>
       <div class="install-links">
+        <a href="/docs/getting-started/">Beginner quickstart <Icon name="right" size={14} /></a>
         <a href="/install.sh">Read install.sh <Icon name="external" size={14} /></a>
         <a href="https://github.com/omg-cli/omg/releases" rel="noopener noreferrer"
           >GitHub releases <Icon name="external" size={14} /></a

@@ -39,7 +39,12 @@
           '@type': 'BreadcrumbList',
           itemListElement: [
             { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
-            { '@type': 'ListItem', position: 2, name: sectionLabel, item: `${SITE_ORIGIN}${sectionHref}` },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: sectionLabel,
+              item: `${SITE_ORIGIN}${sectionHref}`,
+            },
             { '@type': 'ListItem', position: 3, name: metadata.navLabel, item: canonical },
           ],
         },
@@ -240,7 +245,7 @@
     overflow-x: auto;
     padding: 0.875rem 1.125rem;
     border: 1px solid var(--rule);
-    border-radius: 6px;
+    border-radius: var(--radius-card, 2px);
     background: var(--paper-raised) !important;
     font-size: 0.8125rem;
     line-height: 1.7;

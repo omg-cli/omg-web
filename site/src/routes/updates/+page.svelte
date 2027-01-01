@@ -2,7 +2,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import SeoHead from '../../lib/components/SeoHead.svelte';
   import { RELEASE_NOTES, releaseDate } from '../../lib/release-notes';
-  import { SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
+  import { SECURITY_ORIGIN, SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
 
   const canonical = `${SITE_ORIGIN}/updates/`;
   /** The newest release date the page can prove; releases come from reviewed in-repo data. */
@@ -73,7 +73,9 @@
       Highlights from published OMG releases. Open a version for changes and the full release notes.
     </p>
     <nav aria-label="Release resources">
-      <a href="/docs/">Documentation</a><a href="/docs/installation/">Installation guide</a>
+      <a href="/docs/">Documentation</a><a href="/docs/installation/">Installation guide</a><a
+        href="/security/">Security hardening log</a
+      ><a href={SECURITY_ORIGIN} rel="noopener noreferrer">Live CVE advisories</a>
     </nav>
   </header>
   <aside aria-label="Release compatibility">

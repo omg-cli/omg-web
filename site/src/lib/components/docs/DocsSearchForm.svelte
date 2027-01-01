@@ -70,7 +70,7 @@
     min-height: 2.75rem;
     padding: 0.65rem 2.25rem 0.65rem 0.75rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 6px;
+    border-radius: var(--radius-control, 2px);
     background: var(--paper);
     color: var(--ink);
     font: inherit;
@@ -114,7 +114,7 @@
     min-height: 2.75rem;
     padding: 0.6rem 0.8rem;
     border: 0;
-    border-radius: 6px;
+    border-radius: var(--radius-control, 2px);
     background: var(--ink);
     color: var(--paper);
     font: inherit;
