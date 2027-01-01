@@ -24,7 +24,7 @@ export const LEARNING_CATEGORIES = {
   compare: {
     title: 'Compare developer tools',
     description:
-      'Compare OMG with yay, mise, asdf, nvm, pyenv, and Volta using documented behavior, supported platforms, and explicit tradeoffs.',
+      'Compare OMG with mise, asdf, nvm, fnm, pyenv, Volta, yay, paru, and Homebrew using documented behavior, platforms, and tradeoffs.',
   },
 } as const;
 
@@ -169,6 +169,30 @@ export const LEARNING_PAGES = [
     description:
       'Compare Node.js pin compatibility, package-manager behavior, OS package commands, and platform support before moving a Volta project to OMG.',
     modified: '2026-11-11',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-fnm',
+    title: 'OMG vs fnm: Rust Node.js managers compared',
+    description:
+      'Compare OMG and fnm for fast Rust Node.js version switching, .nvmrc and .node-version support, multi-language runtimes, and install-time security checks.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-paru',
+    title: 'OMG vs paru: Arch AUR helpers and sandboxing',
+    description:
+      'Compare OMG and paru on Arch Linux: default Bubblewrap AUR sandboxing, attended security gates, libalpm integration, and managed language runtimes.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-homebrew',
+    title: 'OMG vs Homebrew: macOS and Linux packages',
+    description:
+      'Compare OMG and Homebrew across macOS delegation, native Linux backends (pacman, APT, DNF), per-project runtime pins, and install-time CVE audits.',
+    modified: '2027-01-01',
   },
 ] as const satisfies readonly LearningPageMeta[];
 
