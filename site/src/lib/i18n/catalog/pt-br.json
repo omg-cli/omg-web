@@ -70,7 +70,7 @@
   "Olen Latham": "Olen Latham",
   "On Arch Linux, OMG parses PKGBUILD metadata in Rust and builds AUR packages inside an unprivileged Bubblewrap sandbox by default with isolated build directories and no access to your home folder or SSH keys.": "No Arch Linux, OMG analisa metadados PKGBUILD em Rust e constrói pacotes AUR dentro de uma sandbox Bubblewrap sem privilégios por padrão com diretórios de construção isolados e sem acesso à sua pasta pessoal ou chaves SSH.",
   "On Arch, Debian, and Ubuntu,": "Em Arch, Debian e Ubuntu,",
-  "One command.": "Um comando.",
+  "One command.": "Um único comando.",
   "Open-source CLI": "CLI de código aberto",
   "Package installation guide": "Guia de instalação do pacote",
   "Packages": "Pacotes",
@@ -82,7 +82,7 @@
   "Read the CLI security model": "Leia o modelo de segurança CLI",
   "Read the OMG vs yay security comparison": "Leia a comparação de segurança OMG vs yay",
   "Read the command reference": "Leia a referência de comando",
-  "Read the docs": "Ler os documentos",
+  "Read the docs": "Ler a documentação",
   "Remove package": "Remover pacote",
   "Reset": "Reiniciar",
   "Run": "Executar",
@@ -97,7 +97,7 @@
   "Security Advisories": "Avisos de Segurança",
   "Security admission": "Admissão de segurança",
   "Simulated Arch Linux": "Arch Linux Simulado",
-  "Skip to content": "Saltar para o conteúdo",
+  "Skip to content": "Ir para o conteúdo",
   "Snapshots & Env": "Imagens & Env.",
   "Source": "Origem",
   "Start with the quickstart guide": "Iniciar com o guia de arranque rápido",
@@ -178,5 +178,6 @@
   "with direct PATH activation and zero shims. Keep using npm or pnpm for JavaScript dependencies.": "com ativação direta PATH e shims zero. Continue usando npm ou pnpm para dependências JavaScript.",
   "x86_64 Linux and Apple Silicon macOS. On Windows, use a supported WSL2 distribution. Run": "x86_ 64 Linux e Apple Silicon macOS. No Windows, use uma distribuição WSL2 suportada. Executar",
   "zero-shim PATH": "PATH de zero-shim",
-  "~/project": "~/projeto"
+  "~/project": "~/projeto",
+  "Copied": "Copiado"
 }
