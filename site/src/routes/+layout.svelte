@@ -19,7 +19,7 @@
     if (locale) {
       const meta = SUPPORTED_LOCALES.find(item => item.code === locale);
       if (meta) document.documentElement.lang = meta.hreflang;
-      applyClientLocale(document.body, locale);
+      void applyClientLocale(document.body, locale);
     } else {
       document.documentElement.lang = 'en';
     }

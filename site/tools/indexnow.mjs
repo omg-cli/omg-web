@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 
 const origin = 'https://getomg.dev';
 const publicPath =
-  /^\/(?:$|(?:ja|de|es|pt-br|zh-cn|docs|updates|security|privacy|terms|runtimes|guides|compare|tools)\/(?:[a-z0-9-]+\/)?)$/u;
+  /^\/(?:$|(?:ja|de|es|fr|pt-br|zh-cn|ko|ru|hi|docs|updates|security|privacy|terms|runtimes|guides|compare|tools)\/(?:[a-z0-9-]+\/)?)$/u;
 
 /**
  * Notify only explicitly selected, published canonical pages. A dry run never

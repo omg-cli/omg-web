@@ -1,7 +1,7 @@
 import { SITE_ORIGIN } from '../../../../shared/public-site';
 
-type LocaleCode = 'en' | 'ja' | 'de' | 'es' | 'pt-br' | 'zh-cn';
-type NonDefaultLocaleCode = Exclude<LocaleCode, 'en'>;
+type LocaleCode = 'en' | 'ja' | 'de' | 'es' | 'fr' | 'pt-br' | 'zh-cn' | 'ko' | 'ru' | 'hi';
+export type NonDefaultLocaleCode = Exclude<LocaleCode, 'en'>;
 
 interface LocaleMeta {
   readonly code: LocaleCode;
@@ -16,16 +16,24 @@ export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
   { code: 'ja', hreflang: 'ja', ogLocale: 'ja_JP', shortLabel: '日本語', path: '/ja/' },
   { code: 'de', hreflang: 'de', ogLocale: 'de_DE', shortLabel: 'DE', path: '/de/' },
   { code: 'es', hreflang: 'es', ogLocale: 'es_ES', shortLabel: 'ES', path: '/es/' },
+  { code: 'fr', hreflang: 'fr', ogLocale: 'fr_FR', shortLabel: 'FR', path: '/fr/' },
   { code: 'pt-br', hreflang: 'pt-BR', ogLocale: 'pt_BR', shortLabel: 'PT-BR', path: '/pt-br/' },
   { code: 'zh-cn', hreflang: 'zh-CN', ogLocale: 'zh_CN', shortLabel: '中文', path: '/zh-cn/' },
+  { code: 'ko', hreflang: 'ko', ogLocale: 'ko_KR', shortLabel: '한국어', path: '/ko/' },
+  { code: 'ru', hreflang: 'ru', ogLocale: 'ru_RU', shortLabel: 'RU', path: '/ru/' },
+  { code: 'hi', hreflang: 'hi', ogLocale: 'hi_IN', shortLabel: 'हिन्दी', path: '/hi/' },
 ] as const;
 
 const NON_DEFAULT_LOCALE_CODES: readonly NonDefaultLocaleCode[] = [
   'ja',
   'de',
   'es',
+  'fr',
   'pt-br',
   'zh-cn',
+  'ko',
+  'ru',
+  'hi',
 ] as const;
 
 const NON_DEFAULT_SET = new Set<string>(NON_DEFAULT_LOCALE_CODES);
@@ -90,6 +98,42 @@ const HOME_SEO_MAP = new Map<NonDefaultLocaleCode, LocalizedHomeSeo>([
       title: 'OMG — Gestor de Paquetes y Runtimes para Linux, WSL2 y macOS',
       description:
         'Unifica pacman/AUR, APT, DNF y Homebrew con más de 13 runtimes (Node.js, Python, Go, Rust) sin shims y con protección CVE en tiempo real. Gratis bajo licencia MIT.',
+    },
+  ],
+  [
+    'fr',
+    {
+      meta: LOCALE_META_MAP.get('fr')!,
+      title: 'OMG — Gestionnaire de paquets et runtimes pour Linux, WSL2 et macOS',
+      description:
+        'Unifiez pacman/AUR, APT, DNF et Homebrew avec plus de 13 runtimes (Node.js, Python, Go, Rust) sans shims et avec protection CVE en temps réel. Gratuit sous licence MIT.',
+    },
+  ],
+  [
+    'ko',
+    {
+      meta: LOCALE_META_MAP.get('ko')!,
+      title: 'OMG — Linux, WSL2 및 macOS용 통합 패키지 및 런타임 관리자',
+      description:
+        'pacman/AUR, APT, DNF, Homebrew와 13개 이상의 언어 런타임(Node.js, Python, Go, Rust)을 쉼 없는 직접 PATH와 실시간 CVE 보호로 관리하세요. MIT 무료 오픈소스.',
+    },
+  ],
+  [
+    'ru',
+    {
+      meta: LOCALE_META_MAP.get('ru')!,
+      title: 'OMG — Менеджер пакетов и сред выполнения для Linux, WSL2 и macOS',
+      description:
+        'Объедините pacman/AUR, APT, DNF и Homebrew с 13+ языковыми средами (Node.js, Python, Go, Rust) без шимов и с проверкой CVE в реальном времени. Бесплатно под MIT.',
+    },
+  ],
+  [
+    'hi',
+    {
+      meta: LOCALE_META_MAP.get('hi')!,
+      title: 'OMG — Linux, WSL2 और macOS के लिए पैकेज और रनटाइम मैनेजर',
+      description:
+        'pacman/AUR, APT, DNF, Homebrew और 13+ भाषा रनटाइम (Node.js, Python, Go, Rust) को बिना शिम डायरेक्ट PATH और रियल-टाइम CVE सुरक्षा के साथ प्रबंधित करें। MIT मुफ्त।',
     },
   ],
   [
@@ -508,26 +552,59 @@ const PHRASES: ReadonlyArray<readonly [string, readonly [string, string, string,
     ],
   ];
 
-const LOCALE_INDEX = {
-  ja: 0,
-  de: 1,
-  es: 2,
-  'pt-br': 3,
-  'zh-cn': 4,
-} as const satisfies Record<NonDefaultLocaleCode, number>;
+const CURATED_LOCALE_INDEX = new Map<NonDefaultLocaleCode, number>([
+  ['ja', 0],
+  ['de', 1],
+  ['es', 2],
+  ['pt-br', 3],
+  ['zh-cn', 4],
+]);
 
-const PHRASE_MAPS = new Map<NonDefaultLocaleCode, ReadonlyMap<string, string>>();
-
-function getPhraseMap(locale: NonDefaultLocaleCode): ReadonlyMap<string, string> {
-  const existing = PHRASE_MAPS.get(locale);
-  if (existing) return existing;
-  const idx = LOCALE_INDEX[locale];
+function buildPhraseMap(
+  locale: NonDefaultLocaleCode,
+  generated?: Record<string, string>
+): ReadonlyMap<string, string> {
   const map = new Map<string, string>();
-  for (const [en, translations] of PHRASES) {
-    const target = translations[idx];
-    if (target) map.set(en, target);
+  if (generated) {
+    for (const [en, tr] of Object.entries(generated)) {
+      if (tr) map.set(en, tr);
+    }
   }
-  PHRASE_MAPS.set(locale, map);
+  const idx = CURATED_LOCALE_INDEX.get(locale);
+  if (idx !== undefined) {
+    for (const [en, translations] of PHRASES) {
+      const target = translations[idx];
+      if (target) map.set(en, target);
+    }
+  }
+  return map;
+}
+
+const CLIENT_CATALOG_LOADERS = {
+  ja: () => import('./catalog/ja.json'),
+  de: () => import('./catalog/de.json'),
+  es: () => import('./catalog/es.json'),
+  fr: () => import('./catalog/fr.json'),
+  'pt-br': () => import('./catalog/pt-br.json'),
+  'zh-cn': () => import('./catalog/zh-cn.json'),
+  ko: () => import('./catalog/ko.json'),
+  ru: () => import('./catalog/ru.json'),
+  hi: () => import('./catalog/hi.json'),
+} as const satisfies Record<
+  NonDefaultLocaleCode,
+  () => Promise<{ readonly default: Record<string, string> }>
+>;
+
+const CLIENT_DICT_CACHE = new Map<NonDefaultLocaleCode, ReadonlyMap<string, string>>();
+
+async function loadClientPhraseMap(
+  locale: NonDefaultLocaleCode
+): Promise<ReadonlyMap<string, string>> {
+  const cached = CLIENT_DICT_CACHE.get(locale);
+  if (cached) return cached;
+  const mod = await CLIENT_CATALOG_LOADERS[locale]();
+  const map = buildPhraseMap(locale, mod.default);
+  CLIENT_DICT_CACHE.set(locale, map);
   return map;
 }
 
@@ -535,15 +612,22 @@ function normalizeTextKey(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
-const SKIP_TAGS = new Set(['script', 'style', 'code', 'pre', 'noscript', 'textarea']);
+const SKIP_TAGS = new Set(['script', 'style', 'code', 'pre', 'noscript', 'textarea', 'option']);
 
 function decodeEntities(text: string): string {
   return text
     .replaceAll('&amp;', '&')
     .replaceAll('&rsquo;', '’')
+    .replaceAll('&lsquo;', '‘')
+    .replaceAll('&ldquo;', '“')
+    .replaceAll('&rdquo;', '”')
     .replaceAll('&mdash;', '—')
+    .replaceAll('&ndash;', '–')
     .replaceAll('&rarr;', '→')
-    .replaceAll('&middot;', '·');
+    .replaceAll('&middot;', '·')
+    .replaceAll('&nbsp;', ' ')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'");
 }
 
 function escapeHtmlText(text: string): string {
@@ -555,9 +639,13 @@ function escapeHtmlText(text: string): string {
  * SvelteKit HTML document without altering DOM structure, CSS, scripts, or code blocks.
  * Guarantees 100% pixel-identical layout parity across every locale.
  */
-export function localizeHtmlDocument(html: string, locale: NonDefaultLocaleCode): string {
+export function localizeHtmlDocument(
+  html: string,
+  locale: NonDefaultLocaleCode,
+  generatedCatalog?: Record<string, string>
+): string {
   const meta = LOCALE_META_MAP.get(locale)!;
-  const dict = getPhraseMap(locale);
+  const dict = buildPhraseMap(locale, generatedCatalog);
   const withLang = html.replace(/<html\s+lang="en"/u, `<html lang="${meta.hreflang}"`);
 
   const parts = withLang.split(/(<[^>]+>)/gu);
@@ -596,11 +684,14 @@ export function localizeHtmlDocument(html: string, locale: NonDefaultLocaleCode)
 
 /**
  * Client-side counterpart to localizeHtmlDocument().
- * Re-applies the exact same deterministic phrase dictionary to visible text nodes
- * after SvelteKit hydration without changing DOM structure or breaking interactive controls.
+ * Lazily loads only the active locale's JSON catalog and re-applies translations
+ * after SvelteKit hydration without adding bytes to the English bundle.
  */
-export function applyClientLocale(root: ParentNode, locale: NonDefaultLocaleCode): void {
-  const dict = getPhraseMap(locale);
+export async function applyClientLocale(
+  root: ParentNode,
+  locale: NonDefaultLocaleCode
+): Promise<void> {
+  const dict = await loadClientPhraseMap(locale);
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
   while (node !== null) {

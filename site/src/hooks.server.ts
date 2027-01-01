@@ -5,6 +5,7 @@ import { withPublicHtmlCache, withSiteHeaders } from './lib/server/public-files'
 import { documentationResponse } from './lib/server/documentation-response';
 import { headSafeFetch } from './lib/server/website-response';
 import { detectLocaleFromPath, localizeHtmlDocument } from './lib/i18n/locales';
+import { getServerCatalog } from './lib/i18n/server-catalog';
 
 const AUTH_PATH_PREFIX = '/api/auth/';
 const ORGANIZATION_PLUGIN_PATH_PREFIX = '/api/auth/organization/';
@@ -21,7 +22,8 @@ const handleSite: Handle = async ({ event, resolve }) => {
   const resolveLocalized = () =>
     detectedLocale
       ? resolve(event, {
-          transformPageChunk: ({ html }) => localizeHtmlDocument(html, detectedLocale),
+          transformPageChunk: ({ html }) =>
+            localizeHtmlDocument(html, detectedLocale, getServerCatalog(detectedLocale)),
         })
       : resolve(event);
   let response: Response;
