@@ -21,6 +21,14 @@ const loaders = {
   'omg-vs-fnm': () => import('./content/omg-vs-fnm'),
   'omg-vs-paru': () => import('./content/omg-vs-paru'),
   'omg-vs-homebrew': () => import('./content/omg-vs-homebrew'),
+  'omg-vs-nix': () => import('./content/omg-vs-nix'),
+  'omg-vs-uv': () => import('./content/omg-vs-uv'),
+  'omg-vs-sdkman': () => import('./content/omg-vs-sdkman'),
+  'omg-vs-rustup': () => import('./content/omg-vs-rustup'),
+  'omg-vs-rbenv': () => import('./content/omg-vs-rbenv'),
+  'omg-vs-conda': () => import('./content/omg-vs-conda'),
+  'omg-vs-snyk': () => import('./content/omg-vs-snyk'),
+  'omg-vs-socket': () => import('./content/omg-vs-socket'),
 };
 
 export async function loadLearningPage(category: string, slug: string) {

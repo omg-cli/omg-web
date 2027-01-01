@@ -119,6 +119,7 @@ export function withPublicHtmlCache(
 }
 
 const AI_SEARCH_CRAWLERS = [
+  'GPTBot',
   'OAI-SearchBot',
   'ChatGPT-User',
   'PerplexityBot',

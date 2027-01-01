@@ -1,9 +1,21 @@
 <script lang="ts">
   import Icon from '../../lib/components/Icon.svelte';
   import SeoHead from '../../lib/components/SeoHead.svelte';
-  import { SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
+  import { SECURITY_ORIGIN, SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
+  let filterQuery = $state('');
+
+  const filteredPages = $derived.by(() => {
+    const q = filterQuery.trim().toLowerCase();
+    if (!q || data.category !== 'compare') return data.pages;
+    return data.pages.filter(
+      entry =>
+        entry.title.toLowerCase().includes(q) ||
+        entry.description.toLowerCase().includes(q) ||
+        entry.slug.toLowerCase().includes(q)
+    );
+  });
 
   const canonical = $derived(`${SITE_ORIGIN}/${data.category}/`);
 
@@ -73,9 +85,27 @@
       href="/compare/"
       aria-current={data.category === 'compare' ? 'page' : undefined}>Comparisons</a
     ><a href="/docs/">Reference</a>
+    {#if data.category === 'compare'}
+      <a href={`${SECURITY_ORIGIN}/vs/snyk`} rel="noopener noreferrer"
+        >Enterprise security comparisons ↗</a
+      >
+    {/if}
   </nav>
+  {#if data.category === 'compare'}
+    <div class="compare-filter">
+      <input
+        type="search"
+        bind:value={filterQuery}
+        aria-label="Filter tool comparisons"
+        placeholder="Filter {data.pages.length} comparisons (e.g. mise, nix, uv, homebrew, snyk)…"
+      />
+      <span class="filter-count" role="status">
+        {filteredPages.length} of {data.pages.length} guides
+      </span>
+    </div>
+  {/if}
   <ul>
-    {#each data.pages as entry (entry.slug)}
+    {#each filteredPages as entry (entry.slug)}
       <li>
         <a href={entry.href}
           ><h2>{entry.title}</h2>
@@ -124,6 +154,34 @@
   nav a[aria-current='page'] {
     color: var(--signal);
     border-bottom-color: var(--signal);
+  }
+  .compare-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+  }
+  .compare-filter input {
+    flex: 1 1 18rem;
+    max-width: 30rem;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--control-border, var(--rule-strong));
+    border-radius: var(--radius-control, 2px);
+    background: var(--panel, var(--paper));
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+  }
+  .compare-filter input:focus {
+    border-color: var(--signal);
+    outline: none;
+  }
+  .filter-count {
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
   }
   ul {
     margin: 0;
