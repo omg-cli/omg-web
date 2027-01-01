@@ -444,11 +444,11 @@ test('defaults to dark mode regardless of system preference and remembers a manu
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/', { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 11, 14)');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#101010');
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 248, 250)');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
   await page.reload({ waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -512,12 +512,12 @@ test('theme toggle remains reachable from the compact mobile menu', async ({ pag
   await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/', { waitUntil: 'load' });
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 11, 14)');
   await page.locator('.mobile-menu summary').click();
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 248, 250)');
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 11, 14)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
@@ -529,7 +529,7 @@ test.describe('dark mode without JavaScript', () => {
   });
   test('keeps the complete Arch demo readable in the default dark theme', async ({ page }) => {
     await page.goto('/');
-    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+    await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(10, 11, 14)');
     await expect(page.locator('.transcript')).toContainText('omg install ripgrep');
     await expect(page.getByRole('textbox', { name: 'Terminal command' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Read the command reference' })).toBeVisible();
@@ -542,5 +542,5 @@ test('theme control works on a directly loaded prerendered documentation page', 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/docs/', { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(247, 248, 250)');
 });
