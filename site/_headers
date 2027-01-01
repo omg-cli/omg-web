@@ -9,3 +9,40 @@
 
 /
   Link: </terminal/prompt.js>; rel=modulepreload; fetchpriority=high
+  Link: </theme.js>; rel=preload; as=script
+
+/docs/*
+  Link: </theme.js>; rel=preload; as=script
+
+/guides/*
+  Link: </theme.js>; rel=preload; as=script
+
+/compare/*
+  Link: </theme.js>; rel=preload; as=script
+
+/runtimes/*
+  Link: </theme.js>; rel=preload; as=script
+
+/updates/*
+  Link: </theme.js>; rel=preload; as=script
+
+/security/*
+  Link: </theme.js>; rel=preload; as=script
+
+/privacy/*
+  Link: </theme.js>; rel=preload; as=script
+
+/terms/*
+  Link: </theme.js>; rel=preload; as=script
+
+/terminal/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/og/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/theme.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400

@@ -430,7 +430,7 @@ describe('organization invitation actions', () => {
     const reference = await Effect.runPromise(
       createOrganizationInvitationReference(
         'invitation-private-id',
-        new Date('2027-01-02T03:04:05.000Z'),
+        new Date(Date.now() + 24 * 60 * 60 * 1000),
         env.BETTER_AUTH_SECRET
       )
     );
@@ -463,7 +463,7 @@ describe('organization invitation actions', () => {
     const reference = await Effect.runPromise(
       createOrganizationInvitationReference(
         'invitation-private-id',
-        new Date('2027-01-02T03:04:05.000Z'),
+        new Date(Date.now() + 24 * 60 * 60 * 1000),
         env.BETTER_AUTH_SECRET
       )
     );

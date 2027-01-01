@@ -23,6 +23,7 @@ interface RecordedRequest {
   readonly authorization: string | null;
   readonly body: string;
   readonly cookie: string | null;
+  readonly method: string;
   readonly pathname: string;
   readonly search: string;
 }
@@ -38,6 +39,7 @@ class CustomerServiceStub {
       authorization: request.headers.get('Authorization'),
       body: await request.clone().text(),
       cookie: request.headers.get('Cookie'),
+      method: request.method,
       pathname: url.pathname,
       search: url.search,
     });
@@ -286,6 +288,7 @@ describe('admin customer service', () => {
     expect(service.requests[1]).toMatchObject({
       authorization: 'Bearer server-only-token',
       cookie: null,
+      method: 'PUT',
       pathname: '/api/admin/user',
     });
     expect(JSON.parse(service.requests[1]?.body ?? '')).toEqual({

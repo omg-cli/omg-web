@@ -4,12 +4,12 @@ description: 'Install signed Swift.org Ubuntu toolchains, pin project versions, 
 navLabel: 'Swift'
 section: Runtimes
 order: 108
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - src/runtimes/swift.rs
   - src/runtimes/common.rs
@@ -20,7 +20,7 @@ implementation:
 
 ## Check the Ubuntu requirement first
 
-OMG v0.1.224's Swift provider installs official Swift.org Linux toolchains only on hosts identifying as Ubuntu 22.04 or 24.04. It maps x86_64 and aarch64 archive variants. Other Ubuntu series, Debian, Arch, Fedora, and macOS are rejected by this manager.
+OMG v0.2.1's Swift provider installs official Swift.org Linux toolchains only on hosts identifying as Ubuntu 22.04 or 24.04. It maps x86_64 and aarch64 archive variants. Other Ubuntu series, Debian, Arch, Fedora, and macOS are rejected by this manager.
 
 The presence of an OMG macOS binary does not imply a native Swift download path on macOS. This page does not configure Xcode or Apple's system toolchain. WSL can use a supported Ubuntu guest; native Windows is unsupported.
 

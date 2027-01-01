@@ -19,7 +19,7 @@ export const cliTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'This reference targets v0.1.224. The CLI has one parser for package operations, runtime managers, project tasks, environment records, and team or enterprise workflows. `omg --help` shows the public command list. Add `--all-commands` to include advanced commands, and add `--help` after any command or subcommand for its exact arguments.',
+            'This reference targets v0.2.1. The CLI has one parser for package operations, runtime managers, project tasks, environment records, and team or enterprise workflows. `omg --help` shows the public command list. Add `--all-commands` to include advanced commands, and add `--help` after any command or subcommand for its exact arguments.',
             'Package commands use the native backend of the host: ALPM and the AUR on Arch, APT on Debian or Ubuntu, DNF and RPM on Fedora, and Homebrew on Apple Silicon macOS. Native Windows has no backend; use OMG inside WSL so the Linux guest supplies the backend. Runtime and audit coverage still varies by provider and platform.',
             '`omg completions` supports Bash, Zsh, Fish, PowerShell (`pwsh`), and Elvish. The directory-change PATH hook currently emits Bash, Zsh, and Fish scripts; PowerShell and Elvish are completion-only values and return an unsupported-shell error when passed to `omg hook`.',
           ],
@@ -83,7 +83,7 @@ export const cliTopic: DocsTopic = {
         },
         {
           kind: 'table',
-          title: 'Exit status and automation contracts in v0.1.224',
+          title: 'Exit status and automation contracts in v0.2.1',
           columns: ['Command or option', 'What an agent or CI job can rely on'],
           rows: [
             [
@@ -100,7 +100,7 @@ export const cliTopic: DocsTopic = {
             ],
             [
               'omg config validate',
-              'Read its output: v0.1.224 can report validation issues and still exit successfully',
+              'Validates config.toml and policy.toml and exits nonzero when configuration errors or issues are found',
             ],
             [
               '--json',
@@ -131,7 +131,7 @@ export const cliTopic: DocsTopic = {
             ],
             [
               'audit',
-              '`scan --fail-on-findings`; `sbom --output --inventory-only`; `secrets --path`; `log --limit --severity --export`; `slsa <package> --certificate-identity <identity>`; `licenses --format --export --filter --check-policy`; `fix --dry-run --yes --min-severity`; `export --framework --period --output`',
+              '`check <ecosystem> <name> <version>`; `scan --fail-on-findings`; `sbom --output --inventory-only`; `secrets --path`; `log --limit --severity --export`; `slsa <package> --certificate-identity <identity> --certificate-oidc-issuer <issuer> [--bundle <path>]`; `licenses --format --export --filter --check-policy`; `fix --dry-run --yes --min-severity`; `export --framework --period --output`',
             ],
             [
               'snapshots, CI, and migration',
@@ -143,7 +143,7 @@ export const cliTopic: DocsTopic = {
             ],
             [
               'containers',
-              '`run <image> [-- <command...>] --name --detach --interactive --env --volume --workdir`; `shell --image --workdir --env --volume`; `build --dockerfile --tag --no-cache --build-arg --target`; `init --base`',
+              '`run <image> [-- <command...>] --name --detach --interactive --env --volume --workdir`; `shell --image --workdir --env --volume`; `build --dockerfile --tag --no-cache --build-arg --target`; `init --base --installer-digest <URL=SHA256>`',
             ],
             [
               'account and enterprise',
@@ -209,7 +209,7 @@ export const cliTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'warning',
-          text: 'Package operations are backend-specific. AUR recipes execute community build code, and rollback depends on the backend, cached archives, or reachable source history. Keep the native package manager available for recovery. The Bash and Zsh hooks provide omg-ec, omg-tc, omg-oc, and omg-uc count helpers. The v0.1.224 CLI also provides omg ec, omg tc, omg oc, and omg uc.',
+          text: 'Package operations are backend-specific. AUR recipes execute community build code, and rollback depends on the backend, cached archives, or reachable source history. Keep the native package manager available for recovery. The Bash and Zsh hooks provide omg-ec, omg-tc, omg-oc, and omg-uc count helpers. The v0.2.1 CLI also provides omg ec, omg tc, omg oc, and omg uc.',
         },
       ],
     },
@@ -366,8 +366,12 @@ export const cliTopic: DocsTopic = {
               'Check local audit-chain consistency or show policy status',
             ],
             [
+              'omg audit check <ecosystem> <name> <version>',
+              'Run a pre-install version assessment against OMG Security (/v2/packages/assess/local) before installing a package or tool',
+            ],
+            [
               'omg audit slsa <package>',
-              'Verify supported artifact signatures against the required --certificate-identity value; this does not establish a SLSA level',
+              'Verify supported artifact signatures against the required --certificate-identity and --certificate-oidc-issuer values, or an offline Sigstore --bundle <path>; this does not establish a SLSA level',
             ],
             [
               'omg audit licenses',
@@ -395,7 +399,7 @@ export const cliTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'info',
-          text: 'These audit options ship in v0.1.224. A failure to collect required inventory or advisories is an error, not an empty successful scan. An inventory-only SBOM marks advisory matching as skipped; it is not a vulnerability verdict.',
+          text: 'These audit options ship in v0.2.1. A failure to collect required inventory or advisories is an error, not an empty successful scan. An inventory-only SBOM marks advisory matching as skipped; it is not a vulnerability verdict.',
         },
       ],
     },
@@ -621,7 +625,10 @@ export const cliTopic: DocsTopic = {
             ['omg daemon [--foreground]', 'Start omgd on Unix; --foreground keeps it attached'],
             ['omg daemon-status', 'Show daemon health and socket details (Unix)'],
             ['omg metrics', 'Print Prometheus-style system metrics (Unix)'],
-            ['omg dash (d)', 'Open the interactive system dashboard'],
+            [
+              'omg dash (d)',
+              'Open the interactive TUI dashboard for package search, updates, runtime switching, daemon status, and system monitoring',
+            ],
             ['omg stats', 'Show usage statistics'],
             [
               'omg self-update (up)',

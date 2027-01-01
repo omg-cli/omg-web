@@ -121,10 +121,20 @@ async function ensureBillingCustomer(
     throw new StripeReconciliationError('Billing customer email row has an invalid shape');
   }
   if (emailLookup._tag === 'present') {
-    await db
-      .prepare('UPDATE customers SET stripe_customer_id = ? WHERE id = ?')
-      .bind(stripeCustomerId, emailLookup.value.id)
-      .run();
+    const existingStripeId = emailLookup.value.stripe_customer_id;
+    if (existingStripeId !== null && existingStripeId !== stripeCustomerId) {
+      throw new StripeReconciliationError(
+        `Conflicting Stripe customer association for ${normalizedEmail}: existing ${existingStripeId}, incoming ${stripeCustomerId}`
+      );
+    }
+    if (existingStripeId === null) {
+      await db
+        .prepare(
+          'UPDATE customers SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL'
+        )
+        .bind(stripeCustomerId, emailLookup.value.id)
+        .run();
+    }
     return { ...emailLookup.value, stripe_customer_id: stripeCustomerId };
   }
 
@@ -152,8 +162,15 @@ async function ensureBillingCustomer(
     throw new StripeReconciliationError(`Unable to persist Stripe customer ${stripeCustomerId}`);
   }
   if (persistedLookup.value.stripe_customer_id !== stripeCustomerId) {
+    if (persistedLookup.value.stripe_customer_id !== null) {
+      throw new StripeReconciliationError(
+        `Conflicting Stripe customer association for ${normalizedEmail}: existing ${persistedLookup.value.stripe_customer_id}, incoming ${stripeCustomerId}`
+      );
+    }
     await db
-      .prepare('UPDATE customers SET stripe_customer_id = ? WHERE id = ?')
+      .prepare(
+        'UPDATE customers SET stripe_customer_id = ? WHERE id = ? AND stripe_customer_id IS NULL'
+      )
       .bind(stripeCustomerId, persistedLookup.value.id)
       .run();
     return { ...persistedLookup.value, stripe_customer_id: stripeCustomerId };

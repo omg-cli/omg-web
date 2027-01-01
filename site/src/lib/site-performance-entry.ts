@@ -1,6 +1,3 @@
-import { Exit } from 'effect';
-import * as Schema from 'effect/Schema';
-
 interface InputTimingCandidate {
   readonly startTime?: number;
   readonly processingStart?: number;
@@ -22,39 +19,34 @@ interface NavigationTimingCandidate {
   readonly responseStart?: number;
 }
 
-const FiniteNumber = Schema.Number.check(Schema.makeFilter(Number.isFinite));
-const InputTimingSchema = Schema.Struct({ startTime: FiniteNumber, processingStart: FiniteNumber });
-const InteractionTimingSchema = Schema.Struct({
-  startTime: FiniteNumber,
-  processingEnd: FiniteNumber,
-});
-const LayoutShiftSchema = Schema.Struct({ value: FiniteNumber, hadRecentInput: Schema.Boolean });
-const NavigationTimingSchema = Schema.Struct({
-  startTime: FiniteNumber,
-  responseStart: FiniteNumber,
-});
+function isFiniteNumber(value: number | undefined): value is number {
+  return Number.isFinite(value);
+}
 
 /** Duration from start to processing start (first-input / FID-style). */
 export function inputDelayMs(entry: InputTimingCandidate): number | undefined {
-  const decoded = Schema.decodeUnknownExit(InputTimingSchema)(entry);
-  return Exit.isSuccess(decoded)
-    ? Math.max(0, decoded.value.processingStart - decoded.value.startTime)
-    : undefined;
+  if (entry == null) return undefined;
+  const { startTime, processingStart } = entry;
+  if (!isFiniteNumber(startTime) || !isFiniteNumber(processingStart)) return undefined;
+  return Math.max(0, processingStart - startTime);
 }
 
 /** Duration from start to processing end (event / INP-style). */
 export function interactionMs(entry: InteractionTimingCandidate): number | undefined {
-  const decoded = Schema.decodeUnknownExit(InteractionTimingSchema)(entry);
-  return Exit.isSuccess(decoded)
-    ? Math.max(0, decoded.value.processingEnd - decoded.value.startTime)
-    : undefined;
+  if (entry == null) return undefined;
+  const { startTime, processingEnd } = entry;
+  if (!isFiniteNumber(startTime) || !isFiniteNumber(processingEnd)) return undefined;
+  return Math.max(0, processingEnd - startTime);
 }
 
 /** Layout-shift score, excluding shifts that follow recent input. */
 export function layoutShiftDelta(entry: LayoutShiftCandidate): number | undefined {
-  const decoded = Schema.decodeUnknownExit(LayoutShiftSchema)(entry);
-  if (Exit.isFailure(decoded) || decoded.value.hadRecentInput) return undefined;
-  return decoded.value.value;
+  if (entry == null) return undefined;
+  const { value, hadRecentInput } = entry;
+  if (!isFiniteNumber(value) || hadRecentInput !== false) {
+    return undefined;
+  }
+  return value;
 }
 
 /** TTFB from the first navigation timing entry. */
@@ -62,12 +54,8 @@ export function navigationTtfbMs(
   entries: ReadonlyArray<NavigationTimingCandidate>
 ): number | undefined {
   const firstEntry = entries[0];
-  if (firstEntry === undefined) return undefined;
-  const decoded = Schema.decodeUnknownExit(NavigationTimingSchema)({
-    startTime: firstEntry.startTime,
-    responseStart: firstEntry.responseStart,
-  });
-  return Exit.isSuccess(decoded)
-    ? Math.max(0, decoded.value.responseStart - decoded.value.startTime)
-    : undefined;
+  if (firstEntry == null) return undefined;
+  const { startTime, responseStart } = firstEntry;
+  if (!isFiniteNumber(startTime) || !isFiniteNumber(responseStart)) return undefined;
+  return Math.max(0, responseStart - startTime);
 }

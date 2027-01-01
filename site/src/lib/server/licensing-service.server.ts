@@ -35,6 +35,7 @@ const IdentitySchema = Schema.Struct({
   email: NormalizedEmail,
   name: NonEmptyString,
   emailVerified: Schema.Literal(true),
+  sessionId: Schema.optional(NonEmptyString),
 });
 const RoleRowSchema = Schema.Struct({ role: Schema.Literals(['user', 'admin']) });
 const SessionResponseSchema = Schema.Struct({
@@ -130,6 +131,7 @@ export interface LicensingSummaryIdentity {
   readonly email: string;
   readonly name: string;
   readonly emailVerified: boolean;
+  readonly sessionId?: string;
 }
 
 interface LicensingRoleStatement {
@@ -347,6 +349,7 @@ interface LicensingServicePrincipal {
   readonly name: string;
   readonly role: SiteSessionRole;
   readonly secret: string;
+  readonly sessionId?: string | undefined;
 }
 
 export interface LicensingServiceSession {
@@ -382,6 +385,7 @@ function loadServicePrincipal(
       name: parsedIdentity.name,
       role: role.role,
       secret,
+      ...(parsedIdentity.sessionId !== undefined ? { sessionId: parsedIdentity.sessionId } : {}),
     };
   });
 }
@@ -403,6 +407,7 @@ function mintServiceSession(
         email: principal.email,
         name: principal.name,
         betterAuthUserId: principal.id,
+        ...(principal.sessionId !== undefined ? { betterAuthSessionId: principal.sessionId } : {}),
         role: principal.role,
       }),
     }),

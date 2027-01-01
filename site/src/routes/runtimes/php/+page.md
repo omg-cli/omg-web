@@ -4,12 +4,12 @@ description: 'Install PHP prebuilts on Debian/Ubuntu, understand rolling minor-c
 navLabel: 'PHP'
 section: Runtimes
 order: 107
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - src/runtimes/php.rs
   - src/runtimes/common.rs
@@ -19,7 +19,7 @@ implementation:
 
 ## Understand the rolling-channel contract
 
-OMG v0.1.224 installs PHP prebuilts from `shivammathur/php-builder` GitHub releases. Each upstream `major.minor` tag is a rolling channel; rebuilt assets can replace the previous patch within that channel.
+OMG v0.2.1 installs PHP prebuilts from `shivammathur/php-builder` GitHub releases. Each upstream `major.minor` tag is a rolling channel; rebuilt assets can replace the previous patch within that channel.
 
 Use a channel such as `8.3`, not an exact patch such as `8.3.1`. The managed directory records the channel, while `php -v` reports the actual interpreter build. A channel pin does not provide immutable patch-level reproducibility.
 

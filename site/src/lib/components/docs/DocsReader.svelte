@@ -75,8 +75,9 @@
     max-height: 100dvh;
     overflow-y: auto;
     min-width: 0;
-    padding: 2rem 1.5rem 3.5rem 0;
+    padding: 1.75rem 1.25rem 3.5rem;
     border-right: 1px solid var(--rule);
+    background: var(--panel, var(--paper-raised));
     mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
   }
   nav {
@@ -89,6 +90,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
+    padding-inline: 0.75rem;
     font-size: 0.875rem;
     font-weight: 650;
     text-decoration: none;
@@ -98,9 +100,13 @@
   }
   .nav-group p {
     margin: 0 0 0.35rem;
+    padding-inline: 0.75rem;
     color: var(--ink-muted);
-    font-size: 0.75rem;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
     font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
   }
   ul {
     margin: 0;
@@ -116,6 +122,9 @@
     color: var(--ink-muted);
     font-size: 0.8125rem;
     text-decoration: none;
+    transition:
+      background-color 140ms ease,
+      color 140ms ease;
   }
   @media (pointer: fine) {
     .docs-home {
@@ -131,19 +140,19 @@
   }
   li a:hover {
     color: var(--ink);
-    background: var(--paper-raised);
+    background: color-mix(in oklab, var(--ink) 6%, transparent);
   }
   li a[aria-current='page'] {
-    box-shadow: inset 2px 0 var(--signal);
-    color: var(--ink);
-    background: var(--paper-raised);
-    font-weight: 600;
+    background: color-mix(in oklab, var(--signal) 12%, transparent);
+    color: var(--signal);
+    font-weight: 650;
   }
   .agent-link {
     display: inline-flex;
     align-items: center;
     min-height: 2.75rem;
     margin-top: 1.5rem;
+    padding-inline: 0.75rem;
     color: var(--ink-muted);
     font-size: 0.75rem;
   }
@@ -192,6 +201,7 @@
     }
   }
   @media (prefers-reduced-motion: reduce) {
+    li a,
     .reader-content :global(.heading-link) {
       transition: none;
     }
@@ -212,7 +222,7 @@
       gap: 1.5rem;
     }
     .docs-sidebar {
-      padding-right: 1rem;
+      padding: 1.5rem 1rem 3rem;
     }
   }
   @media (max-width: 47.99rem) {
@@ -222,9 +232,10 @@
     .docs-sidebar {
       position: static;
       max-height: none;
-      padding: 1.25rem 0;
+      padding: 1rem 1.25rem;
       border-right: 0;
       border-bottom: 1px solid var(--rule);
+      border-radius: 6px;
       mask-image: none;
     }
     .desktop-topics {

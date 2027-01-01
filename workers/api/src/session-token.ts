@@ -12,14 +12,17 @@ export async function hashSessionToken(token: string): Promise<string> {
 }
 
 /**
- * Recreate a stable private-BFF token without persisting its bearer value.
+ * Derive a private-BFF token without persisting its bearer value.
  * Domain-separated HMAC prevents customer or Better Auth identifiers from
  * revealing the token when D1 is disclosed without the Worker secret.
+ * Including `betterAuthSessionId` rotates the derived token per Better Auth
+ * session instead of binding one static token to a user forever.
  */
 export async function deriveSiteSessionToken(
   secret: string,
   customerId: string,
-  betterAuthUserId: string
+  betterAuthUserId: string,
+  betterAuthSessionId?: string
 ): Promise<string> {
   if (secret.length === 0) {
     throw new Error('Site session signing secret is unavailable');
@@ -31,8 +34,11 @@ export async function deriveSiteSessionToken(
     false,
     ['sign']
   );
+  const basePayload = `${SITE_SESSION_DOMAIN}\n${customerId}\n${betterAuthUserId}`;
   const payload = new TextEncoder().encode(
-    `${SITE_SESSION_DOMAIN}\n${customerId}\n${betterAuthUserId}`
+    betterAuthSessionId !== undefined && betterAuthSessionId.length > 0
+      ? `${basePayload}\n${betterAuthSessionId}`
+      : basePayload
   );
   return hex(await crypto.subtle.sign('HMAC', key, payload));
 }

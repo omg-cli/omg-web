@@ -338,7 +338,17 @@ async function collectEcosystem(sql: postgres.Sql, ecosystem: Ecosystem) {
       `;
       if (cursor && !cursor.complete) {
         const offset = Number(cursor.offset);
-        const slice = await readManifestRange(ecosystem, offset);
+        const slice =
+          offset === manifestBytes && revisions.length > monitoredRecords
+            ? {
+                entries: revisions.slice(monitoredRecords),
+                eof: false,
+                nextOffset: manifestBytes + 1,
+              }
+            : await readManifestRange(
+                ecosystem,
+                offset === manifestBytes + 1 ? manifestBytes : offset
+              );
         if (slice.entries.length) {
           const histPending = await sql<Revision[]>`
             SELECT candidate.id, candidate.modified

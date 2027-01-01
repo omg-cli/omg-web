@@ -304,7 +304,7 @@ export async function packageDetails(
          ORDER BY e.epss DESC, e.cve_id
          LIMIT 1
       ) ep ON true
-     ORDER BY d.is_malware DESC, in_kev DESC, COALESCE(ep.epss, 0) DESC, d.modified_at DESC NULLS LAST, d.id DESC
+     ORDER BY d.is_malware DESC, (in_kev OR in_euvd) DESC, COALESCE(ep.epss, 0) DESC, d.modified_at DESC NULLS LAST, d.id DESC
      LIMIT 100
   `;
 

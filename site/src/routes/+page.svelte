@@ -1,6 +1,6 @@
 <script lang="ts">
   import SeoHead from '../lib/components/SeoHead.svelte';
-  import { serializeJsonLd, SITE_ORIGIN } from '../../../shared/public-site';
+  import { SECURITY_ORIGIN, serializeJsonLd, SITE_ORIGIN } from '../../../shared/public-site';
   import HomeFeatureGrid from '../lib/components/home/HomeFeatureGrid.svelte';
   import HomeHero from '../lib/components/home/HomeHero.svelte';
   import HomeInstallation from '../lib/components/home/HomeInstallation.svelte';
@@ -69,6 +69,36 @@
 
 <main id="main-content" class="home">
   <HomeHero />
+
+  <section class="scope-band" aria-label="Platform scope and capabilities">
+    <div class="scope-grid home-shell">
+      <div class="scope-metric">
+        <span class="scope-label">Native backends</span>
+        <div class="scope-reading"><strong>4</strong><span>system managers</span></div>
+        <span class="scope-meta">pacman + AUR · APT · DNF · Homebrew</span>
+      </div>
+      <div class="scope-metric">
+        <span class="scope-label">Language runtimes</span>
+        <div class="scope-reading"><strong>13+</strong><span>zero-shim PATH</span></div>
+        <span class="scope-meta">Node, Bun, Deno, Python, Rust, Go, Zig…</span>
+      </div>
+      <div class="scope-metric">
+        <span class="scope-label">Security admission</span>
+        <div class="scope-reading"><strong>Live</strong><span>CVE &amp; behavioral</span></div>
+        <a class="scope-link" href={SECURITY_ORIGIN} rel="noopener noreferrer">
+          security.getomg.dev <span aria-hidden="true">↗</span><span class="sr-only">
+            (external site)</span
+          >
+        </a>
+      </div>
+      <div class="scope-metric">
+        <span class="scope-label">Open-source CLI</span>
+        <div class="scope-reading"><strong>MIT</strong><span>free forever</span></div>
+        <span class="scope-meta">No account required · Linux &amp; macOS</span>
+      </div>
+    </div>
+  </section>
+
   <HomeFeatureGrid />
   <HomeInstallation />
 </main>
@@ -81,6 +111,115 @@
   .home {
     overflow: clip;
     background: var(--paper);
+  }
+
+  .scope-band {
+    border-bottom: 1px solid var(--rule);
+    background: var(--paper);
+  }
+
+  .scope-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-block: 1.75rem 1.9rem;
+  }
+
+  .scope-metric {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+    padding-inline: clamp(0.85rem, 1.8vw, 1.85rem);
+    border-left: 1px solid var(--rule);
+  }
+
+  .scope-metric:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .scope-label {
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 500;
+  }
+
+  .scope-reading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.65rem;
+  }
+
+  .scope-reading strong {
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 2.4vw, 2.35rem);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+
+  .scope-reading span {
+    color: var(--signal);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+  }
+
+  .scope-meta,
+  .scope-link {
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+
+  .scope-link {
+    color: var(--signal);
+    text-decoration: none;
+  }
+
+  .scope-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  @media (max-width: 60rem) {
+    .scope-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1.25rem 0;
+      padding-block: 1.5rem;
+    }
+
+    .scope-metric:nth-child(odd) {
+      padding-left: 0;
+      border-left: 0;
+    }
+
+    .scope-metric:nth-child(n + 3) {
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--rule);
+    }
+  }
+
+  @media (max-width: 34rem) {
+    .scope-grid {
+      grid-template-columns: 1fr;
+      gap: 0;
+      padding-block: 0.5rem;
+    }
+
+    .scope-metric {
+      padding: 1rem 0;
+      border-left: 0;
+      border-top: 1px solid var(--rule);
+    }
+
+    .scope-metric:first-child {
+      border-top: 0;
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {

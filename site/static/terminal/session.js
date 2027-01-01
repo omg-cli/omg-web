@@ -4,7 +4,7 @@ import recording from './recordings.json' with { type: 'json' };
 /** @typedef {keyof typeof recording.install} RecordedPackage */
 /** @typedef {keyof typeof recording.node} NodeRequest */
 /** @typedef {(typeof recording.search)[keyof typeof recording.search]} Search */
-/** @typedef {'node' | 'python' | 'rust' | 'go' | 'bun' | 'zig' | 'deno' | 'ruby' | 'java' | 'php' | 'swift' | 'dotnet' | 'erlang'} RuntimeName */
+/** @typedef {'node' | 'python' | 'rust' | 'go' | 'bun' | 'zig' | 'deno' | 'ruby' | 'java' | 'php' | 'swift' | 'dotnet' | 'erlang' | 'pi'} RuntimeName */
 /** @typedef {{name: string, version: string, source: 'Official' | 'AUR', repo: string, description: string, size: string, deps?: readonly string[], binary?: string, grade?: string}} CatalogPackage */
 /** @typedef {{kind: 'install', package: string, tip: string, aur?: boolean} | {kind: 'search', search: Search}} TerminalPrompt */
 /** @typedef {{text: string, prompt?: TerminalPrompt, stream?: boolean}} TerminalOutput */
@@ -229,6 +229,13 @@ const EXTRA_RUNTIMES = {
     binary: 'erl',
     archive: v => `otp-${v}-x86_64-linux.tar.zst`,
   },
+  pi: {
+    label: 'Pi',
+    available: ['0.32.0', '0.31.2'],
+    aliases: { latest: '0.32.0' },
+    binary: 'pi',
+    archive: v => `pi-${v}-x86_64-linux.tar.gz`,
+  },
 };
 
 /** @type {readonly Exclude<RuntimeName, 'node'>[]} */
@@ -245,6 +252,7 @@ const EXTRA_RUNTIME_NAMES = [
   'swift',
   'dotnet',
   'erlang',
+  'pi',
 ];
 
 /** @type {readonly RuntimeName[]} */
@@ -281,6 +289,12 @@ const MANAGED_TOOLS = {
     version: '1.19.0',
     check: 'locked build + sha256',
     description: 'Command-line benchmarking tool',
+  },
+  rubocop: {
+    ecosystem: 'RubyGems',
+    version: '1.73.0',
+    check: 'live admission + sha256',
+    description: 'Ruby static code analyzer and formatter (gem:rubocop@1.73.0)',
   },
 };
 
@@ -352,6 +366,7 @@ export const COMPLETE_COMMANDS = [
   'omg use swift 6',
   'omg use dotnet 9',
   'omg use erlang 27',
+  'omg use pi latest',
   'omg list',
   'omg list node --available',
   'omg list python --available',
@@ -365,7 +380,11 @@ export const COMPLETE_COMMANDS = [
   'omg snapshot restore snap-1',
   'omg history',
   'omg audit',
+  'omg audit check npm lodash 4.17.21',
   'omg audit scan --fail-on-findings',
+  'omg audit slsa',
+  'omg audit fix',
+  'omg audit export',
   'omg audit sbom',
   'omg audit secrets',
   'omg audit policy',
@@ -386,6 +405,7 @@ export const COMPLETE_COMMANDS = [
   'omg tool list',
   'omg tool install ruff',
   'omg tool install uv',
+  'omg tool install gem:rubocop@1.73.0',
   'omg config list',
   'omg config validate',
   'omg config path',
@@ -477,6 +497,7 @@ export class TerminalSession {
       swift: null,
       dotnet: null,
       erlang: null,
+      pi: null,
     },
   };
   /** @type {Environment} */
@@ -497,6 +518,7 @@ export class TerminalSession {
     ['swift', new Set()],
     ['dotnet', new Set()],
     ['erlang', new Set()],
+    ['pi', new Set()],
   ]);
   /** @type {Set<string>} */
   #tools = new Set(['oxlint', 'biome']);
@@ -700,8 +722,6 @@ export class TerminalSession {
       case 'omg ls':
         return { text: this.#listRuntimes() };
       case 'omg run':
-      case 'omg run --list':
-      case 'omg run -l':
         return { text: this.#listTasks() };
     }
 
@@ -1030,8 +1050,8 @@ export class TerminalSession {
 
   /** @param {string[]} args @returns {TerminalOutput} */
   #handleList(args) {
-    const available = args.includes('--available') || args.includes('-A');
-    const names = args.filter(a => a !== '--available' && a !== '-A');
+    const available = args.includes('--available') || args.includes('-a');
+    const names = args.filter(a => a !== '--available' && a !== '-a');
     if (names.length === 0) return { text: this.#listRuntimes() };
     if (names.length !== 1) return { text: outsideRecording };
     const runtime = names[0] ?? '';
@@ -1138,7 +1158,7 @@ export class TerminalSession {
       };
     }
     return {
-      text: `${BOLD_RED}✗${RESET} Task '${task}' not found.\n${DIM}Available tasks: test, build, lint (run \`omg run --list\`)${RESET}`,
+      text: `${BOLD_RED}✗${RESET} Task '${task}' not found.\n${DIM}Available tasks: test, build, lint (run \`omg run test\`)${RESET}`,
     };
   }
 
@@ -1156,7 +1176,7 @@ export class TerminalSession {
     }
     lines.push(
       '',
-      `${DIM}13 runtimes supported · try \`omg use deno 2.2\` or \`omg list node --available\`${RESET}`
+      `${DIM}14 runtimes supported · try \`omg use deno 2.2\` or \`omg list node --available\`${RESET}`
     );
     return lines.join('\n');
   }
@@ -1428,13 +1448,56 @@ export class TerminalSession {
         stream: true,
       };
     }
+    if (sub === 'check') {
+      const ecosystem = args[1] ?? 'npm';
+      const pkgName = args[2] ?? 'lodash';
+      const version = args[3] ?? '4.17.21';
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Package Admission Check${RESET} ${DIM}(/v2/packages/assess/local)${RESET}`,
+          `  ${DIM_WHITE}     Target${RESET}: ${BOLD_WHITE}${ecosystem}:${pkgName}@${version}${RESET}`,
+          `  ${DIM_WHITE}    Verdict${RESET}: ${BOLD_GREEN}ALLOW${RESET} ${DIM}(0 advisories · 0 behavioral findings)${RESET}`,
+          `  ${BOLD_GREEN}✓${RESET} Safe to install under current security policy`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'slsa') {
+      const offline = args.includes('--bundle');
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}SLSA / Sigstore Provenance${RESET}`,
+          `  ${DIM_WHITE}       Mode${RESET}: ${offline ? `${GREEN}offline bundle (--bundle)${RESET}` : `${GREEN}Sigstore certificate + OIDC issuer${RESET}`}`,
+          `  ${BOLD_GREEN}✓${RESET} Provenance verified against pinned GitHub Actions issuer`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'fix') {
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Security Remediation${RESET}`,
+          `  ${BOLD_GREEN}✓${RESET} 0 vulnerable packages require remediation`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
+    if (sub === 'export') {
+      return {
+        text: [
+          `  ${BAR}│${RESET} ${BOLD_BLUE}Audit Report Export${RESET}`,
+          `  ${BOLD_GREEN}✓${RESET} Ready to write SARIF/JSON report (e.g. \`omg audit export --format sarif\`)`,
+        ].join('\n'),
+        stream: true,
+      };
+    }
     if (sub === 'policy') {
       return {
         text: [
           `  ${BAR}│${RESET} ${BOLD_BLUE}Security Policy${RESET} ${DIM}(~/.config/omg/policy.toml)${RESET}`,
           `  ${DIM_WHITE}  Minimum grade${RESET}: ${GREEN}Community${RESET} ${DIM}(Risk < Community < Verified < Locked)${RESET}`,
           `  ${DIM_WHITE}    AUR sandbox${RESET}: ${GREEN}bubblewrap${RESET} ${DIM}(private /home, --unshare-net)${RESET}`,
-          `  ${DIM_WHITE}    Cache reuse${RESET}: ${GREEN}disabled${RESET} ${DIM}(cache_builds = false)${RESET}`,
+          `  ${DIM_WHITE}    Cache reuse${RESET}: ${GREEN}enabled${RESET} ${DIM}(cache_builds = true)${RESET}`,
           `  ${DIM_WHITE}   Consent gate${RESET}: ${GREEN}enforced${RESET} ${DIM}(--yes never bypasses findings)${RESET}`,
         ].join('\n'),
       };
@@ -1484,7 +1547,7 @@ export class TerminalSession {
       };
     }
     return {
-      text: `${DIM}Audit subcommands: scan, sbom, secrets, policy, licenses, log, verify, eol${RESET}`,
+      text: `${DIM}Audit subcommands: check, scan, slsa, fix, export, sbom, secrets, policy, licenses, log, verify, eol${RESET}`,
     };
   }
 
@@ -1696,7 +1759,7 @@ export class TerminalSession {
       text: [
         `  ${BAR}│${RESET} ${BOLD_BLUE}Configuration${RESET} ${DIM}(~/.config/omg/config.toml)${RESET}`,
         `  ${DIM_WHITE}  security_profile${RESET} = ${GREEN}"standard"${RESET}`,
-        `  ${DIM_WHITE}      cache_builds${RESET} = ${GREEN}false${RESET}`,
+        `  ${DIM_WHITE}      cache_builds${RESET} = ${GREEN}true${RESET}`,
         `  ${DIM_WHITE}       aur_sandbox${RESET} = ${GREEN}"bubblewrap"${RESET}`,
         `  ${DIM_WHITE}         telemetry${RESET} = ${GREEN}false${RESET}`,
       ].join('\n'),
@@ -1730,11 +1793,22 @@ export class TerminalSession {
       };
     }
     if (sub === 'install') {
-      const name = args[1] ?? '';
-      const meta = MANAGED_TOOLS[name];
+      const rawName = args[1] ?? '';
+      const gemMatch = /^gem:([a-z0-9_-]+)@([0-9]+\.[0-9]+\.[0-9]+)$/i.exec(rawName);
+      const name = gemMatch ? (gemMatch[1] ?? rawName) : rawName;
+      const meta =
+        MANAGED_TOOLS[name] ??
+        (gemMatch
+          ? {
+              ecosystem: 'RubyGems',
+              version: gemMatch[2] ?? '1.0.0',
+              check: 'live admission + sha256',
+              description: `Pinned RubyGems tool (${rawName})`,
+            }
+          : undefined);
       if (!meta) {
         return {
-          text: `  ${YELLOW}⚠${RESET} Unknown tool '${name}'. Available: ${Object.keys(MANAGED_TOOLS).join(', ')}`,
+          text: `  ${YELLOW}⚠${RESET} Unknown tool '${rawName}'. Available: ${Object.keys(MANAGED_TOOLS).join(', ')}, or gem:<name>@<version>`,
         };
       }
       if (this.#tools.has(name)) {

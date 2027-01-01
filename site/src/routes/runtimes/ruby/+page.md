@@ -4,12 +4,12 @@ description: 'Install ruby-builder releases, select project Ruby versions, inspe
 navLabel: 'Ruby'
 section: Runtimes
 order: 100
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - src/runtimes/ruby.rs
   - src/runtimes/common.rs
@@ -19,7 +19,7 @@ implementation:
 
 ## Choose a Ruby build
 
-OMG v0.1.224 installs prebuilt MRI Ruby archives from `ruby/ruby-builder` GitHub releases. It does not compile Ruby or install JRuby through this manager.
+OMG v0.2.1 installs prebuilt MRI Ruby archives from `ruby/ruby-builder` GitHub releases. It does not compile Ruby or install JRuby through this manager.
 
 OMG selects `ubuntu-22.04` archives on Linux and `darwin` archives on macOS, with `x64` or `arm64` architecture tokens. A Linux target therefore means an Ubuntu-built, glibc-dependent payload, not verified compatibility with every Linux distribution. The requested release must contain the exact matching asset and its digest.
 

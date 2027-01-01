@@ -61,6 +61,7 @@
   title="Release notes and updates - OMG"
   description="Reviewed highlights from published OMG releases. See what changed, when it shipped, and where to read the complete notes."
   path="/updates/"
+  type="article"
   {structuredData}
   modifiedTime={latestRelease.date}
 />
@@ -76,8 +77,8 @@
     </nav>
   </header>
   <aside aria-label="Release compatibility">
-    The latest published release predates beta. Commands, flags, and on-disk formats can change.
-    Check the full notes before updating an environment you rely on.
+    OMG is in public beta (v0.2.x). Commands, flags, and on-disk formats can still evolve between
+    minor releases. Check the full notes before updating an environment you rely on.
   </aside>
   <section aria-label="Published releases">
     {#each RELEASE_NOTES as release, index (release.version)}

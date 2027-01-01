@@ -251,9 +251,13 @@ export default {
     const stream = env.ADVISORY_STREAM.getByName(streamName);
     let delivery = Promise.resolve();
     let lastGeneration = 0;
+    let totalCollectors = 0;
+    let failedCollectors = 0;
     async function publishAfter(collectors: readonly Promise<void>[]) {
+      totalCollectors += collectors.length;
       const results = await Promise.allSettled(collectors);
       const failures = results.filter(result => result.status === 'rejected').length;
+      failedCollectors += failures;
       if (failures) reportWarning('advisory_collectors_failed', failures);
       delivery = delivery
         .catch(() => undefined)
@@ -293,6 +297,9 @@ export default {
       const results = await Promise.allSettled(work);
       if (results.some(result => result.status === 'rejected'))
         throw new Error('Advisory publication failed');
+      if (totalCollectors > 0 && failedCollectors === totalCollectors) {
+        throw new Error(`All ${totalCollectors} advisory collectors failed`);
+      }
     } finally {
       await sql.end({ timeout: 1 });
     }

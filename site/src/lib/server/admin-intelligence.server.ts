@@ -15,6 +15,8 @@ const RESPONSE_LIMIT = 512 * 1024;
 const Count = Schema.Number.check(Schema.makeFilter(value => Number.isFinite(value) && value >= 0));
 const SignedNumber = Schema.Number.check(Schema.makeFilter(Number.isFinite));
 const Text = Schema.String.check(Schema.isMaxLength(256));
+const CampaignText = Schema.String.check(Schema.isMaxLength(512));
+const OptionalCampaignText = Schema.NullOr(CampaignText);
 const NonEmptyText = Text.check(Schema.isMinLength(1));
 const OptionalText = Schema.NullOr(Text);
 const PercentageText = Schema.String.check(Schema.isPattern(/^\d+(?:\.\d+)?%$/u));
@@ -78,7 +80,7 @@ const SiteAnalyticsSchema = Schema.Struct({
   ),
   top_pages: Schema.Array(Schema.Struct({ path: NonEmptyText, views: Count, visitors: Count })),
   top_referrers: Schema.Array(
-    Schema.Struct({ referrer_domain: OptionalText, visitors: Count, pageviews: Count })
+    Schema.Struct({ referrer_domain: OptionalCampaignText, visitors: Count, pageviews: Count })
   ),
   device_breakdown: Schema.Array(Schema.Struct({ device_type: OptionalText, visitors: Count })),
   browsers: Schema.Array(Schema.Struct({ browser: OptionalText, visitors: Count })),
@@ -88,9 +90,9 @@ const SiteAnalyticsSchema = Schema.Struct({
   ),
   campaigns: Schema.Array(
     Schema.Struct({
-      utm_source: OptionalText,
-      utm_medium: OptionalText,
-      utm_campaign: OptionalText,
+      utm_source: OptionalCampaignText,
+      utm_medium: OptionalCampaignText,
+      utm_campaign: OptionalCampaignText,
       visitors: Count,
       pageviews: Count,
     })

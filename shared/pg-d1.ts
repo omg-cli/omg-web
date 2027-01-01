@@ -11,10 +11,25 @@ import postgres, { type Sql as PgClient } from 'postgres';
 import * as Schema from 'effect/Schema';
 
 type SqlParam = string | number | null | Uint8Array;
-type UnsafeRunner = Pick<PgClient, 'unsafe'>;
 type PgScalar = string | number | boolean | null | Uint8Array;
 interface UnsafeRow {
   readonly [column: string]: PgScalar | undefined;
+}
+interface UnsafeQueryResult extends Iterable<unknown> {
+  readonly count?: number | null;
+}
+interface UnsafeValuesResult extends Iterable<unknown> {
+  readonly columns: ReadonlyArray<{ readonly name: string }>;
+}
+interface UnsafePendingQuery extends PromiseLike<UnsafeQueryResult> {
+  values(): PromiseLike<UnsafeValuesResult>;
+}
+interface UnsafeRunner {
+  unsafe(query: string, parameters?: SqlParam[]): UnsafePendingQuery;
+}
+export interface PgD1Client extends UnsafeRunner {
+  begin<T>(cb: (sql: UnsafeRunner) => Promise<T> | T): Promise<T>;
+  end(options?: { timeout?: number }): Promise<void>;
 }
 
 const isString = Schema.is(Schema.String);
@@ -48,6 +63,8 @@ const RE_UNIXEPOCH_SUBSEC = /unixepoch\s*\(\s*'subsec'\s*\)/iuy;
 const RE_UNIXEPOCH = /unixepoch\s*\(\s*\)/iuy;
 const RE_DATE_CALL = /date\s*\(/iuy;
 const RE_AS_REAL = /AS\s+REAL(?![A-Za-z0-9_$])/iuy;
+const RE_TYPEOF_JSON_NUMBER =
+  /typeof\s*\(\s*json_extract\s*\(\s*([A-Za-z_][A-Za-z0-9_.]*)\s*,\s*\?\s*\)\s*\)\s+IN\s*\(\s*'real'\s*,\s*'integer'\s*\)/iuy;
 const RE_ON_CONFLICT = /ON\s+CONFLICT(?![A-Za-z0-9_$])/iuy;
 const RE_RETURNING = /RETURNING(?![A-Za-z0-9_$])/iuy;
 
@@ -68,6 +85,28 @@ function finalizeStatement(
   return `${stmt.slice(0, insertAt)} ON CONFLICT DO NOTHING${stmt.slice(insertAt)}`;
 }
 
+const TRANSLATION_CACHE_MAX = 512;
+const TRANSLATION_CACHE_MAX_SQL_LENGTH = 8192;
+const translationCache = new Map<string, string>();
+
+function getCachedTranslation(input: string): string | undefined {
+  const cached = translationCache.get(input);
+  if (cached !== undefined) {
+    translationCache.delete(input);
+    translationCache.set(input, cached);
+  }
+  return cached;
+}
+
+function setCachedTranslation(input: string, translated: string): void {
+  if (input.length > TRANSLATION_CACHE_MAX_SQL_LENGTH) return;
+  if (translationCache.size >= TRANSLATION_CACHE_MAX) {
+    const oldest = translationCache.keys().next().value;
+    if (oldest !== undefined) translationCache.delete(oldest);
+  }
+  translationCache.set(input, translated);
+}
+
 /**
  * Translates the SQLite/D1 SQL syntax used by omg-web into PostgreSQL SQL
  * compatible with the sqlite_date/datetime/julianday/json_extract/strftime
@@ -84,6 +123,11 @@ export function translateD1SqlToPostgres(input: string, params: SqlParam[] = [])
           ? tableMatch[2].replaceAll("''", "'")
           : (tableMatch[3] ?? '');
     return { sql: postgresTableInfo, params: [table] };
+  }
+
+  const cached = getCachedTranslation(input);
+  if (cached !== undefined) {
+    return { sql: cached, params };
   }
 
   let paramIdx = 0;
@@ -239,6 +283,16 @@ export function translateD1SqlToPostgres(input: string, params: SqlParam[] = [])
         continue;
       }
 
+      const typeofJsonNumberMatch = matchSticky(RE_TYPEOF_JSON_NUMBER, input, i);
+      if (typeofJsonNumberMatch !== null) {
+        const col = typeofJsonNumberMatch[1] ?? '';
+        stmt += `jsonb_typeof((${col})::jsonb #> string_to_array(substr($${++paramIdx}, 3), '.')) = 'number'`;
+        lastCodeEnd = stmt.length;
+        stmtStarted = true;
+        i += typeofJsonNumberMatch[0].length;
+        continue;
+      }
+
       const realMatch = matchSticky(RE_AS_REAL, input, i);
       if (realMatch !== null) {
         stmt += 'AS DOUBLE PRECISION';
@@ -273,7 +327,162 @@ export function translateD1SqlToPostgres(input: string, params: SqlParam[] = [])
   }
 
   result += finalizeStatement(stmt, insertOrIgnore, hasOnConflict, lastCodeEnd, returningCodeEnd);
+  setCachedTranslation(input, result);
   return { sql: result, params };
+}
+
+const NON_READONLY_SQL_KEYWORDS = new Set([
+  'ALTER',
+  'BEGIN',
+  'CALL',
+  'CLUSTER',
+  'COMMENT',
+  'COMMIT',
+  'COPY',
+  'CREATE',
+  'DEALLOCATE',
+  'DELETE',
+  'DO',
+  'DROP',
+  'EXECUTE',
+  'GRANT',
+  'INSERT',
+  'INTO',
+  'LOCK',
+  'MERGE',
+  'PREPARE',
+  'REFRESH',
+  'REINDEX',
+  'RELEASE',
+  'REPLACE',
+  'RESET',
+  'REVOKE',
+  'ROLLBACK',
+  'SAVEPOINT',
+  'SET',
+  'TRUNCATE',
+  'UPDATE',
+  'VACUUM',
+]);
+
+/**
+ * Returns true when `sql` is a single read-only `SELECT` or `WITH ... SELECT`
+ * statement with no write, DDL, locking, or multi-statement clauses.
+ */
+export function isReadOnlySelectSql(sql: string): boolean {
+  let parenDepth = 0;
+  let firstKeyword: string | null = null;
+  let prevKeyword: string | null = null;
+  let hasTopLevelSelect = false;
+  let sawSemicolon = false;
+
+  for (let i = 0; i < sql.length;) {
+    const ch = sql[i] ?? '';
+
+    if (ch === "'" || ch === '"') {
+      if (sawSemicolon) return false;
+      let end = i + 1;
+      while (end < sql.length) {
+        if (sql[end] === ch) {
+          if (sql[end + 1] === ch) {
+            end += 2;
+            continue;
+          }
+          end += 1;
+          break;
+        }
+        end += 1;
+      }
+      i = end;
+      continue;
+    }
+
+    if (ch === '-' && sql[i + 1] === '-') {
+      const nl = sql.indexOf('\n', i + 2);
+      i = nl === -1 ? sql.length : nl + 1;
+      continue;
+    }
+
+    if (ch === '/' && sql[i + 1] === '*') {
+      let depth = 1;
+      let end = i + 2;
+      while (end < sql.length && depth > 0) {
+        if (sql[end] === '/' && sql[end + 1] === '*') {
+          depth += 1;
+          end += 2;
+        } else if (sql[end] === '*' && sql[end + 1] === '/') {
+          depth -= 1;
+          end += 2;
+        } else {
+          end += 1;
+        }
+      }
+      i = end;
+      continue;
+    }
+
+    if (/\s/u.test(ch)) {
+      i += 1;
+      continue;
+    }
+
+    if (sawSemicolon) return false;
+
+    if (ch === ';' && parenDepth === 0) {
+      sawSemicolon = true;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '(') {
+      parenDepth += 1;
+      i += 1;
+      continue;
+    }
+
+    if (ch === ')') {
+      if (parenDepth === 0) return false;
+      parenDepth -= 1;
+      i += 1;
+      continue;
+    }
+
+    if (ch === '$') {
+      if (sql[i + 1] === '$' || /^\$[A-Za-z_][A-Za-z0-9_]*\$/u.test(sql.slice(i))) {
+        return false;
+      }
+      i += 1;
+      continue;
+    }
+
+    if (/[A-Za-z_]/u.test(ch)) {
+      let end = i + 1;
+      while (end < sql.length && /[A-Za-z0-9_$]/u.test(sql[end] ?? '')) {
+        end += 1;
+      }
+      const word = sql.slice(i, end).toUpperCase();
+      if (firstKeyword === null) {
+        if (word !== 'SELECT' && word !== 'WITH') return false;
+        firstKeyword = word;
+        if (word === 'SELECT') hasTopLevelSelect = true;
+      } else {
+        if (NON_READONLY_SQL_KEYWORDS.has(word)) return false;
+        if (word === 'SHARE' && (prevKeyword === 'FOR' || prevKeyword === 'KEY')) {
+          return false;
+        }
+        if (parenDepth === 0 && word === 'SELECT') {
+          hasTopLevelSelect = true;
+        }
+      }
+      prevKeyword = word;
+      i = end;
+      continue;
+    }
+
+    i += 1;
+  }
+
+  return firstKeyword !== null && hasTopLevelSelect && parenDepth === 0;
 }
 
 function buildD1Meta(changes: number, rowsRead: number): D1Meta & Record<string, number | boolean> {
@@ -348,8 +557,7 @@ export function createPgD1(
   tags?: PgQueryTags,
   normalizeValue?: <Value>(value: Value, column: string) => Value | string
 ): PgD1Handle {
-  const commentSuffix = formatCommenterSuffix(tags);
-  const client = postgres(connectionString, {
+  const client: PgClient = postgres(connectionString, {
     max: 1,
     prepare: false,
     fetch_types: false,
@@ -374,6 +582,14 @@ export function createPgD1(
       },
     },
   });
+  return createPgD1FromClient(client, tags);
+}
+
+/**
+ * Wraps an existing PostgreSQL client in a D1Database-compatible adapter.
+ */
+export function createPgD1FromClient(client: PgD1Client, tags?: PgQueryTags): PgD1Handle {
+  const commentSuffix = formatCommenterSuffix(tags);
 
   const internals = new WeakMap<D1PreparedStatement, PreparedQuery>();
 
@@ -392,6 +608,15 @@ export function createPgD1(
       return options?.columnNames ? [result.columns.map(column => column.name), ...rows] : rows;
     }
 
+    async function executeResult<T = UnsafeRow>(): Promise<D1Result<T>> {
+      const { rows, changes } = await execQuery<T>(client, sql, params, commentSuffix);
+      return {
+        results: rows,
+        success: true,
+        meta: buildD1Meta(changes, rows.length),
+      };
+    }
+
     const stmt: D1PreparedStatement = {
       bind(...values: unknown[]): D1PreparedStatement {
         return makeStatement(sql, normalizeParams(values));
@@ -407,22 +632,8 @@ export function createPgD1(
         // SAFETY: Matches D1PreparedStatement.first<T>() contract returning the first row object.
         return row as T;
       },
-      async run<T = UnsafeRow>(): Promise<D1Result<T>> {
-        const { rows, changes } = await execQuery<T>(client, sql, params, commentSuffix);
-        return {
-          results: rows,
-          success: true,
-          meta: buildD1Meta(changes, rows.length),
-        };
-      },
-      async all<T = UnsafeRow>(): Promise<D1Result<T>> {
-        const { rows, changes } = await execQuery<T>(client, sql, params, commentSuffix);
-        return {
-          results: rows,
-          success: true,
-          meta: buildD1Meta(changes, rows.length),
-        };
-      },
+      run: executeResult,
+      all: executeResult,
       raw,
     };
     internals.set(stmt, { sql, params });
@@ -435,13 +646,36 @@ export function createPgD1(
     },
     async batch<T = unknown>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
       if (statements.length === 0) return [];
+      const prepared: PreparedQuery[] = [];
+      for (const s of statements) {
+        const internal = internals.get(s);
+        if (!internal) {
+          throw new Error('Invalid prepared statement passed to pg-d1 batch');
+        }
+        prepared.push(internal);
+      }
+
+      if (prepared.every(query => isReadOnlySelectSql(query.sql))) {
+        return Promise.all(
+          prepared.map(async internal => {
+            const { rows, changes } = await execQuery<T>(
+              client,
+              internal.sql,
+              internal.params,
+              commentSuffix
+            );
+            return {
+              results: rows,
+              success: true,
+              meta: buildD1Meta(changes, rows.length),
+            };
+          })
+        );
+      }
+
       const results: D1Result<T>[] = [];
       await client.begin(async tx => {
-        for (const s of statements) {
-          const internal = internals.get(s);
-          if (!internal) {
-            throw new Error('Invalid prepared statement passed to pg-d1 batch');
-          }
+        for (const internal of prepared) {
           const { rows, changes } = await execQuery<T>(
             tx,
             internal.sql,

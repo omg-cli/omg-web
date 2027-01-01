@@ -21,9 +21,19 @@ export async function requireAccountPageContext(
   }
   const identity = await loadAccountIdentity(event);
   if (identity === null) {
-    redirect(302, '/login/');
+    const next = `${event.url.pathname}${event.url.search}`;
+    redirect(302, `/login/?next=${encodeURIComponent(next)}`);
   }
-  return { env: event.platform.env, identity };
+  return {
+    env: event.platform.env,
+    identity: {
+      ...identity,
+      user: {
+        ...identity.user,
+        sessionId: identity.sessionToken,
+      },
+    },
+  };
 }
 
 /** Establish one private verified operator context before loading a capability. */

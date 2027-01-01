@@ -17,7 +17,7 @@
 
 <SeoHead
   title="Terms of Service - OMG Package Manager"
-  description="Terms covering the OMG Package Manager website, the omg command-line tool, and the hosted account services: acceptable use, accounts, billing, and liability."
+  description="Terms covering the OMG Package Manager website, the omg command-line tool, and the hosted account services: acceptable use, accounts, and liability."
   path="/terms/"
   {structuredData}
 />

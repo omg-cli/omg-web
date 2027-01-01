@@ -79,15 +79,15 @@ const tierPriceCaseSql = (): string =>
     .join(' ');
 
 /** SQL fragment pricing `l.tier` at its monthly USD list price (0 for unknown/free). */
-export const TIER_PRICE_CASE_SQL = `CASE l.tier ${tierPriceCaseSql()} ELSE 0 END`;
+const TIER_PRICE_CASE_SQL = `CASE l.tier ${tierPriceCaseSql()} ELSE 0 END`;
 
 /** License tiers an admin may assign via the user-update endpoint. */
 export const LICENSE_TIERS = ['free', 'pro', 'team', 'enterprise'] as const;
-export type LicenseTier = (typeof LICENSE_TIERS)[number];
+type LicenseTier = (typeof LICENSE_TIERS)[number];
 
 /** License statuses an admin may assign via the user-update endpoint. */
 export const LICENSE_STATUSES = ['active', 'cancelled', 'inactive'] as const;
-export type LicenseStatus = (typeof LICENSE_STATUSES)[number];
+type LicenseStatus = (typeof LICENSE_STATUSES)[number];
 
 /** Upper bound for the user-search term; longer inputs are rejected upstream. */
 export const MAX_SEARCH_LENGTH = 100;
@@ -163,7 +163,7 @@ export const isAdmin = (db: D1Database, customerId: string) =>
     Effect.mapError(error => new AdminStoreError('isAdmin', error))
   );
 
-export interface AdminAuditInput {
+interface AdminAuditInput {
   readonly action: string;
   readonly userId: string;
   readonly resourceType?: string;
@@ -343,7 +343,7 @@ export const loadDashboard = (db: D1Database) =>
     };
   });
 
-export interface ListUsersInput {
+interface ListUsersInput {
   readonly search: string;
   readonly limit: number;
   readonly offset: number;
@@ -468,15 +468,14 @@ export const loadUserDetail = (db: D1Database, userId: string) =>
     return { _tag: 'found', user, license, machines, usage } as const;
   });
 
-export interface UpdateUserInput {
+interface UpdateUserInput {
   readonly userId: string;
   readonly tier?: LicenseTier;
   readonly status?: LicenseStatus;
 }
 
 /** Outcome of an admin user update. */
-export type UpdateUserResult =
-  { readonly _tag: 'updated' } | { readonly _tag: 'customer-not-found' };
+type UpdateUserResult = { readonly _tag: 'updated' } | { readonly _tag: 'customer-not-found' };
 
 /**
  * Apply the supplied license changes for a customer.
@@ -591,7 +590,7 @@ export const loadAnalytics = (db: D1Database) =>
         "WITH activity AS (SELECT l.customer_id, COALESCE((SELECT SUM(commands_run) FROM usage_daily WHERE license_id = l.id AND date >= date('now', '-3 days')), 0) as cmds_3d, COALESCE((SELECT SUM(commands_run) FROM usage_daily WHERE license_id = l.id AND date >= date('now', '-10 days') AND date < date('now', '-3 days')), 0) as cmds_prev_7d, (SELECT MAX(date) FROM usage_daily WHERE license_id = l.id) as last_activity FROM licenses l WHERE l.status = 'active') SELECT COUNT(*) as at_risk_users FROM activity WHERE (cmds_prev_7d > 10 AND (cmds_3d / 3.0) / (cmds_prev_7d / 7.0 + 0.001) < 0.2) OR last_activity < date('now', '-7 days')"
       ),
       db.prepare(
-        "SELECT CASE WHEN (SELECT COUNT(*) FROM customers WHERE created_at >= datetime('now', '-90 days')) = 0 THEN 0 ELSE CAST((SELECT COUNT(DISTINCT u.license_id) FROM usage_daily u WHERE u.date >= date('now', '-7 days')) * 100.0 / (SELECT COUNT(*) FROM customers WHERE created_at >= datetime('now', '-90 days')) AS INTEGER) END as rate"
+        "SELECT CASE WHEN (SELECT COUNT(*) FROM customers WHERE created_at >= datetime('now', '-90 days')) = 0 THEN 0 ELSE CAST((SELECT COUNT(DISTINCT c.id) FROM usage_daily u JOIN licenses l ON u.license_id = l.id JOIN customers c ON l.customer_id = c.id WHERE u.date >= date('now', '-7 days') AND c.created_at >= datetime('now', '-90 days')) * 100.0 / (SELECT COUNT(*) FROM customers WHERE created_at >= datetime('now', '-90 days')) AS INTEGER) END as rate"
       ),
       db.prepare(
         "SELECT COALESCE(AVG(duration_ms), 0) as avg_ms, COALESCE(MIN(duration_ms), 0) as min_ms, COALESCE(MAX(duration_ms), 0) as max_ms, COUNT(*) as count FROM analytics_events WHERE event_type = 'performance' AND created_at >= datetime('now', '-7 days')"
@@ -692,11 +691,16 @@ export const listCohorts = (db: D1Database) =>
     SELECT id as customer_id, strftime('%Y-%m', created_at) as cohort_month FROM customers WHERE created_at >= datetime('now', '-13 months')
   ), activity_months AS (
     SELECT l.customer_id, strftime('%Y-%m', u.date) as active_month FROM usage_daily u JOIN licenses l ON u.license_id = l.id GROUP BY 1, 2
+  ), cohort_activity AS (
+    SELECT c.cohort_month,
+      (CAST(substr(a.active_month, 1, 4) AS INTEGER) - CAST(substr(c.cohort_month, 1, 4) AS INTEGER)) * 12
+        + (CAST(substr(a.active_month, 6, 2) AS INTEGER) - CAST(substr(c.cohort_month, 6, 2) AS INTEGER)) as month_index,
+      a.customer_id
+    FROM user_cohorts c LEFT JOIN activity_months a ON c.customer_id = a.customer_id
+    WHERE a.active_month IS NOT NULL
   )
-  SELECT c.cohort_month,
-    CAST((julianday(a.active_month || '-01') - julianday(c.cohort_month || '-01')) / 30.44 AS INTEGER) as month_index,
-    COUNT(DISTINCT a.customer_id) as active_users
-  FROM user_cohorts c LEFT JOIN activity_months a ON c.customer_id = a.customer_id
+  SELECT cohort_month, month_index, COUNT(DISTINCT customer_id) as active_users
+  FROM cohort_activity
   WHERE month_index >= 0 AND month_index < 12 GROUP BY 1, 2 ORDER BY 1 DESC, 2 ASC`
   );
 

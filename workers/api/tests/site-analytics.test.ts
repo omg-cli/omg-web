@@ -9,7 +9,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { env } from 'cloudflare:test';
 import { fetchWorker } from './test-utils';
 import { cleanupAnalyticsRetention } from '../src/handlers/docs-analytics';
-import { handleGetAnalyticsOverview } from '../src/handlers/site-analytics';
+import { handleGetAnalyticsOverview, resetDailySaltCache } from '../src/handlers/site-analytics';
 import type { TrackingBatch } from '../src/contracts/http-bodies';
 
 type TrackingEvent = TrackingBatch['events'][number];
@@ -429,5 +429,26 @@ describe('POST /api/site/analytics/track', () => {
   it('rejects malformed JSON bodies', async () => {
     const response = await trackRaw('{not-json');
     expect(response.status).toBe(400);
+  });
+
+  it('caches the daily UTC salt in isolate memory across ingestion calls', async () => {
+    resetDailySaltCache();
+    const originalPrepare = env.DB.prepare;
+    let saltQueries = 0;
+    env.DB.prepare = function (sql: string) {
+      if (sql.includes('analytics_salts')) {
+        saltQueries += 1;
+      }
+      return originalPrepare.call(env.DB, sql);
+    };
+    try {
+      expect((await track({ events: [event()] })).status).toBe(200);
+      expect(saltQueries).toBe(2);
+
+      expect((await track({ events: [event()] })).status).toBe(200);
+      expect(saltQueries).toBe(2);
+    } finally {
+      env.DB.prepare = originalPrepare;
+    }
   });
 });

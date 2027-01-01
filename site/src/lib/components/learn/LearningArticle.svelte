@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { serializeJsonLd, SITE_ORIGIN } from '../../../../../shared/public-site';
   import {
     LEARNING_CATEGORIES,
@@ -8,7 +7,6 @@
     type LearningPageMeta,
   } from '../../learn/catalog';
   import type { LearningContent } from '../../learn/page';
-  import { LatestReleaseView } from '../../latest-release.svelte';
   import DocsBlocks from '../docs/DocsBlocks.svelte';
   import SeoHead from '../SeoHead.svelte';
   import DocsReader from '../docs/DocsReader.svelte';
@@ -16,12 +14,6 @@
   import DocActions from '../docs/DocActions.svelte';
 
   let { meta, content }: { meta: LearningPageMeta; content: LearningContent } = $props();
-  const latestRelease = new LatestReleaseView();
-
-  onMount(() => {
-    if (meta.slug !== 'omg-vs-mise') return;
-    latestRelease.load();
-  });
   const path = $derived(learningHref(meta));
   const section = $derived(LEARNING_CATEGORIES[meta.category]);
   const related = $derived(
@@ -80,9 +72,11 @@
   <div class="learning-article" data-doc-content>
     <div class="doc-main">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="/">Home</a><span aria-hidden="true">/</span><a href={`/${meta.category}/`}
-          >{section.title}</a
-        >
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li><a href={`/${meta.category}/`}>{section.title}</a></li>
+          <li><span aria-current="page">{meta.navLabel ?? meta.title}</span></li>
+        </ol>
       </nav>
       <header>
         <h1>{meta.title}</h1>
@@ -93,12 +87,6 @@
           <span>updated <time datetime={meta.modified}>{meta.modified}</time></span>
         </p>
         <DocActions markdownHref={`/markdown/${meta.category}/${meta.slug}/`} />
-        {#if meta.slug === 'omg-vs-mise' && latestRelease.version}
-          <p class="byline">
-            Current download: {latestRelease.version} ·
-            <a href="https://releases.omg.latham.cloud/latest-version">Cloudflare release marker</a>
-          </p>
-        {/if}
       </header>
       <div class="inline-outline">
         <DocsOutline
@@ -115,10 +103,7 @@
         {/each}
         <section id="sources">
           <h2>Sources and verification</h2>
-          <p>
-            Commands and behavior are based on the references below; examples are source-reviewed
-            rather than executed on every host.
-          </p>
+          <p>Commands and behavior are based on the references below.</p>
           <ul>
             {#each content.sources as source (source.href)}<li>
                 <a href={source.href}>{source.title}</a>
@@ -175,31 +160,49 @@
       top: 2rem;
     }
   }
-  .breadcrumbs {
+  .breadcrumbs ol {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
     color: var(--ink-muted);
+    font-family: var(--font-mono);
     font-size: 0.75rem;
   }
+  .breadcrumbs li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .breadcrumbs li + li::before {
+    content: '/';
+    color: var(--rule-strong);
+  }
   .breadcrumbs a {
+    color: var(--ink-muted);
     text-decoration: none;
+  }
+  .breadcrumbs [aria-current='page'] {
+    color: var(--ink);
   }
   .breadcrumbs a:hover,
   a:hover {
     color: var(--signal);
   }
   header {
-    padding-block: 1.5rem 1.75rem;
+    padding: 1.5rem 0 1.25rem;
+    border-bottom: 1px solid var(--rule);
   }
   h1 {
-    max-width: 24ch;
     margin: 0;
     font-size: var(--page-title);
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.035em;
+    text-wrap: balance;
     overflow-wrap: break-word;
   }
   .summary {
@@ -208,10 +211,12 @@
     color: var(--ink-body);
     font-size: 1.0625rem;
     line-height: 1.65;
+    overflow-wrap: break-word;
   }
   .byline {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.45rem;
     margin: 0 0 0.75rem;
     color: var(--ink-muted);
@@ -221,6 +226,7 @@
   }
   article {
     min-width: 0;
+    margin-top: 2rem;
     line-height: 1.75;
   }
   section {

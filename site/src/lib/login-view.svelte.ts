@@ -11,7 +11,12 @@ export class LoginView {
   email = $state('');
   password = $state('');
   error = $state('');
-  pending = $state(false);
+  githubPending = $state(false);
+  emailPending = $state(false);
+
+  get pending(): boolean {
+    return this.githubPending || this.emailPending;
+  }
 
   async submit(event: SubmitEvent): Promise<void> {
     event.preventDefault();
@@ -21,25 +26,25 @@ export class LoginView {
       this.error = problem;
       return;
     }
-    this.pending = true;
+    this.emailPending = true;
     this.error = '';
     try {
       const result = await signIn.email({ email: this.email, password: this.password });
       if (result.error) {
         this.error = result.error.message ?? 'Login failed';
+        this.emailPending = false;
         return;
       }
       window.location.assign(this.destination());
     } catch {
       this.error = 'An unexpected error occurred';
-    } finally {
-      this.pending = false;
+      this.emailPending = false;
     }
   }
 
   async github(): Promise<void> {
     if (this.pending) return;
-    this.pending = true;
+    this.githubPending = true;
     this.error = '';
     this.error = await githubSignInError(
       this.destination,
@@ -47,7 +52,7 @@ export class LoginView {
       this.socialSignIn
     );
     if (this.error !== '') {
-      this.pending = false;
+      this.githubPending = false;
     }
   }
 }

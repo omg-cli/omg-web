@@ -25,14 +25,20 @@ function text(node: Nodes): string {
 /** The compiler, table of contents, and search share one heading/duplicate policy. */
 export function assignHeadingIds(tree: Root): DocumentationHeading[] {
   const headings: DocumentationHeading[] = [];
+  const emitted = new Set<string>();
   const used = new Map<string, number>();
   for (const node of tree.children) {
     if (node.type !== 'heading') continue;
     const title = text(node);
     const base = headingId(title);
-    const count = used.get(base) ?? 0;
+    let count = used.get(base) ?? 0;
+    let id = count === 0 ? base : `${base}-${count}`;
+    while (emitted.has(id)) {
+      count += 1;
+      id = `${base}-${count}`;
+    }
     used.set(base, count + 1);
-    const id = count === 0 ? base : `${base}-${count}`;
+    emitted.add(id);
     node.data = { ...node.data, hProperties: { id } };
     if (node.depth === 2 || node.depth === 3) {
       headings.push({ id, title, depth: node.depth });

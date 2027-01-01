@@ -2,6 +2,7 @@ import { Schema } from 'effect';
 import type postgres from 'postgres';
 import { cveId } from './advisories.ts';
 import { discardResponseBody, readLimitedText } from './sources.ts';
+import type { VendorSignalInput } from './vendor-signals.ts';
 
 const ncscNlProvider = 'NCSC-NL CSAF';
 const ncscNlSite = 'https://advisories.ncsc.nl/';
@@ -42,13 +43,7 @@ interface NcscChange {
   modified: string;
 }
 
-interface NcscSignal {
-  cve_id: string;
-  advisory_url: string;
-  published: string;
-  modified: string;
-  exploited: boolean;
-}
+type NcscSignal = VendorSignalInput;
 
 function isoTime(value: string) {
   const millis = Date.parse(Schema.decodeUnknownSync(utc)(value));
@@ -96,7 +91,9 @@ export function parseNcscAdvisory(rawJson: string, change: NcscChange): NcscSign
       threat =>
         threat.category === 'exploit_status' &&
         /\b(?:active|exploited|in the wild)\b/iu.test(threat.details) &&
-        !/\b(?:not exploited|no known exploit|unexploited)\b/iu.test(threat.details)
+        !/\b(?:not(?:\s+actively|\s+known\s+to\s+be)?\s+exploited|no\s+(?:known|evidence\s+of)\s+exploit(?:ation|s)?|unexploited)\b/iu.test(
+          threat.details
+        )
     );
     const existing = signals.get(cve);
     signals.set(cve, {
@@ -170,6 +167,7 @@ export async function collectNcscNl(sql: postgres.Sql): Promise<void> {
   try {
     const manifest = await fetchManifest(before?.etag ?? null);
     const signals: NcscSignal[] = [];
+    let allChangesProcessed = true;
     if (manifest.changes?.length) {
       const selected = manifest.changes.slice(0, batchSize);
       const fetched = await Promise.allSettled(selected.map(change => readAdvisory(change)));
@@ -179,7 +177,11 @@ export async function collectNcscNl(sql: postgres.Sql): Promise<void> {
       if (fetched.every(result => result.status === 'rejected')) {
         throw new Error('All NCSC-NL CSAF advisory fetches failed');
       }
+      allChangesProcessed =
+        manifest.changes.length <= batchSize &&
+        fetched.every(result => result.status === 'fulfilled');
     }
+    const nextEtag = allChangesProcessed ? manifest.etag : (before?.etag ?? null);
     await sql.begin(async transaction => {
       await transaction`SET LOCAL statement_timeout = '8s'`;
       const [lock] = await transaction<{ locked: boolean }[]>`
@@ -217,7 +219,7 @@ export async function collectNcscNl(sql: postgres.Sql): Promise<void> {
       await transaction`
         INSERT INTO public.cve_vendor_signal_source AS existing (
           provider, etag, checked_at, successful_at, complete
-        ) VALUES (${ncscNlProvider}, ${manifest.etag}, ${now}::timestamptz, ${now}::timestamptz, TRUE)
+        ) VALUES (${ncscNlProvider}, ${nextEtag}, ${now}::timestamptz, ${now}::timestamptz, ${allChangesProcessed})
         ON CONFLICT (provider) DO UPDATE SET
           etag = excluded.etag,
           checked_at = excluded.checked_at,

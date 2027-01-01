@@ -11,7 +11,7 @@ import {
   layoutShiftDelta,
   navigationTtfbMs,
 } from './site-performance-entry';
-const ANALYTICS_ENDPOINT = '/api/analytics/site/';
+const ANALYTICS_ENDPOINT = '/api/analytics/site';
 const BATCH_INTERVAL_MS = 3000;
 const MAX_BATCH_SIZE = 20;
 const MAX_RETRY_QUEUE_SIZE = 50;
@@ -61,17 +61,6 @@ interface AnalyticsEvent {
 interface AnalyticsBatch {
   readonly payload: string;
   readonly events: ReadonlyArray<AnalyticsEvent>;
-}
-
-class AnalyticsBatchUnavailable extends Error {
-  readonly _tag = 'AnalyticsBatchUnavailable';
-
-  constructor(
-    readonly status: number | undefined,
-    override readonly cause?: unknown
-  ) {
-    super('Analytics batch unavailable');
-  }
 }
 
 /** Browser performance metrics accepted by the analytics reporting boundary. */
@@ -244,43 +233,56 @@ function flushEvents(): void {
     return;
   }
 
-  const events = [...eventQueue];
-  eventQueue = [];
-  Effect.runFork(
-    sendAnalyticsBatch({
-      payload: JSON.stringify({ events }),
-      events,
-    })
-  );
+  const events = eventQueue.slice(0, MAX_RETRY_QUEUE_SIZE);
+  eventQueue = eventQueue.slice(events.length);
+  void sendAnalyticsBatch({
+    payload: JSON.stringify({ events }),
+    events,
+  });
+  if (eventQueue.length > 0) {
+    scheduleFlush();
+  }
 }
 
 function restoreAnalyticsBatch(events: ReadonlyArray<AnalyticsEvent>): void {
   eventQueue = [...events, ...eventQueue].slice(0, MAX_RETRY_QUEUE_SIZE);
 }
 
+class AnalyticsDeliveryError {
+  readonly _tag = 'AnalyticsDeliveryError';
+  constructor(readonly cause?: unknown) {}
+}
+
 /** Send one queued batch, restoring it if the network boundary rejects it. */
-function sendAnalyticsBatch(batch: AnalyticsBatch): Effect.Effect<void> {
-  return Effect.tryPromise({
-    try: () =>
-      fetch(ANALYTICS_ENDPOINT, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: batch.payload,
-        credentials: 'same-origin',
-        keepalive: true,
-      }),
-    catch: cause => new AnalyticsBatchUnavailable(undefined, cause),
-  }).pipe(
-    Effect.flatMap(response =>
-      response.ok
-        ? Effect.void
-        : Effect.fail(new AnalyticsBatchUnavailable(response.status, undefined))
-    ),
-    Effect.catch(error =>
-      Effect.sync(() => {
-        if (error.status === undefined || error.status === 429 || error.status >= 500) {
+function sendAnalyticsBatchEffect(
+  batch: AnalyticsBatch
+): Effect.Effect<void, AnalyticsDeliveryError> {
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () =>
+        fetch(ANALYTICS_ENDPOINT, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: batch.payload,
+          credentials: 'same-origin',
+          keepalive: true,
+        }),
+      catch: cause => new AnalyticsDeliveryError(cause),
+    });
+    if (!response.ok && (response.status === 429 || response.status >= 500)) {
+      return yield* Effect.fail(new AnalyticsDeliveryError(response.status));
+    }
+  });
+}
+
+function sendAnalyticsBatch(batch: AnalyticsBatch): Promise<void> {
+  return Effect.runPromise(
+    sendAnalyticsBatchEffect(batch).pipe(
+      Effect.match({
+        onFailure: () => {
           restoreAnalyticsBatch(batch.events);
-        }
+        },
+        onSuccess: () => undefined,
       })
     )
   );
@@ -528,11 +530,27 @@ function observeFirstInputDelay(metrics: WebVitalsMetrics): void {
 
 function observeLayoutShift(metrics: WebVitalsMetrics): void {
   try {
+    let sessionValue = 0;
+    let sessionStart = 0;
+    let lastShiftTime = 0;
     const observer = new PerformanceObserver(list => {
       for (const entry of list.getEntries()) {
         const delta = layoutShiftDelta(entry);
-        if (delta !== undefined) {
-          clsValue += delta;
+        if (delta === undefined) continue;
+        const startTime = entry.startTime;
+        if (
+          sessionValue > 0 &&
+          startTime - lastShiftTime <= 1000 &&
+          startTime - sessionStart <= 5000
+        ) {
+          sessionValue += delta;
+        } else {
+          sessionValue = delta;
+          sessionStart = startTime;
+        }
+        lastShiftTime = startTime;
+        if (sessionValue > clsValue) {
+          clsValue = sessionValue;
         }
       }
       metrics.cls = clsValue;
@@ -575,8 +593,8 @@ function runPageExitCallbacks(): void {
 
 /**
  * Register work to run when the page session may be ending. All page-exit
- * consumers share one set of listeners (visibilitychange-hidden, pagehide,
- * beforeunload) instead of each subsystem attaching its own.
+ * consumers share one set of listeners (visibilitychange-hidden, pagehide)
+ * instead of each subsystem attaching its own.
  */
 function onPageExit(callback: PageExitCallback): void {
   if (!('window' in globalThis)) {
@@ -593,7 +611,6 @@ function onPageExit(callback: PageExitCallback): void {
     }
   });
   window.addEventListener('pagehide', runPageExitCallbacks);
-  window.addEventListener('beforeunload', runPageExitCallbacks);
 }
 
 /** Initialize delegated CTA click tracking. */

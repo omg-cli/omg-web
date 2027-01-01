@@ -19,9 +19,11 @@ const htmlResponse = () =>
 const EDGE_CACHE_POLICY =
   'public, max-age=0, must-revalidate, s-maxage=600, stale-while-revalidate=86400';
 
+import installerDigests from '../../../../tools/installer-digest.json';
+
 describe('public file endpoints', () => {
   it.each([
-    ['install.sh', 'e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd'],
+    ['install.sh', installerDigests['install.sh']],
     ['install.ps1', 'cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462'],
     [
       '.well-known/omg-license-ed25519-v1.pem',
@@ -50,19 +52,28 @@ describe('public file endpoints', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(response.headers.get('cache-control')).toBe('public, max-age=86400, s-maxage=604800');
-    await expect(response.text()).resolves.toBe(`# OMG Package Manager - robots.txt
-# https://getomg.dev
-# Content signals follow the Cloudflare robots.txt convention: search access is
-# allowed while model training on this documentation is not.
-
-User-agent: *
-Content-Signal: search=yes, ai-train=no
-Disallow: /api/
-Disallow: /dashboard/
-Disallow: /admin/
-
-Sitemap: https://getomg.dev/sitemap.xml
-`);
+    const body = await response.text();
+    expect(body).toContain('# llms.txt: https://getomg.dev/llms.txt');
+    expect(body).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=yes');
+    expect(body).toContain('Sitemap: https://getomg.dev/sitemap.xml');
+    for (const privatePath of ['/admin/', '/dashboard/', '/api/', '/login/', '/signup/']) {
+      expect(body).toContain(`Disallow: ${privatePath}`);
+    }
+    for (const crawler of [
+      'OAI-SearchBot',
+      'ChatGPT-User',
+      'PerplexityBot',
+      'Perplexity-User',
+      'ClaudeBot',
+      'Claude-User',
+      'Claude-SearchBot',
+      'Google-Extended',
+      'Applebot-Extended',
+    ]) {
+      expect(body).toContain(
+        `User-agent: ${crawler}\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /api/\nDisallow: /login/\nDisallow: /signup/`
+      );
+    }
   });
 
   it('publishes the canonical public pages and every curated docs topic', async () => {

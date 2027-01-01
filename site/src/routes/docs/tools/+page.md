@@ -4,12 +4,12 @@ description: Find registered CLI tools, install through their selected package m
 navLabel: Development tools
 section: Guides
 order: 90
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/cli.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - src/cli/tool.rs
   - src/cli/args.rs
@@ -29,7 +29,9 @@ omg tool registry
 
 Search and registry list built-in names, package managers, and descriptions without querying remote registries.
 
-Registry entries can select system packages, npm, Cargo, pip, or Go. Source labels such as `pacman:ripgrep` delegate to the system-package install path, which uses the build's selected backend and that backend's package names. A package mapping is not guaranteed on every distribution.
+Registry entries can select system packages, npm, Cargo, pip, Go, or RubyGems. Source labels such as `pacman:ripgrep` delegate to the system-package install path, which uses the build's selected backend and that backend's package names. A package mapping is not guaranteed on every distribution.
+
+You can also install a pinned RubyGems tool directly with `gem:<name>@<version>` (for example, `omg tool install gem:rubocop@1.73.0`). Pinned RubyGems installs run live version admission (`/v2/packages/assess/local`) before execution.
 
 For example, `prettier` selects npm, while `cargo-watch` selects Cargo. Check the registry entry rather than assuming a familiar tool always uses its language package manager.
 
@@ -74,6 +76,7 @@ The defaults differ by manager:
 | Cargo          | Isolated Cargo configuration and `cargo install --locked`                                                 |
 | pip            | A dedicated virtual environment, public PyPI, and wheels only                                             |
 | Go             | Public proxy and checksum database, CGO disabled, and local toolchain only                                |
+| RubyGems       | Pinned `gem:<name>@<version>` installs screened through live version admission before execution           |
 | System package | Delegates to the selected package backend and its policy path                                             |
 
 Cargo builds can execute crate build scripts, and installed tools run with your user account's permissions once invoked.

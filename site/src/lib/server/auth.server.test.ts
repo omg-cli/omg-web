@@ -103,7 +103,7 @@ describe('getRequestSession', () => {
 });
 
 describe('auth entry navigation', () => {
-  it('keeps the invitation return path same-origin and dashboard-scoped', () => {
+  it('keeps return paths same-origin and dashboard- or admin-scoped', () => {
     expect(
       authEntryDestination(
         new URL(
@@ -112,10 +112,18 @@ describe('auth entry navigation', () => {
       )
     ).toBe('/dashboard/organization/invitations/accept/');
     expect(
+      authEntryDestination(
+        new URL('https://shadow.example/login/?next=%2Fadmin%2Fcustomers%2F%3Fpage%3D2')
+      )
+    ).toBe('/admin/customers/?page=2');
+    expect(
       authEntryDestination(new URL('https://shadow.example/login/?next=https%3A%2F%2Fevil.example'))
     ).toBe('/dashboard/');
     expect(
       authEntryDestination(new URL('https://shadow.example/login/?next=%2F%2Fevil.example'))
+    ).toBe('/dashboard/');
+    expect(
+      authEntryDestination(new URL('https://shadow.example/login/?next=%2Fadmin%2F%5Cevil'))
     ).toBe('/dashboard/');
   });
 
@@ -184,5 +192,50 @@ describe('enforceAuthMutationRateLimit', () => {
 
     expect(response?.status).toBe(503);
     expect(response?.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('throttles GET /api/auth/callback/github', async () => {
+    const limit = vi.fn(async () => ({ success: false }));
+    const callbackRequest = new Request(
+      'https://shadow.example/api/auth/callback/github?code=abc&state=xyz',
+      {
+        method: 'GET',
+        headers: { 'CF-Connecting-IP': '192.0.2.10' },
+      }
+    );
+
+    const response = await enforceAuthMutationRateLimit(callbackRequest, { limit });
+
+    expect(response?.status).toBe(429);
+    expect(limit).toHaveBeenCalledExactlyOnceWith({ key: '192.0.2.10' });
+  });
+
+  it('enforces a hashed per-email bucket on POST /api/auth/sign-in/email without consuming the body', async () => {
+    const keys: Array<string> = [];
+    const limit = vi.fn(async ({ key }: { key: string }) => {
+      keys.push(key);
+      return { success: !key.startsWith('sign-in:email:') };
+    });
+    const signInRequest = new Request(AUTH_URL, {
+      method: 'POST',
+      headers: {
+        'CF-Connecting-IP': '192.0.2.11',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email: '  Ada@Example.com ', password: 'secret' }),
+    });
+
+    const response = await enforceAuthMutationRateLimit(signInRequest, { limit });
+
+    expect(response?.status).toBe(429);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe('192.0.2.11');
+    expect(keys[1]).toMatch(/^sign-in:email:[0-9a-f]{64}$/);
+    expect(keys[1]).not.toContain('@');
+    // Original request body must remain readable for Better Auth.
+    expect(await signInRequest.json()).toEqual({
+      email: '  Ada@Example.com ',
+      password: 'secret',
+    });
   });
 });

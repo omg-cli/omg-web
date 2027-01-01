@@ -24,11 +24,13 @@
     }
   }
 
-  const links = [
+  const links: ReadonlyArray<{ href: string; label: string; external?: boolean }> = [
     { href: '/runtimes/', label: 'Runtimes' },
     { href: '/guides/', label: 'Guides' },
+    { href: '/compare/', label: 'Comparisons' },
     { href: '/docs/', label: 'Docs' },
-    { href: SECURITY_ORIGIN, label: 'Security' },
+    { href: '/updates/', label: 'Updates' },
+    { href: SECURITY_ORIGIN, label: 'Security', external: true },
   ];
 </script>
 
@@ -46,15 +48,20 @@
           <li>
             <a
               href={link.href}
-              aria-current={link.href.startsWith('/') && page.url.pathname.startsWith(link.href)
+              rel={link.external ? 'noopener noreferrer' : undefined}
+              aria-current={!link.external && page.url.pathname.startsWith(link.href)
                 ? 'page'
-                : undefined}>{link.label}</a
+                : undefined}
             >
+              {link.label}{#if link.external}<span class="ext-mark" aria-hidden="true">↗</span><span
+                  class="sr-only"> (external site)</span
+                >{/if}
+            </a>
           </li>
         {/each}
         <li>
           <a href="https://github.com/omg-cli/omg/" target="_blank" rel="noopener noreferrer">
-            GitHub
+            GitHub<span class="sr-only"> (opens in new tab)</span>
           </a>
         </li>
       </ul>
@@ -67,30 +74,40 @@
           <li>
             <a
               href={link.href}
-              aria-current={link.href.startsWith('/') && page.url.pathname.startsWith(link.href)
+              rel={link.external ? 'noopener noreferrer' : undefined}
+              aria-current={!link.external && page.url.pathname.startsWith(link.href)
                 ? 'page'
                 : undefined}
-              onclick={closeMenu}>{link.label}</a
+              onclick={closeMenu}
             >
+              {link.label}{#if link.external}<span class="ext-mark" aria-hidden="true">↗</span><span
+                  class="sr-only"> (external site)</span
+                >{/if}
+            </a>
           </li>
         {/each}
-        <li><a href="/compare/" onclick={closeMenu}>Comparisons</a></li>
         <li><a href="/dashboard/" onclick={closeMenu}>Account</a></li>
         <li>
           <a
             href="https://github.com/omg-cli/omg/"
             target="_blank"
             rel="noopener noreferrer"
-            onclick={closeMenu}>GitHub</a
+            onclick={closeMenu}
           >
+            GitHub<span class="sr-only"> (opens in new tab)</span>
+          </a>
         </li>
         <li class="mobile-theme"><ThemeToggle showLabel /></li>
       </ul>
     </details>
 
     <div class="account-actions">
-      <div class="desktop-theme"><ThemeToggle /></div>
-      <a class="account-link" href="/dashboard/">Account</a>
+      <div class="desktop-theme"><ThemeToggle showLabel /></div>
+      <a
+        class="account-link"
+        href="/dashboard/"
+        aria-current={page.url.pathname.startsWith('/dashboard') ? 'page' : undefined}>Account</a
+      >
       <a class="primary-action" href="/#install">Install OMG <Icon name="down" size={15} /></a>
     </div>
   </nav>
@@ -98,9 +115,13 @@
 
 <style>
   .site-header {
-    position: relative;
-    z-index: 20;
-    background: var(--paper);
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    border-bottom: 1px solid var(--rule);
+    background: color-mix(in oklab, var(--paper) 90%, transparent);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
   .header-shell {
     display: grid;
@@ -109,7 +130,7 @@
     width: var(--site-width);
     min-height: 4.5rem;
     margin: 0 auto;
-    gap: 2.5rem;
+    gap: 1.5rem;
   }
   .brand,
   .primary-links a,
@@ -131,61 +152,93 @@
     display: flex;
     height: 100%;
     align-items: center;
-    gap: 1.5rem;
+    gap: 1.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .primary-links a,
-  .account-link {
-    color: var(--ink-muted);
-    font-size: 0.8125rem;
-    font-weight: 500;
+  .primary-links a {
+    gap: 0.2rem;
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 540;
+    white-space: nowrap;
     transition: color 0.14s ease;
   }
+  .ext-mark {
+    color: var(--ink-muted);
+    font-size: 0.8em;
+    line-height: 1;
+  }
   .primary-links a:hover,
-  .account-link:hover,
   .primary-links a[aria-current='page'] {
+    color: var(--signal);
+  }
+  .primary-links a:hover .ext-mark {
     color: var(--signal);
   }
   .primary-links a[aria-current],
   .mobile-menu a[aria-current] {
     text-decoration: underline;
-    text-underline-offset: 0.45em;
+    text-underline-offset: 0.4em;
   }
   .account-actions {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.6rem;
+  }
+  .account-link {
+    justify-content: center;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid var(--control-border, var(--rule-strong));
+    border-radius: var(--radius-control, 6px);
+    color: var(--ink);
+    font-size: 0.875rem;
+    font-weight: 580;
+    white-space: nowrap;
+    transition:
+      border-color 0.14s ease,
+      background-color 0.14s ease,
+      color 0.14s ease;
+  }
+  .account-link:hover,
+  .account-link[aria-current='page'] {
+    border-color: var(--signal);
+    background: var(--paper-raised);
+    color: var(--ink);
   }
   .primary-action {
-    gap: 0.75rem;
+    gap: 0.5rem;
     justify-content: center;
-    padding: 0.65rem 1rem;
-    border: 1px solid var(--rule-strong);
-    border-radius: 6px;
-    color: var(--ink);
-    font-size: 0.75rem;
-    font-weight: 600;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--signal);
+    border-radius: var(--radius-control, 6px);
+    background: var(--signal);
+    color: var(--signal-ink);
+    font-size: 0.875rem;
+    font-weight: 640;
+    white-space: nowrap;
     transition:
       border-color 0.14s ease,
       background-color 0.14s ease,
       color 0.14s ease;
   }
   .primary-action:hover {
-    border-color: var(--signal);
-    background: var(--signal);
+    border-color: var(--signal-hover);
+    background: var(--signal-hover);
     color: var(--signal-ink);
   }
   .mobile-menu {
     display: none;
     align-self: center;
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
   }
   .mobile-menu summary {
     white-space: nowrap;
     min-height: 2.75rem;
-    padding: 0.75rem 0.25rem;
+    padding: 0.65rem 0.5rem;
+    color: var(--ink);
+    font-weight: 560;
     cursor: pointer;
   }
   .mobile-menu summary:hover {
@@ -195,17 +248,19 @@
     position: absolute;
     inset: 100% 0 auto;
     margin: 0;
-    padding: 1rem;
+    padding: 0.85rem 1rem 1rem;
     list-style: none;
     border-bottom: 1px solid var(--rule);
-    background: var(--paper);
-    box-shadow: 0 12px 20px rgb(0 0 0 / 0.08);
+    background: var(--panel, var(--paper));
+    box-shadow: 0 14px 28px rgb(0 0 0 / 0.22);
   }
   .mobile-menu a {
-    display: block;
-    padding: 0.875rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.75rem 0.875rem;
     color: var(--ink);
-    border-radius: 4px;
+    border-radius: var(--radius-control, 6px);
     text-decoration: none;
   }
   .mobile-menu a:hover {
@@ -215,21 +270,21 @@
   .mobile-theme {
     padding: 0.5rem 0.875rem;
   }
-  @media (max-width: 63.99rem) {
+  @media (max-width: 72rem) {
     .header-shell {
       gap: 1rem;
     }
     .primary-links {
-      gap: 1rem;
+      gap: 0.9rem;
     }
-    .account-actions {
-      gap: 1rem;
+    .primary-links a {
+      font-size: 0.84rem;
     }
   }
-  @media (max-width: 49.99rem) {
+  @media (max-width: 61.99rem) {
     .header-shell {
       grid-template-columns: auto minmax(0, 1fr) auto;
-      min-height: 4.5rem;
+      min-height: 4.25rem;
       gap: 0.75rem;
     }
     .account-link,
@@ -242,9 +297,9 @@
       justify-self: end;
     }
     .primary-action {
-      padding-inline: 0.75rem;
-      font-size: 0.6875rem;
-      gap: 0.5rem;
+      padding-inline: 0.8rem;
+      font-size: 0.8rem;
+      gap: 0.4rem;
     }
   }
   @media (max-width: 24rem) {
@@ -252,7 +307,11 @@
       gap: 0.5rem;
     }
     .brand :global(.brand-mark) {
-      width: 5.25rem;
+      width: 5rem;
+    }
+    .primary-action {
+      padding-inline: 0.65rem;
+      font-size: 0.75rem;
     }
   }
 </style>

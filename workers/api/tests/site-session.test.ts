@@ -488,4 +488,73 @@ describe('POST /api/internal/site-session', () => {
     expect(secondBody.token).toBe(firstBody.token);
     expect(persisted).toEqual({ count: 1, plaintext: 0, hashed: 1 });
   });
+
+  it('rotates tokens per Better Auth session and revokes the targeted session cleanly', async () => {
+    const mint = async (sessionId: string) => {
+      const ctx = createExecutionContext();
+      const response = await worker.fetch(
+        createSessionRequest(
+          TEST_SECRET,
+          JSON.stringify({
+            email: NON_ADMIN_EMAIL,
+            betterAuthUserId: 'ba-user-1',
+            betterAuthSessionId: sessionId,
+            role: 'user',
+          })
+        ),
+        env,
+        ctx
+      );
+      await waitOnExecutionContext(ctx);
+      expect(response.status).toBe(200);
+      return Effect.runPromise(decodeSiteSessionWorkerResponse(await response.json()));
+    };
+
+    const first = await mint('ba-session-1');
+    const second = await mint('ba-session-2');
+    expect(first.token).not.toBe(second.token);
+
+    // Revoke only the first Better Auth session.
+    const revokeCtx = createExecutionContext();
+    const revokeResponse = await worker.fetch(
+      createSessionRequest(
+        TEST_SECRET,
+        JSON.stringify({
+          action: 'revoke',
+          email: NON_ADMIN_EMAIL,
+          betterAuthUserId: 'ba-user-1',
+          betterAuthSessionId: 'ba-session-1',
+          role: 'user',
+        })
+      ),
+      env,
+      revokeCtx
+    );
+    await waitOnExecutionContext(revokeCtx);
+    expect(revokeResponse.status).toBe(200);
+    expect(await revokeResponse.json()).toEqual({ revoked: true, customerId: first.customerId });
+
+    // First token is now rejected, second token still works.
+    const checkFirstCtx = createExecutionContext();
+    const firstDash = await worker.fetch(
+      new Request('http://localhost/api/dashboard', {
+        headers: { Authorization: `Bearer ${first.token}` },
+      }),
+      env,
+      checkFirstCtx
+    );
+    await waitOnExecutionContext(checkFirstCtx);
+    expect(firstDash.status).toBe(401);
+
+    const checkSecondCtx = createExecutionContext();
+    const secondDash = await worker.fetch(
+      new Request('http://localhost/api/dashboard', {
+        headers: { Authorization: `Bearer ${second.token}` },
+      }),
+      env,
+      checkSecondCtx
+    );
+    await waitOnExecutionContext(checkSecondCtx);
+    expect(secondDash.status).toBe(200);
+  });
 });

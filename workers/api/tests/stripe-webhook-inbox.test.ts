@@ -2,7 +2,7 @@ import '../src/cloudflare-test.d.ts';
 
 import * as Schema from 'effect/Schema';
 import { Effect, Exit } from 'effect';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from 'cloudflare:test';
 import { handleStripeWebhook } from '../src/handlers/billing';
 import type { StripeFetch } from '../src/stripe-reconciliation';
@@ -98,7 +98,7 @@ async function webhookRequest(eventId: string): Promise<Request> {
     type: 'test.event',
     data: { object: { id: 'object_1' } },
   });
-  return new Request('http://localhost/api/webhooks/stripe', {
+  return new Request('http://localhost/api/stripe/webhook', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -129,7 +129,7 @@ async function subscriptionWebhookRequest(
       },
     },
   });
-  return new Request('http://localhost/api/webhooks/stripe', {
+  return new Request('http://localhost/api/stripe/webhook', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -163,7 +163,7 @@ async function invoicePaidWebhookRequest(
       },
     },
   });
-  return new Request('http://localhost/api/webhooks/stripe', {
+  return new Request('http://localhost/api/stripe/webhook', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -185,7 +185,7 @@ async function paymentFailedWebhookRequest(eventId: string, customerId: string):
       },
     },
   });
-  return new Request('http://localhost/api/webhooks/stripe', {
+  return new Request('http://localhost/api/stripe/webhook', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -235,7 +235,7 @@ describe('Stripe webhook inbox', () => {
         data: { object: { id: 'object_1' } },
       });
       const response = await handleStripeWebhook(
-        new Request('https://staging-api.getomg.xyz/api/webhooks/stripe', {
+        new Request('https://staging-api.getomg.dev/api/webhooks/stripe', {
           method: 'POST',
           headers: { 'stripe-signature': await stripeSignature(payload) },
           body: payload,
@@ -259,7 +259,7 @@ describe('Stripe webhook inbox', () => {
       data: { object: { id: 'object_1' } },
     });
     const response = await handleStripeWebhook(
-      new Request('https://staging-api.getomg.xyz/api/webhooks/stripe', {
+      new Request('https://staging-api.getomg.dev/api/webhooks/stripe', {
         method: 'POST',
         headers: { 'stripe-signature': await stripeSignature(payload) },
         body: payload,
@@ -458,14 +458,23 @@ describe('Stripe webhook inbox', () => {
       await env.DB.prepare(
         `INSERT INTO stripe_events (
           id, stripe_event_id, event_type, event_data, status, attempt_count,
-          processing_started_at, claim_token, processed
+          processing_started_at, claim_token, processed, last_error
         ) VALUES (?, ?, 'test.event', '{"synthetic":"payload"}', ?, 20,
-          datetime('now', '-6 minutes'), 'abandoned-final-claim', 0)`
+          datetime('now', '-6 minutes'), 'abandoned-final-claim', 0, ?)`
       )
-        .bind('inbox-exhausted', 'evt_inbox_exhausted', status)
+        .bind(
+          'inbox-exhausted',
+          'evt_inbox_exhausted',
+          status,
+          status === 'failed' ? 'existing failure' : null
+        )
         .run();
 
+      using log = vi.spyOn(console, 'log');
       const response = await handleStripeWebhook(await webhookRequest('evt_inbox_exhausted'), env);
+      expect(log.mock.calls.flat()).toContainEqual(
+        expect.stringContaining('"event":"stripe_webhook.retry_limit_exhausted"')
+      );
       expect(response.status).toBe(200);
       expect(await readInboxRow('evt_inbox_exhausted')).toEqual({
         status: 'dead',
@@ -482,7 +491,10 @@ describe('Stripe webhook inbox', () => {
         event_data: '',
         claim_token: null,
         processing_started_at: null,
-        last_error: 'Retry limit reached without a completed processing attempt',
+        last_error:
+          status === 'failed'
+            ? 'existing failure'
+            : 'Retry limit reached without a completed processing attempt',
       });
       const replay = await handleStripeWebhook(await webhookRequest('evt_inbox_exhausted'), env);
       expect(replay.status).toBe(200);

@@ -57,13 +57,15 @@ export const publisherFeedStatus = Schema.Struct({
 
 export type VendorSignal = typeof vendorSignal.Type;
 
-interface ChromeSignal {
+export interface VendorSignalInput {
   cve_id: string;
   advisory_url: string;
   published: string;
   modified: string;
   exploited: boolean;
 }
+
+type ChromeSignal = VendorSignalInput;
 
 const publicationTitle = /^(?:Stable Channel Update|Extended Stable Update) for Desktop\b/iu;
 const cveMention = /\bCVE-\d{4}-\d{4,19}\b/gu;

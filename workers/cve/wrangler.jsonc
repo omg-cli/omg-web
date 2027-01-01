@@ -18,7 +18,14 @@
   "assets": {
     "directory": "public",
     "binding": "ASSETS",
-    "run_worker_first": true,
+    "run_worker_first": [
+      "/*",
+      "!/archivo.woff2",
+      "!/plex-mono.woff2",
+      "!/dashboard.css",
+      "!/dashboard.js",
+      "!/logo.svg",
+    ],
   },
   "observability": { "enabled": true },
 }

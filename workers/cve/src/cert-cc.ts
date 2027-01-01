@@ -1,6 +1,7 @@
 import type postgres from 'postgres';
 import { cveId } from './advisories.ts';
 import { discardResponseBody, readLimitedText } from './sources.ts';
+import type { VendorSignalInput } from './vendor-signals.ts';
 
 const certCcProvider = 'CERT/CC';
 const atomFeedUrl = 'https://kb.cert.org/vuls/atomfeed/';
@@ -9,13 +10,7 @@ const cvePattern = /\bCVE-\d{4}-\d{4,19}\b/gu;
 const exploitationCue =
   /\b(?:actively exploited|exploited in the wild|known to be exploited|active exploitation)\b/iu;
 
-interface CertCcSignal {
-  cve_id: string;
-  advisory_url: string;
-  published: string;
-  modified: string;
-  exploited: boolean;
-}
+type CertCcSignal = VendorSignalInput;
 
 function decodeXmlEntities(text: string) {
   return text
@@ -92,7 +87,11 @@ export function parseCertCcAtom(xml: string): CertCcSignal[] {
     const content = extractTag(block, 'content') ?? '';
     const combined = `${title} ${summary} ${content}`;
     const cves = new Set(combined.match(cvePattern) ?? []);
-    const exploited = exploitationCue.test(combined);
+    const exploited =
+      exploitationCue.test(combined) &&
+      !/\b(?:not(?:\s+actively|\s+known\s+to\s+be)?\s+exploited|no\s+(?:known|evidence\s+of)\s+exploit(?:ation|s)?|unexploited)\b/iu.test(
+        combined
+      );
 
     for (const id of cves) {
       if (!cveId.test(id)) continue;

@@ -1,6 +1,4 @@
 <script lang="ts">
-  import AccountWorkspaceNav from '../../lib/components/AccountWorkspaceNav.svelte';
-  import { SignOutView } from '../../lib/sign-out.svelte';
   import type { PageProps } from './$types';
   import {
     formatCount,
@@ -13,7 +11,6 @@
   } from './dashboard-view';
 
   let { data }: PageProps = $props();
-  const signOutView = new SignOutView();
 </script>
 
 <svelte:head>
@@ -21,243 +18,358 @@
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
-<main id="main-content" class="account-shell">
-  <section class="account-panel dashboard-panel" aria-labelledby="dashboard-title">
-    <p class="page-kicker">Account</p>
-    <h1 id="dashboard-title" class="account-title">Account overview.</h1>
-
-    <AccountWorkspaceNav active="overview" />
-
-    <dl class="dashboard-facts">
-      <div class="dashboard-fact">
-        <dt>Name</dt>
-        <dd>{data.user.name}</dd>
-      </div>
-      <div class="dashboard-fact">
-        <dt>Signed in as</dt>
-        <dd class="dashboard-mono">{data.user.email}</dd>
-      </div>
-      <div class="dashboard-fact">
-        <dt>Email status</dt>
-        <dd>{verificationLabel(data.user.emailVerified)}</dd>
-      </div>
-      <div class="dashboard-fact">
-        <dt>Account created</dt>
-        <dd>{formatTimestamp(data.user.createdAt)}</dd>
-      </div>
-    </dl>
-
+<section class="overview-page" aria-labelledby="dashboard-title">
+  <header class="page-header">
+    <div>
+      <p class="page-kicker">Account</p>
+      <h1 id="dashboard-title" class="page-title">Account overview</h1>
+    </div>
     {#if data.licensing.status === 'available' && data.licensing.summary.isAdmin}
-      <a class="dashboard-admin-link" href="/admin/">
-        <span>Admin overview</span>
-        <small>Users, activity, and fleet state</small>
-      </a>
+      <a class="header-pill-link" href="/admin/">Admin console →</a>
     {/if}
+  </header>
 
-    {#if data.licensing.status === 'available' && (data.licensing.summary.tier === 'team' || data.licensing.summary.tier === 'enterprise')}
-      <a class="dashboard-admin-link" href="/dashboard/organization/">
-        <span>Organization workspace</span>
-        <small>Seats, employee membership, and shared usage</small>
-      </a>
-    {/if}
+  {#if data.licensing.status === 'verification-required'}
+    <p class="status-banner" role="status">
+      Verify your email address to unlock synced machine data and 30-day usage telemetry.
+    </p>
+  {:else if data.licensing.status === 'unavailable'}
+    <p class="status-banner" role="status">
+      Account telemetry is temporarily unavailable. Your workspace overview remains accessible.
+    </p>
+  {/if}
 
-    <section class="dashboard-section" aria-labelledby="license-title">
-      <h2 id="license-title">Account details</h2>
-      {#if data.licensing.status === 'available'}
-        <dl class="dashboard-facts licensing-facts">
-          <div class="dashboard-fact">
+  <div class="kpi-grid" aria-label="30-day usage summary">
+    <a class="kpi-card" href="/dashboard/analytics/">
+      <span class="kpi-label">Commands (30d)</span>
+      <strong class="kpi-value">
+        {data.licensing.status === 'available'
+          ? formatCount(data.licensing.summary.usage.totalCommands)
+          : '—'}
+      </strong>
+      <span class="kpi-sub">
+        {data.licensing.status === 'available'
+          ? `Streak: ${streakLabel(data.licensing.summary.usage.currentStreak)}`
+          : 'View analytics'}
+      </span>
+    </a>
+
+    <a class="kpi-card" href="/dashboard/analytics/">
+      <span class="kpi-label">Packages</span>
+      <strong class="kpi-value">
+        {data.licensing.status === 'available'
+          ? formatCount(data.licensing.summary.usage.packagesInstalled)
+          : '—'}
+      </strong>
+      <span class="kpi-sub">
+        {data.licensing.status === 'available' && data.licensing.summary.usage.topPackage
+          ? `Top: ${data.licensing.summary.usage.topPackage}`
+          : 'Installed via CLI'}
+      </span>
+    </a>
+
+    <a class="kpi-card" href="/dashboard/analytics/">
+      <span class="kpi-label">Time saved</span>
+      <strong class="kpi-value">
+        {data.licensing.status === 'available'
+          ? formatDuration(data.licensing.summary.usage.timeSavedMs)
+          : '—'}
+      </strong>
+      <span class="kpi-sub">
+        {data.licensing.status === 'available'
+          ? `${formatCount(data.licensing.summary.usage.runtimeSwitches)} runtime switches`
+          : 'Across linked runs'}
+      </span>
+    </a>
+
+    <a class="kpi-card" href="/dashboard/machines/">
+      <span class="kpi-label">Active machines</span>
+      <strong class="kpi-value">
+        {data.licensing.status === 'available'
+          ? machineAllowanceLabel(
+              data.licensing.summary.activeMachines,
+              data.licensing.summary.maxMachines
+            )
+          : '—'}
+      </strong>
+      <span class="kpi-sub">Manage linked devices</span>
+    </a>
+  </div>
+
+  <div class="overview-cards">
+    <section class="panel-card" aria-labelledby="connect-cli-title">
+      <div class="card-header">
+        <h2 id="connect-cli-title">Connect CLI</h2>
+        <span class="card-tag">Optional</span>
+      </div>
+      <p class="card-copy">
+        Link your workstation from the terminal to sync machines and 30-day usage stats. OMG CLI
+        continues to work locally without signing in.
+      </p>
+      <pre class="cli-snippet"><code>$ omg login
+$ omg status</code></pre>
+      <div class="card-actions">
+        <a class="card-link" href="/dashboard/machines/">View linked machines →</a>
+        <a class="card-link" href="/dashboard/achievements/">View achievements →</a>
+      </div>
+    </section>
+
+    <section class="panel-card" aria-labelledby="account-plan-title">
+      <div class="card-header">
+        <h2 id="account-plan-title">Account &amp; Plan</h2>
+        {#if data.licensing.status === 'available'}
+          <span class="card-tag active">{formatProductLabel(data.licensing.summary.tier)}</span>
+        {/if}
+      </div>
+
+      <dl class="facts-list">
+        <div>
+          <dt>Name</dt>
+          <dd>{data.user.name}</dd>
+        </div>
+        <div>
+          <dt>Email</dt>
+          <dd class="mono">{data.user.email}</dd>
+        </div>
+        <div>
+          <dt>Email status</dt>
+          <dd>{verificationLabel(data.user.emailVerified)}</dd>
+        </div>
+        <div>
+          <dt>Member since</dt>
+          <dd>{formatTimestamp(data.user.createdAt)}</dd>
+        </div>
+        {#if data.licensing.status === 'available'}
+          <div>
             <dt>Account status</dt>
             <dd>{formatProductLabel(data.licensing.summary.status)}</dd>
           </div>
-          <div class="dashboard-fact">
-            <dt>Active machines</dt>
-            <dd>
-              {machineAllowanceLabel(
-                data.licensing.summary.activeMachines,
-                data.licensing.summary.maxMachines
-              )}
-            </dd>
-          </div>
-        </dl>
-      {:else if data.licensing.status === 'verification-required'}
-        <p class="dashboard-empty">Verify your email to access account data.</p>
-      {:else}
-        <p class="dashboard-empty">
-          Account data is temporarily unavailable. Your overview remains available.
-        </p>
-      {/if}
-    </section>
-
-    {#if data.licensing.status === 'available'}
-      <section class="dashboard-section" aria-labelledby="usage-title">
-        <h2 id="usage-title" class="dashboard-section-heading">
-          <span>Usage</span>
-          <small>Last 30 days</small>
-        </h2>
-        <dl class="dashboard-facts licensing-facts">
-          <div class="dashboard-fact">
-            <dt>Commands</dt>
-            <dd>{formatCount(data.licensing.summary.usage.totalCommands)}</dd>
-          </div>
-          <div class="dashboard-fact">
-            <dt>Packages installed</dt>
-            <dd>{formatCount(data.licensing.summary.usage.packagesInstalled)}</dd>
-          </div>
-          <div class="dashboard-fact">
-            <dt>Runtime switches</dt>
-            <dd>{formatCount(data.licensing.summary.usage.runtimeSwitches)}</dd>
-          </div>
-          <div class="dashboard-fact">
-            <dt>Time saved</dt>
-            <dd>{formatDuration(data.licensing.summary.usage.timeSavedMs)}</dd>
-          </div>
-          <div class="dashboard-fact">
-            <dt>Current streak</dt>
-            <dd>{streakLabel(data.licensing.summary.usage.currentStreak)}</dd>
-          </div>
-          <div class="dashboard-fact">
-            <dt>Top package</dt>
-            <dd class="dashboard-mono">
-              {data.licensing.summary.usage.topPackage ?? 'Unavailable'}
-            </dd>
-          </div>
-          <div class="dashboard-fact">
+          <div>
             <dt>Top runtime</dt>
-            <dd class="dashboard-mono">
-              {data.licensing.summary.usage.topRuntime ?? 'Unavailable'}
-            </dd>
+            <dd class="mono">{data.licensing.summary.usage.topRuntime ?? 'Unavailable'}</dd>
           </div>
-        </dl>
-      </section>
-    {/if}
+        {/if}
+      </dl>
 
-    {#if signOutView.error}
-      <p role="alert">{signOutView.error}</p>
-    {/if}
-    <button
-      type="button"
-      class="dashboard-signout"
-      onclick={() => void signOutView.signOut()}
-      disabled={signOutView.pending}
-    >
-      {signOutView.pending ? 'Signing out…' : 'Sign out'}
-    </button>
-  </section>
-</main>
+      <div class="card-actions">
+        <a class="card-link" href="/dashboard/settings/">Account settings →</a>
+        {#if data.licensing.status === 'available' && (data.licensing.summary.tier === 'team' || data.licensing.summary.tier === 'enterprise')}
+          <a class="card-link" href="/dashboard/organization/">Organization workspace →</a>
+        {/if}
+      </div>
+    </section>
+  </div>
+</section>
 
 <style>
-  .dashboard-panel {
-    max-width: 52rem;
-  }
-
-  .dashboard-facts {
+  .overview-page {
     display: grid;
-    gap: 1.25rem 2rem;
-    margin: 2.5rem 0 0;
+    gap: 1.5rem;
   }
 
-  .licensing-facts {
-    margin-top: 1.5rem;
-  }
-
-  .dashboard-fact dt {
-    margin-bottom: 0.35rem;
-    color: var(--ink-muted);
-    font-size: 0.75rem;
-  }
-
-  .dashboard-fact dd {
-    margin: 0;
-    font-size: 0.9375rem;
-    overflow-wrap: anywhere;
-  }
-
-  .dashboard-mono {
-    font-family: var(--font-mono);
-  }
-
-  .dashboard-admin-link {
+  .page-header {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: baseline;
+    gap: 1rem;
+    align-items: flex-end;
     justify-content: space-between;
-    margin-top: 2.5rem;
-    padding: 1rem 0;
-    border-block: 1px solid var(--rule-strong);
+  }
+
+  .page-title {
+    margin: 0.35rem 0 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.65rem, 3vw, 2.25rem);
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .header-pill-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--control-border, var(--rule-strong));
+    border-radius: var(--radius-control, 6px);
+    background: var(--panel, var(--paper-raised));
     color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     text-decoration: none;
   }
 
-  .dashboard-admin-link small {
-    color: var(--ink-muted);
-    font-size: 0.68rem;
-  }
-
-  .dashboard-admin-link:hover,
-  .dashboard-admin-link:hover small {
+  .header-pill-link:hover {
+    border-color: var(--signal);
     color: var(--signal);
   }
 
-  .dashboard-section {
-    margin-top: 3rem;
-    padding-top: 2rem;
-    border-top: 1px solid var(--rule);
-  }
-
-  .dashboard-section h2 {
+  .status-banner {
     margin: 0;
-    font-family: var(--font-display);
-    font-size: 1.5rem;
-    letter-spacing: -0.04em;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--control-border, var(--rule-strong));
+    border-radius: var(--radius-control, 6px);
+    background: var(--panel, var(--paper-raised));
+    color: var(--ink-muted);
+    font-size: 0.875rem;
   }
 
-  .dashboard-section-heading {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1rem;
-    align-items: baseline;
-    justify-content: space-between;
+  .kpi-grid {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
   }
 
-  .dashboard-section-heading small {
+  .kpi-card {
+    display: grid;
+    gap: 0.35rem;
+    padding: 1.15rem 1.25rem;
+    border: 1px solid var(--control-border, var(--rule-strong));
+    border-radius: var(--radius-panel, 12px);
+    background: var(--panel, var(--paper-raised));
+    text-decoration: none;
+    transition: border-color 140ms ease;
+  }
+
+  .kpi-card:hover {
+    border-color: var(--signal);
+  }
+
+  .kpi-label {
     color: var(--ink-muted);
     font-family: var(--font-mono);
-    font-size: 0.7rem;
-    font-weight: 500;
-    letter-spacing: 0.08em;
+    font-size: 0.72rem;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
-  .dashboard-empty {
-    margin: 1.5rem 0 0;
-  }
-
-  .dashboard-signout {
-    margin-top: 3rem;
-    padding: 0.9rem 1.25rem;
-    border: 1px solid var(--signal);
-    background: var(--signal);
-    color: var(--signal-ink);
+  .kpi-value {
+    color: var(--ink);
     font-family: var(--font-mono);
-    font-size: 0.875rem;
+    font-size: 1.6rem;
     font-weight: 600;
-    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
   }
 
-  .dashboard-signout:hover:not(:disabled) {
-    background: var(--signal-hover);
+  .kpi-sub {
+    color: var(--ink-muted);
+    font-size: 0.78rem;
+    overflow-wrap: anywhere;
   }
 
-  .dashboard-signout:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+  .overview-cards {
+    display: grid;
+    gap: 1.25rem;
   }
 
-  @media (min-width: 40rem) {
-    .dashboard-facts {
+  .panel-card {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.35rem 1.5rem;
+    border: 1px solid var(--control-border, var(--rule-strong));
+    border-radius: var(--radius-panel, 12px);
+    background: var(--panel, var(--paper-raised));
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .card-header h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .card-tag {
+    padding: 0.15rem 0.55rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .card-tag.active {
+    border-color: color-mix(in oklab, var(--ok, #7be0a7) 50%, transparent);
+    background: color-mix(in oklab, var(--ok, #7be0a7) 12%, transparent);
+    color: var(--ok, #7be0a7);
+  }
+
+  .card-copy {
+    margin: 0;
+    color: var(--ink-body);
+    font-size: 0.875rem;
+    line-height: 1.6;
+  }
+
+  .cli-snippet {
+    margin: 0;
+    padding: 0.85rem 1rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-control, 6px);
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.82rem;
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+
+  .facts-list {
+    display: grid;
+    gap: 0.85rem 1.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    margin: 0;
+  }
+
+  .facts-list dt {
+    color: var(--ink-muted);
+    font-size: 0.72rem;
+  }
+
+  .facts-list dd {
+    margin: 0.2rem 0 0;
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+  }
+
+  .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.25rem;
+    margin-top: auto;
+    padding-top: 0.85rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .card-link {
+    color: var(--signal);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .card-link:hover {
+    text-decoration: underline;
+  }
+
+  @media (min-width: 48rem) {
+    .overview-cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }

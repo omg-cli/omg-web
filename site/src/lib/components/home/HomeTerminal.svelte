@@ -2,10 +2,9 @@
   const quickRuns = [
     { label: 'Install ripgrep', command: 'omg install ripgrep' },
     { label: 'Node 22', command: 'omg use node 22' },
-    { label: 'Check drift', command: 'omg env check' },
     { label: 'Audit', command: 'omg audit' },
+    { label: 'Check drift', command: 'omg env check' },
     { label: 'Doctor', command: 'omg doctor' },
-    { label: 'Run tests', command: 'omg run test' },
     { label: 'omg.lock', command: 'cat omg.lock' },
   ] as const;
 
@@ -109,11 +108,10 @@
     </div>
     <div class="header-meta">
       <button type="button" class="reset-btn" data-reset hidden>Reset</button>
-      <span class="env-label"><span>Simulated Arch Linux</span> · v0.1.224</span>
+      <span class="env-label"><span>Simulated Arch Linux</span> · v0.2.1</span>
     </div>
   </header>
   <div class="quick-bar" aria-label="Quick example commands">
-    <span class="quick-label">Try:</span>
     {#each quickRuns as item (item.command)}
       <button type="button" class="quick-btn" data-run={item.command} title={`Run: ${item.command}`}
         >{item.label}</button
@@ -126,33 +124,15 @@
       <!-- svelte-ignore a11y_no_noninteractive_tabindex (keyboard access to scrollback) -->
       <div class="transcript" role="log" aria-label="Terminal output" tabindex="0">
         <div class="entry seed">
-          <p class="echo">$ omg search ripgrep</p>
-          <pre><span class="dim">  │ Search</span>
-  <b>ripgrep</b> <span class="version">15.2.0-1</span>  <span class="official"
-              >&#x2139;&#xFE0E;</span
-            > Official
-  <b>ripgrep-all</b> <span class="version">0.10.10-3</span>  <span class="official"
-              >&#x2139;&#xFE0E;</span
-            > Official
-  <b>ripgrep-all-git</b> <span class="version">0.10.10.462.g0f10fb9-1</span>  <span class="aur"
-              >&#x26A0;&#xFE0E;</span
-            > AUR
-  <b>ripgrep-git</b> <span class="version">15.1.0.r4.57c190d5-1</span>  <span class="aur"
-              >&#x26A0;&#xFE0E;</span
-            > AUR
-  <b>vim-ripgrep-git</b> <span class="version">r27.ec87af6-2</span>  <span class="aur"
-              >&#x26A0;&#xFE0E;</span
-            > AUR
-  <b>rippedgrep</b> <span class="version">0.1.0-1</span>  <span class="aur">&#x26A0;&#xFE0E;</span
-            > AUR
-  <b>fuzzy</b> <span class="version">0.0.2-2</span>  <span class="aur">&#x26A0;&#xFE0E;</span> AUR
-  <b>neovim-cmp-rg</b> <span class="version">1.3.8-1</span>  <span class="aur"
-              >&#x26A0;&#xFE0E;</span
-            > AUR
-  <b>repgrep</b> <span class="version">0.17.1-1</span>  <span class="official"
-              >&#x2139;&#xFE0E;</span
-            > Official
-<span class="dim">  (+15 more packages...)</span></pre>
+          <p class="echo">$ omg install ripgrep</p>
+          <pre><span class="ok">  ✓</span> Resolved <b>ripgrep</b> <span class="version">15.2.0-1</span> <span class="official">(official · pacman)</span>
+<span class="ok">  ✓</span> Security admission · <span class="dim">0 CVEs · 0 behavioral flags</span>
+<span class="ok">  ✓</span> 1 package installed <span class="dim">(0.4s)</span></pre>
+        </div>
+        <div class="entry seed">
+          <p class="echo">$ omg use node 22</p>
+          <pre><span class="ok">  ✓</span> Activated <b>Node.js</b> <span class="version">22.23.5</span> <span class="dim">(direct PATH · zero shims)</span>
+<span class="dim">  │ Updated .node-version → 22.23.5 · run `omg audit` to inspect project deps</span></pre>
         </div>
       </div>
       <form method="dialog" autocomplete="off">
@@ -167,7 +147,7 @@
             autocapitalize="none"
             enterkeyhint="go"
             maxlength="160"
-            placeholder="omg install ripgrep"
+            placeholder="omg audit"
           />
         </div>
         <span class="confirm-actions" hidden>
@@ -179,9 +159,9 @@
       <p class="fallback"><a href="/docs/cli/">Read the command reference</a></p>
     </div>
     <div class="suggestions">
-      <span class="hint">Tab to complete · ↑↓ history · Ctrl+L clear</span>
+      <span class="hint">Tab complete · ↑↓ history · Ctrl+L clear</span>
       <details>
-        <summary>Commands</summary>
+        <summary>All commands</summary>
         <div class="command-list">
           {#each commandGroups as group (group.label)}
             <div class="command-group">
@@ -203,27 +183,31 @@
   .command-workbench {
     --ansi-black: #111;
     --ansi-red: #f05b63;
-    --ansi-green: #83cf78;
-    --ansi-brown: #e5c06b;
+    --ansi-green: #7be0a7;
+    --ansi-brown: #f5b971;
     --ansi-blue: #7aa2f7;
     --ansi-magenta: #bf91e8;
     --ansi-cyan: #68c9cf;
-    --ansi-white: #efefef;
-    --terminal-bg: #171717;
+    --ansi-white: #f4f4f4;
+    --terminal-bg: #161616;
+    --terminal-bar: #1d1c1b;
     --terminal-surface: #222222;
-    --terminal-ink: #ededed;
-    --terminal-muted: #ababab;
-    --terminal-rule: #333333;
+    --terminal-ink: #f0f0f0;
+    --terminal-muted: #adadad;
+    --terminal-rule: #303030;
     --terminal-accent: #ff936e;
     display: flex;
     flex-direction: column;
-    height: 35rem;
+    height: 31rem;
     min-width: 0;
-    border: 1px solid var(--rule-strong);
-    border-radius: 7px;
+    border: 1px solid color-mix(in oklab, var(--signal) 26%, var(--rule-strong));
+    border-radius: var(--radius-panel, 12px);
     overflow: hidden;
     background: var(--terminal-bg);
     color: var(--terminal-ink);
+    box-shadow:
+      0 14px 42px rgb(0 0 0 / 0.28),
+      0 0 0 5px color-mix(in oklab, var(--signal) 8%, transparent);
   }
   header,
   .suggestions {
@@ -232,12 +216,13 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 0.4rem 0.75rem;
-    padding-inline: clamp(0.875rem, 2.5vw, 1.5rem);
+    padding-inline: clamp(0.875rem, 2.2vw, 1.35rem);
   }
   header {
     flex-shrink: 0;
-    padding-block: 0.7rem;
+    padding-block: 0.65rem;
     border-bottom: 1px solid var(--terminal-rule);
+    background: var(--terminal-bar);
   }
   .title-group,
   .header-meta,
@@ -245,7 +230,7 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.45rem 0.75rem;
+    gap: 0.45rem 0.65rem;
   }
   h2 {
     scroll-margin-block-start: 5rem;
@@ -266,7 +251,7 @@
     vertical-align: 0.05em;
   }
   .pill {
-    padding: 0.15rem 0.45rem;
+    padding: 0.14rem 0.45rem;
     border: 1px solid var(--terminal-rule);
     border-radius: 4px;
     background: var(--terminal-surface);
@@ -303,37 +288,31 @@
   .env-label {
     color: var(--terminal-muted);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
   }
   .quick-bar {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.45rem clamp(0.875rem, 2.5vw, 1.5rem);
+    padding: 0.45rem clamp(0.875rem, 2.2vw, 1.35rem);
     border-bottom: 1px solid var(--terminal-rule);
-    background: #141414;
+    background: #131313;
     overflow-x: auto;
     scrollbar-width: none;
   }
   .quick-bar::-webkit-scrollbar {
     display: none;
   }
-  .quick-label {
-    color: var(--terminal-muted);
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    flex-shrink: 0;
-  }
   .quick-btn {
     flex-shrink: 0;
-    padding: 0.25rem 0.55rem;
+    padding: 0.24rem 0.55rem;
     border: 1px solid var(--terminal-rule);
-    border-radius: 4px;
+    border-radius: 5px;
     background: var(--terminal-surface);
     color: var(--terminal-ink);
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
     line-height: 1.4;
     cursor: pointer;
     white-space: nowrap;
@@ -349,24 +328,21 @@
   .suggestions {
     color: var(--terminal-muted);
     font-size: 0.8125rem;
+    background: var(--terminal-bar);
   }
   .hint {
     font-family: var(--font-mono);
-    font-size: 0.75rem;
+    font-size: 0.72rem;
   }
   .transcript :global(.seed b) {
     color: var(--ansi-white);
   }
+  .transcript :global(.seed .ok),
   .transcript :global(.seed .version) {
     color: var(--ansi-green);
   }
   .transcript :global(.seed .official) {
     color: var(--ansi-blue);
-    font-weight: 700;
-  }
-  .transcript :global(.seed .aur) {
-    color: var(--ansi-brown);
-    font-weight: 700;
   }
   .transcript :global(.seed .dim),
   .transcript :global(.reset-note) {
@@ -383,7 +359,7 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
-    padding: clamp(0.85rem, 2.5vw, 1.35rem) clamp(0.875rem, 2.5vw, 1.5rem);
+    padding: clamp(0.85rem, 2.2vw, 1.25rem) clamp(0.875rem, 2.2vw, 1.35rem);
   }
   .location,
   .transcript,
@@ -395,9 +371,9 @@
   }
   .location {
     flex-shrink: 0;
-    margin: 0 0 0.6rem;
+    margin: 0 0 0.65rem;
     color: var(--terminal-muted);
-    font-size: 0.8125rem;
+    font-size: 0.78rem;
   }
   .location span {
     color: var(--terminal-ink);
@@ -409,8 +385,8 @@
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-color: #666 var(--terminal-bg);
-    font-size: clamp(0.8125rem, 1.15vw, 0.875rem);
-    line-height: 1.58;
+    font-size: clamp(0.8rem, 1.1vw, 0.85rem);
+    line-height: 1.62;
   }
   .transcript :global(pre),
   .transcript :global(p) {
@@ -420,7 +396,7 @@
     overflow-wrap: anywhere;
   }
   .transcript :global(.entry + .entry) {
-    margin-top: 0.85rem;
+    margin-top: 0.9rem;
   }
   .transcript :global(.echo),
   label {
@@ -463,9 +439,9 @@
     align-items: center;
     gap: 0.5rem;
     padding: 0 0.25rem 0 0.75rem;
-    border: 1px solid #555;
-    border-radius: 5px;
-    background: #121212;
+    border: 1px solid #4c4c4c;
+    border-radius: var(--radius-control, 6px);
+    background: #111111;
   }
   form:global([hidden]) {
     display: none;
@@ -480,7 +456,7 @@
     grid-area: 1 / 1;
     overflow: hidden;
     white-space: pre;
-    font-size: 1rem;
+    font-size: 0.95rem;
     pointer-events: none;
     user-select: none;
   }
@@ -507,13 +483,13 @@
     grid-area: 1 / 1;
     min-width: 0;
     width: 100%;
-    min-height: 2.75rem;
+    min-height: 2.65rem;
     padding: 0;
     border: 0;
     background: transparent;
     color: var(--terminal-ink);
     caret-color: var(--terminal-accent);
-    font-size: 1rem;
+    font-size: 0.95rem;
   }
   input::placeholder {
     color: #777;
@@ -554,7 +530,7 @@
     color: var(--terminal-muted);
   }
   form button[type='submit'] {
-    min-height: 2.75rem;
+    min-height: 2.65rem;
     padding: 0 0.7rem;
     color: var(--terminal-ink);
     font: inherit;
@@ -571,9 +547,10 @@
     border-top: 1px solid var(--terminal-rule);
   }
   summary {
-    min-height: 2.75rem;
-    padding-block: 0.75rem;
+    min-height: 2.6rem;
+    padding-block: 0.65rem;
     color: var(--terminal-ink);
+    font-size: 0.8rem;
   }
   .command-list {
     position: absolute;
@@ -586,7 +563,7 @@
     max-height: 20rem;
     overflow: auto;
     overscroll-behavior: contain;
-    padding: 0.85rem clamp(0.875rem, 2.5vw, 1.5rem);
+    padding: 0.85rem clamp(0.875rem, 2.2vw, 1.35rem);
     border-top: 1px solid var(--terminal-rule);
     background: #141414;
   }
@@ -644,17 +621,12 @@
   }
   @media (max-width: 40rem) {
     .command-workbench {
-      height: clamp(19rem, calc(100dvh - 14.5rem), 32rem);
+      height: clamp(20rem, calc(100dvh - 15rem), 30rem);
     }
     .live-status {
       display: none;
     }
     .hint {
-      display: none;
-    }
-  }
-  @media (max-width: 40rem) and (max-height: 40rem) {
-    .quick-bar {
       display: none;
     }
   }

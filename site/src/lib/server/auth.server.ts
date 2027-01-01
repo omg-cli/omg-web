@@ -168,10 +168,10 @@ export async function getRequestSession(
 }
 
 /**
- * Keep post-auth navigation on the same-origin protected dashboard.
+ * Keep post-auth navigation on the same-origin protected dashboard or admin surface.
  *
  * @param url - The current auth-entry URL, including an optional `next` query.
- * @returns A safe dashboard-relative destination.
+ * @returns A safe dashboard- or admin-relative destination.
  */
 export function authEntryDestination(url: URL): string {
   const next = url.searchParams.get('next');
@@ -179,7 +179,7 @@ export function authEntryDestination(url: URL): string {
     next === null ||
     next.length === 0 ||
     next.length > 256 ||
-    !next.startsWith('/dashboard/') ||
+    (!next.startsWith('/dashboard/') && !next.startsWith('/admin/')) ||
     next.includes('\\')
   ) {
     return DEFAULT_AUTH_DESTINATION;
@@ -197,11 +197,45 @@ export async function loadAuthEntry(event: AuthRequestEvent): Promise<{ readonly
   return { next };
 }
 
+const GITHUB_CALLBACK_PATH = '/api/auth/callback/github';
+const EMAIL_SIGN_IN_PATH = '/api/auth/sign-in/email';
+const MAX_EMAIL_RATE_LIMIT_BODY_BYTES = 8 * 1024;
+
+async function extractSignInEmailKey(request: Request): Promise<string | null> {
+  try {
+    const raw = await request.clone().text();
+    if (raw.length === 0 || raw.length > MAX_EMAIL_RATE_LIMIT_BODY_BYTES) {
+      return null;
+    }
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== 'object' || parsed === null || !('email' in parsed)) {
+      return null;
+    }
+    const email = (parsed as { email?: unknown }).email;
+    if (typeof email !== 'string') {
+      return null;
+    }
+    const normalized = email.trim().toLowerCase();
+    if (normalized.length === 0 || normalized.length > 320) {
+      return null;
+    }
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
+    const hex = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(
+      ''
+    );
+    return `sign-in:email:${hex}`;
+  } catch {
+    return null;
+  }
+}
+
 export async function enforceAuthMutationRateLimit(
   request: Request,
   limiter: AuthRateLimiter
 ): Promise<Response | null> {
-  if (request.method !== 'POST') {
+  const pathname = URL.parse(request.url)?.pathname ?? '';
+  const isGithubCallback = request.method === 'GET' && pathname === GITHUB_CALLBACK_PATH;
+  if (request.method !== 'POST' && !isGithubCallback) {
     return null;
   }
 
@@ -214,13 +248,28 @@ export async function enforceAuthMutationRateLimit(
   }
 
   try {
-    const result = await limiter.limit({ key: clientIp });
-    return result.success
-      ? null
-      : Response.json(
-          { error: 'Too many authentication attempts' },
-          { headers: RATE_LIMITED_HEADERS, status: 429 }
-        );
+    const ipResult = await limiter.limit({ key: clientIp });
+    if (!ipResult.success) {
+      return Response.json(
+        { error: 'Too many authentication attempts' },
+        { headers: RATE_LIMITED_HEADERS, status: 429 }
+      );
+    }
+
+    if (request.method === 'POST' && pathname === EMAIL_SIGN_IN_PATH) {
+      const emailKey = await extractSignInEmailKey(request);
+      if (emailKey !== null) {
+        const emailResult = await limiter.limit({ key: emailKey });
+        if (!emailResult.success) {
+          return Response.json(
+            { error: 'Too many authentication attempts' },
+            { headers: RATE_LIMITED_HEADERS, status: 429 }
+          );
+        }
+      }
+    }
+
+    return null;
   } catch {
     return Response.json(
       { error: 'Authentication service unavailable' },
@@ -295,6 +344,44 @@ export function createShadowAuth(env: AuthEnvironment, requestUrl: URL) {
         expiresAt: 'expires_at',
         createdAt: 'created_at',
         updatedAt: 'updated_at',
+      },
+    },
+    databaseHooks: {
+      session: {
+        delete: {
+          after: async session => {
+            if (!env.SVELTE_BFF_SECRET || !session.userId) return;
+            try {
+              const userRow = await env.DB.prepare('SELECT email, role FROM auth_user WHERE id = ?')
+                .bind(session.userId)
+                .first<{ email?: unknown; role?: unknown }>();
+              if (typeof userRow?.email !== 'string' || userRow.email.length === 0) return;
+              const role = userRow.role === 'admin' ? 'admin' : 'user';
+              const response = await env.LICENSING_API.fetch(
+                new Request('https://omg-saas.internal/api/internal/site-session', {
+                  method: 'POST',
+                  headers: {
+                    'Content-Type': 'application/json',
+                    'X-Admin-Secret': env.SVELTE_BFF_SECRET,
+                    'X-Internal-Call': 'service-binding',
+                  },
+                  body: JSON.stringify({
+                    action: 'revoke',
+                    email: userRow.email,
+                    betterAuthUserId: session.userId,
+                    ...(typeof session.token === 'string' && session.token.length > 0
+                      ? { betterAuthSessionId: session.token }
+                      : {}),
+                    role,
+                  }),
+                })
+              );
+              await response.body?.cancel().catch(() => undefined);
+            } catch {
+              // Best-effort revocation: never block Better Auth sign-out if Worker is unavailable.
+            }
+          },
+        },
       },
     },
     plugins: [

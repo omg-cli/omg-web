@@ -1,4 +1,3 @@
-import { Data, Effect } from 'effect';
 import { SITE_ORIGIN } from '../../../shared/public-site';
 
 const COPY_MESSAGES = {
@@ -7,10 +6,6 @@ const COPY_MESSAGES = {
   copied: 'Install command copied.',
   failed: 'Could not copy. Select and copy the install command above.',
 } as const;
-
-class ClipboardUnavailable extends Data.TaggedError('ClipboardUnavailable')<{
-  readonly cause: unknown;
-}> {}
 
 /** Own the supported installer command and its clipboard outcome. */
 export class InstallationView {
@@ -43,28 +38,23 @@ export class InstallationView {
   copy(): void {
     if (this.pending) return;
     this.#state = 'copying';
-    Effect.runFork(
-      Effect.tryPromise({
-        try: () => navigator.clipboard.writeText(this.command),
-        catch: cause => new ClipboardUnavailable({ cause }),
-      }).pipe(
-        Effect.match({
-          onFailure: () => {
-            this.#state = 'failed';
-            this.#justCopied = false;
-          },
-          onSuccess: () => {
-            this.#state = 'copied';
-            this.#justCopied = true;
-            this.dispose();
-            this.#resetTimer = setTimeout(() => {
-              this.#justCopied = false;
-              this.#resetTimer = undefined;
-            }, 2200);
-            this.onCopied();
-          },
-        })
-      )
-    );
+    void this.#writeClipboard();
+  }
+
+  async #writeClipboard(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(this.command);
+      this.#state = 'copied';
+      this.#justCopied = true;
+      this.dispose();
+      this.#resetTimer = setTimeout(() => {
+        this.#justCopied = false;
+        this.#resetTimer = undefined;
+      }, 2200);
+      this.onCopied();
+    } catch {
+      this.#state = 'failed';
+      this.#justCopied = false;
+    }
   }
 }

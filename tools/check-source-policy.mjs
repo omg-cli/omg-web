@@ -82,6 +82,7 @@ const forbiddenPolicies = [
   { marker: 'eslint-disable', reason: 'fix the lint violation instead of suppressing it' },
   { marker: '@ts-ignore', reason: 'model and fix the type error' },
   { marker: '@ts-expect-error', reason: 'model and fix the type error' },
+  { marker: '@ts-nocheck', reason: 'model and fix the type error' },
   { marker: 'biome-ignore', reason: 'fix the lint violation instead of suppressing it' },
 ];
 const externalBoundarySignal =
@@ -529,10 +530,28 @@ const workerRoutePaths = new Set(
 if (declaredRoutes.length === 0) {
   report('shared/licensing-routes.ts', 'the private Worker route contract has no routes');
 }
+const declaredMethodsByPath = new Map();
 for (const route of declaredRoutes) {
   const runtimePath = route.path.replace(/\/:[^/]+/gu, '');
   if (!workerRoutePaths.has(runtimePath)) {
     report('workers/api/src/worker.ts', `route contract path has no Worker case: ${route.path}`);
+  }
+  const methods = declaredMethodsByPath.get(runtimePath) ?? new Set();
+  methods.add(route.method);
+  declaredMethodsByPath.set(runtimePath, methods);
+}
+for (const [runtimePath, methods] of declaredMethodsByPath) {
+  if (methods.size > 1) {
+    const casePattern = new RegExp(
+      `case\\s+'${runtimePath.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}'\\s*:[\\s\\S]{0,240}?(?:route\\.method|request\\.method)`,
+      'u'
+    );
+    if (!casePattern.test(workerSource)) {
+      report(
+        'workers/api/src/worker.ts',
+        `multi-method route ${runtimePath} (${[...methods].join(', ')}) does not dispatch on route.method`
+      );
+    }
   }
 }
 

@@ -57,9 +57,12 @@ export async function documentationResponse(
   if (head) void response.body?.cancel().catch(() => undefined);
   if (!raw && !alias) {
     appendVary(headers, 'Accept');
-    // Cloudflare does not generally key its shared HTTP cache on Vary: Accept.
-    headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
-    if (negotiated) headers.set('Cache-Control', 'private, no-store');
+    if (negotiated) {
+      // Cloudflare does not generally key its shared HTTP cache on Vary: Accept,
+      // so keep negotiated Markdown out of the CDN cache while allowing HTML caching.
+      headers.set('Cloudflare-CDN-Cache-Control', 'no-store');
+      headers.set('Cache-Control', 'private, no-store');
+    }
   }
   if (!response.ok) {
     if (response.status >= 400) headers.set('Cache-Control', 'private, no-store');

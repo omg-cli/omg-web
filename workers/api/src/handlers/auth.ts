@@ -189,13 +189,14 @@ function cloudflareMailer(env: Env): OtpMailer {
 
 function otpEmailHtml(code: string): string {
   return [
-    '<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:40px 20px">',
-    '<div style="text-align:center;margin-bottom:30px"><h1 style="color:#1a1a2e;font-size:28px">🚀 OMG</h1><p style="color:#666;margin:5px 0 0">Package Manager</p></div>',
-    '<div style="background:linear-gradient(135deg,#667eea,#764ba2);border-radius:16px;padding:30px;text-align:center">',
-    '<p style="color:rgba(255,255,255,.9);margin:0 0 15px;font-size:16px">Your verification code is:</p>',
-    `<div style="background:rgba(255,255,255,.95);border-radius:12px;padding:20px;max-width:200px;margin:0 auto"><span style="font-size:36px;font-weight:bold;letter-spacing:8px;color:#1a1a2e">${code}</span></div>`,
-    '<p style="color:rgba(255,255,255,.8);margin:20px 0 0;font-size:14px">This code expires in 10 minutes.</p>',
-    '</div><p style="color:#999;font-size:13px;text-align:center;margin-top:30px">If you didn\'t request this code, ignore this email.</p></div>',
+    '<!doctype html><html><body style="margin:0;padding:32px 16px;background:#0f1115;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;color:#f3f4f6">',
+    '<div style="max-width:460px;margin:0 auto;border:1px solid #262930;border-radius:12px;background:#161920;padding:32px 28px">',
+    '<div style="margin-bottom:24px"><p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#f59e0b">OMG Package Manager</p>',
+    '<h1 style="margin:8px 0 0;font-size:22px;font-weight:600;color:#f9fafb">Sign-in verification code</h1></div>',
+    '<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:#d1d5db">Enter this one-time code to finish signing in:</p>',
+    `<div style="margin:0 0 20px;padding:18px 20px;border:1px solid #2f343f;border-radius:8px;background:#0f1115;text-align:center"><span style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:#f9fafb">${code}</span></div>`,
+    '<p style="margin:0;font-size:13px;line-height:1.5;color:#9ca3af">This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>',
+    '</div></body></html>',
   ].join('');
 }
 
@@ -458,9 +459,9 @@ function verifyCode(
           env.DB.prepare(
             `DELETE FROM sessions WHERE customer_id = ? AND id NOT IN (
                 SELECT id FROM sessions WHERE customer_id = ?
-                ORDER BY created_at DESC, rowid DESC LIMIT ?
+                ORDER BY created_at DESC, CASE WHEN id = ? THEN 1 ELSE 0 END DESC, id DESC LIMIT ?
               )`
-          ).bind(customer.id, customer.id, MAX_SESSIONS_PER_CUSTOMER),
+          ).bind(customer.id, customer.id, sessionId, MAX_SESSIONS_PER_CUSTOMER),
         ]),
       catch: cause => new AuthStoreUnavailable('insertAndPruneSessions', cause),
     });

@@ -109,7 +109,7 @@
   }
 
   .admin-rail nav a span {
-    color: var(--ink-faint);
+    color: var(--ink-muted);
   }
 
   .admin-rail nav a:hover,

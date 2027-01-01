@@ -1,6 +1,5 @@
 (() => {
   const root = document.documentElement;
-  const system = window.matchMedia('(prefers-color-scheme: dark)');
   const key = 'omg-theme';
   let preference;
 
@@ -14,7 +13,7 @@
   }
 
   function apply() {
-    const theme = preference ?? (system.matches ? 'dark' : 'light');
+    const theme = preference ?? 'dark';
     root.dataset.theme = theme;
     document
       .querySelector('meta[name="theme-color"]')
@@ -23,9 +22,6 @@
 
   preference = readPreference();
   apply();
-  system.addEventListener('change', () => {
-    if (preference === undefined) apply();
-  });
   window.addEventListener('storage', event => {
     if (event.key === key || event.key === null) {
       preference = readPreference();
@@ -34,7 +30,7 @@
   });
   document.addEventListener('click', event => {
     if (!(event.target instanceof Element) || !event.target.closest('[data-theme-toggle]')) return;
-    preference = root.dataset.theme === 'dark' ? 'light' : 'dark';
+    preference = root.dataset.theme === 'light' ? 'dark' : 'light';
     apply();
     try {
       localStorage.setItem(key, preference);

@@ -3,7 +3,13 @@ import { readFile } from 'node:fs/promises';
 
 // Updated only when copying the reviewed canonical OMG installer. An optional
 // --stdin input checks exact cross-repository parity during synchronization.
-const expected = 'e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd';
+const digestManifest = JSON.parse(
+  await readFile(new URL('./installer-digest.json', import.meta.url), 'utf8')
+);
+const expected = digestManifest['install.sh'];
+if (typeof expected !== 'string' || !/^[0-9a-f]{64}$/u.test(expected)) {
+  throw new Error('tools/installer-digest.json must define a 64-char hex sha256 for install.sh');
+}
 const installed = await readFile(new URL('../site/static/install.sh', import.meta.url));
 if (createHash('sha256').update(installed).digest('hex') !== expected) {
   throw new Error(

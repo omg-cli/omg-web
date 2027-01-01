@@ -4,12 +4,12 @@ description: Install a verified OMG release, inspect your system, and select a p
 navLabel: Getting started
 section: Start here
 order: 10
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/getting-started.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - install.sh
   - src/cli/args.rs
@@ -31,7 +31,7 @@ Use a terminal on one of the released platforms. Linux archives target x86_64 an
 | Apple Silicon macOS     | Homebrew                                  |
 | Windows                 | Use a supported Linux distribution in WSL |
 
-Debian 13 and Ubuntu 26.04 need the APT 7 archive included in v0.1.224. Intel macOS, native Windows, and Linux ARM do not have matching published archives. Read [installation](/docs/installation/) before choosing a download for another system.
+Debian 13 and Ubuntu 26.04 need the APT 7 archive included in v0.2.1. Intel macOS, native Windows, and Linux ARM do not have matching published archives. Read [installation](/docs/installation/) before choosing a download for another system.
 
 Keep your native package manager available. OMG is still approaching beta, and package transactions can affect the whole system.
 
@@ -50,13 +50,13 @@ The public script URL can change independently of this guide's release. For a pi
 The one-liner installs the current release. To install this guide's pinned release without editing shell startup files instead:
 
 ```bash
-curl -fsSL https://getomg.dev/install.sh | OMG_VERSION=v0.1.224 OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 bash
+curl -fsSL https://getomg.dev/install.sh | OMG_VERSION=v0.2.1 OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 bash
 export PATH="$HOME/.local/bin:$PATH"
 omg --version
 omgd --version
 ```
 
-Both version commands should identify 0.1.224. The prebuilt installer puts the matching programs in `~/.local/bin` by default. The source-build path has separate compiler prerequisites and can offer to install build dependencies.
+Both version commands should identify 0.2.1. The prebuilt installer puts the matching programs in `~/.local/bin` by default. The source-build path has separate compiler prerequisites and can offer to install build dependencies.
 
 If the installer cannot verify a checksum or attestation, keep the error and retry only after checking the cause. Install `gh` through your trusted system package source if it is missing.
 

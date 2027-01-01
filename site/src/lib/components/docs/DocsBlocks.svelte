@@ -125,22 +125,39 @@
   .table-scroll {
     margin-top: 1rem;
     overflow-x: auto;
+    border: 1px solid var(--rule);
+    border-radius: 6px;
   }
 
   table {
     width: 100%;
-    min-width: 34rem;
     border-collapse: collapse;
     font-size: 0.875rem;
   }
 
+  thead {
+    background: var(--panel, var(--paper-raised));
+  }
+
   th,
   td {
-    padding: 0.75rem 1rem 0.75rem 0;
+    padding: 0.7rem 0.85rem;
     border-bottom: 1px solid var(--rule);
     text-align: left;
     vertical-align: top;
     line-height: 1.6;
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  tbody tr {
+    transition: background-color 120ms ease;
+  }
+
+  tbody tr:hover {
+    background: color-mix(in oklab, var(--ink) 4%, transparent);
   }
 
   th {
@@ -162,6 +179,13 @@
     color: var(--ink);
     font-family: var(--font-mono);
     font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    tbody tr {
+      transition: none;
+    }
   }
 
   .bullets-block {

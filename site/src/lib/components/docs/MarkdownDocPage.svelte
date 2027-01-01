@@ -17,6 +17,8 @@
     children: Snippet;
   } = $props();
   const path = $derived(page.url.pathname);
+  const sectionHref = $derived(path.startsWith('/runtimes/') ? '/runtimes/' : '/docs/');
+  const sectionLabel = $derived(path.startsWith('/runtimes/') ? 'Runtimes' : 'Docs');
   const sourceHref = $derived(
     `https://github.com/${metadata.source.repo}/blob/${metadata.source.reviewedCommit}/${metadata.source.path}`
   );
@@ -35,9 +37,11 @@
   <article class="markdown-document" data-doc-content>
     <div class="doc-main">
       <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="/docs/">Docs</a><span aria-hidden="true">/</span><span aria-current="page"
-          >{metadata.navLabel}</span
-        >
+        <ol>
+          <li><a href="/">Home</a></li>
+          <li><a href={sectionHref}>{sectionLabel}</a></li>
+          <li><span aria-current="page">{metadata.navLabel}</span></li>
+        </ol>
       </nav>
       <header>
         <h1>{metadata.title}</h1>
@@ -50,7 +54,7 @@
             ></span
           >
           <span aria-hidden="true">&middot;</span>
-          <a href={sourceHref}>{shortCommit} &#8599;</a>
+          <a href={sourceHref} target="_blank" rel="noopener noreferrer">{shortCommit} &#8599;</a>
         </p>
         <DocActions markdownHref={`/markdown${path}`} {sourceHref} />
       </header>
@@ -60,8 +64,10 @@
       <div class="markdown-body">{@render children()}</div>
       <footer>
         <p>
-          Source-reviewed against <a href={sourceHref}>{metadata.source.path}</a>
-          (<code>{shortCommit}</code>); examples are not executed on every host.
+          Source-reviewed against <a href={sourceHref} target="_blank" rel="noopener noreferrer"
+            >{metadata.source.path}</a
+          >
+          (<code>{shortCommit}</code>).
         </p>
         <a href="/docs/search/">Find another command or task</a>
       </footer>
@@ -103,18 +109,37 @@
       top: 2rem;
     }
   }
-  .breadcrumbs {
+  .breadcrumbs ol {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.6rem;
+    align-items: center;
+    gap: 0.45rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
     color: var(--ink-muted);
+    font-family: var(--font-mono);
     font-size: 0.75rem;
   }
+  .breadcrumbs li {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .breadcrumbs li + li::before {
+    content: '/';
+    color: var(--rule-strong);
+  }
   .breadcrumbs a {
+    color: var(--ink-muted);
     text-decoration: none;
   }
+  .breadcrumbs [aria-current='page'] {
+    color: var(--ink);
+  }
   header {
-    margin-top: 1.5rem;
+    padding: 1.5rem 0 1.25rem;
+    border-bottom: 1px solid var(--rule);
   }
   h1 {
     margin: 0;
@@ -122,6 +147,8 @@
     line-height: 1.1;
     font-weight: 700;
     letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
   }
   .description {
     max-width: 62ch;
@@ -129,6 +156,7 @@
     color: var(--ink-body);
     font-size: 1.0625rem;
     line-height: 1.65;
+    overflow-wrap: break-word;
   }
   .applicability {
     display: flex;
@@ -139,6 +167,7 @@
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.75rem;
+    line-height: 1.6;
   }
   .applicability a {
     color: var(--ink-muted);

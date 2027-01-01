@@ -4,12 +4,12 @@ description: Generate a reviewed Dockerfile, build with Docker or Podman, and ru
 navLabel: Containers
 section: Guides
 order: 70
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/containers.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - src/cli/container.rs
   - src/core/container.rs
@@ -65,7 +65,7 @@ These are generator defaults. It does not resolve every project's exact runtime 
 
 When the generated recipe needs a remote installer, OMG resolves a SHA-256 digest during generation and emits a verification step. Scripts are fetched over HTTPS; Go archive digests come from published Go release metadata.
 
-Generation fails if it cannot establish the required digests. The v0.1.224 CLI accepts `--base` for init and has no `--installer-digest` option. Retry a failed fetch after diagnosing publisher access rather than removing verification from the recipe.
+Generation fails if it cannot establish the required digests. You can pass `--base` to select a base image and repeatable `--installer-digest <URL=SHA256>` overrides to pin expected installer digests explicitly. Retry a failed fetch after diagnosing publisher access rather than removing verification from the recipe.
 
 A digest captured during generation identifies the bytes fetched then. It does not authenticate the publisher independently or lock all later package downloads. Review every emitted install step before building.
 

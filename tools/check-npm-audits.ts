@@ -31,7 +31,10 @@ class AuditFailed extends Data.TaggedError('AuditFailed')<AuditFailureDetails> {
 const PackageLockSchema = Schema.Struct({
   packages: Schema.Record({
     key: Schema.String,
-    value: Schema.Struct({ version: Schema.optional(Schema.String) }),
+    value: Schema.Struct({
+      name: Schema.optional(Schema.String),
+      version: Schema.optional(Schema.String),
+    }),
   }),
 });
 const OsvBatchResponseSchema = Schema.Struct({
@@ -193,7 +196,7 @@ function loadLockedPackages(
       const packages = new Map<string, LockedPackage>();
       for (const [path, entry] of Object.entries(lock.packages)) {
         if (entry.version === undefined) continue;
-        const name = packageNameFromLockPath(path);
+        const name = entry.name ?? packageNameFromLockPath(path);
         if (name === undefined) continue;
         const lockedPackage = { name, version: entry.version };
         packages.set(`${name}@${entry.version}`, lockedPackage);

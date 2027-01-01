@@ -223,9 +223,17 @@ async function apiSearch(url: URL, environment: DashboardEnvironment, context: D
     if (!upstream?.ok) {
       discardResponseBody(upstream);
       return respond(
-        JSON.stringify({ query: q, packages: [], advisories: [] }),
-        200,
-        new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+        JSON.stringify({
+          error: 'Search temporarily unavailable',
+          query: q,
+          packages: [],
+          advisories: [],
+        }),
+        503,
+        new Headers({
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+        })
       );
     }
     const decoded = Schema.decodeUnknownSync(searchResponse)(await upstream.json());
@@ -252,9 +260,17 @@ async function apiSearch(url: URL, environment: DashboardEnvironment, context: D
     );
   } catch {
     return respond(
-      JSON.stringify({ query: q, packages: [], advisories: [] }),
-      200,
-      new Headers({ 'Content-Type': 'application/json; charset=utf-8' })
+      JSON.stringify({
+        error: 'Search temporarily unavailable',
+        query: q,
+        packages: [],
+        advisories: [],
+      }),
+      503,
+      new Headers({
+        'Content-Type': 'application/json; charset=utf-8',
+        'Cache-Control': 'no-store',
+      })
     );
   }
 }

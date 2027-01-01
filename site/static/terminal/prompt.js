@@ -500,8 +500,9 @@ class OmgTerminal extends HTMLElement {
       return;
     }
 
-    if (!this.#active && event.key === 'Tab') {
+    if (!this.#active && event.key === 'Tab' && !event.shiftKey) {
       const base = this.#tabPrefix || this.input.value;
+      if (base.trim().length === 0) return;
       const lower = base.toLowerCase();
       const matches = this.#completions.filter(cmd => cmd.toLowerCase().startsWith(lower));
       if (matches.length > 0) {

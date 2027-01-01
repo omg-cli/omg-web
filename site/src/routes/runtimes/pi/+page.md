@@ -4,12 +4,12 @@ description: 'Install exact Pi coding-agent releases with npm scripts disabled, 
 navLabel: 'Pi'
 section: Runtimes
 order: 103
-release: v0.1.224
+release: v0.2.1
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: f0d8cb5d8a95dbbc6cae50460178702ac0263ebb
-  reviewedAt: '2026-11-11'
+  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
+  reviewedAt: '2026-12-26'
 implementation:
   - src/runtimes/pi.rs
   - src/runtimes/common.rs
@@ -19,7 +19,7 @@ implementation:
 
 ## What this manager installs
 
-Pi is a coding-agent tool, not a programming language. OMG v0.1.224 manages versions of the npm package `@earendil-works/pi-coding-agent` in its own version tree.
+Pi is a coding-agent tool, not a programming language. OMG v0.2.1 manages versions of the npm package `@earendil-works/pi-coding-agent` in its own version tree.
 
 A working, compatible Node.js and npm must already be available on PATH. This manager invokes npm; it does not download a standalone Pi archive or automatically install Node.js for you. OMG's published CLI targets are Linux x86_64 and Apple Silicon macOS, with supported Linux guests used for WSL. There is no native Windows installation path here.
 
@@ -44,7 +44,7 @@ omg list pi
 omg which pi
 ```
 
-`omg list pi --available` is explicitly unsupported in v0.1.224. The provider does not resolve `latest`, version ranges, or npm distribution tags into exact OMG version directories. Obtain the desired exact release from the package publisher before installing it.
+`omg list pi --available` is explicitly unsupported in v0.2.1. The provider does not resolve `latest`, version ranges, or npm distribution tags into exact OMG version directories. Obtain the desired exact release from the package publisher before installing it.
 
 After successful installation and shell activation, inspect the executable at a fresh prompt:
 

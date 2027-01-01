@@ -175,7 +175,7 @@ export function forwardSiteAnalytics(
       );
       if (!response.ok) {
         await response.body?.cancel();
-        throw new SiteAnalyticsRejected(503);
+        throw new SiteAnalyticsRejected(response.status === 400 ? 400 : 503);
       }
       const responseText = await readBoundedText(response, RESPONSE_LIMIT, 503, 503);
       let responseJson: unknown;

@@ -75,7 +75,7 @@
               <th scope="col">Lifecycle</th>
               <th scope="col">License</th>
               <th scope="col">Engagement</th>
-              <th scope="col">30d activity</th>
+              <th scope="col">Usage &amp; 30d activity</th>
               <th scope="col"><span class="visually-hidden">Inspect</span></th>
             </tr>
           </thead>
@@ -105,8 +105,8 @@
                   <small>{formatCount(customer.activeMachines)} active machines</small>
                 </td>
                 <td>
-                  <strong>{formatCount(customer.totalCommands)} commands</strong>
-                  <small>{formatCount(customer.activeDays30d)} active days</small>
+                  <strong>{formatCount(customer.totalCommands)} lifetime commands</strong>
+                  <small>{formatCount(customer.activeDays30d)} active days (30d)</small>
                 </td>
                 <td>
                   <form method="POST" action="?/inspect">

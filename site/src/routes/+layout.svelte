@@ -10,7 +10,7 @@
 
   let { children }: { children: Snippet } = $props();
   let isAdminRoute = $derived(page.url.pathname.startsWith('/admin'));
-  let isWorkspaceRoute = $derived(isAdminRoute || page.url.pathname.startsWith('/dashboard'));
+  let isWorkspaceRoute = $derived(isAdminRoute);
 
   afterNavigate(() => trackAnalyticsNavigation());
   $effect(() => {

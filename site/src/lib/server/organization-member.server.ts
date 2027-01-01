@@ -32,6 +32,11 @@ const CURRENT_SESSION_QUERY = `SELECT created_at AS "createdAt"
 FROM auth_session
 WHERE user_id = ? AND token = ? AND expires_at > ?
 LIMIT 2`;
+const LOCK_CURRENT_OWNER_QUERY = `UPDATE auth_member
+SET role = 'owner'
+WHERE organization_id = ?
+  AND user_id = ?
+  AND role = 'owner'`;
 const PROMOTE_OWNER_QUERY = `UPDATE auth_member
 SET role = 'owner'
 WHERE id = ?
@@ -256,6 +261,7 @@ export async function transferOrganizationOwnership(
   }
   try {
     const results: ReadonlyArray<OrganizationMemberWriteResult> = await database.batch([
+      database.prepare(LOCK_CURRENT_OWNER_QUERY).bind(organizationId, identity.id),
       database
         .prepare(PROMOTE_OWNER_QUERY)
         .bind(
@@ -272,7 +278,7 @@ export async function transferOrganizationOwnership(
         .prepare(DEMOTE_OWNER_QUERY)
         .bind(organizationId, identity.id, organizationId, target.id),
     ]);
-    if (results.length !== 2 || results.some(result => result.meta.changes !== 1)) {
+    if (results.length !== 3 || results.some(result => result.meta.changes !== 1)) {
       throw new OrganizationMemberTransferConflict();
     }
   } catch (cause) {

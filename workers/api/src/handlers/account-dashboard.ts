@@ -1,31 +1,119 @@
 import * as Schema from 'effect/Schema';
 import { Effect } from 'effect';
-import {
-  LicensingDashboardSchema,
-  type LicensingDashboard,
-} from '../../../../shared/licensing-dashboard';
+import { D1Number, NullableStringSchema } from '../../../../shared/d1-rows';
 import { type Env, errorResponse, respondFromEffect, ACHIEVEMENTS, TIER_FEATURES } from '../api';
 import { isAdminCustomer, requireSession, type SessionUnauthorizedError } from '../admin-auth';
 import { casesHandled } from '../prelude';
 import {
   AccountDashboardParseError,
   AchievementUnlockRowSchema,
-  CommandBreakdownRowSchema,
   DailyUsageRowSchema,
-  DashboardLicenseRowSchema,
   DashboardMachineRowSchema,
   InvoiceRowSchema,
   LeaderboardRowSchema,
   StreakDateRowSchema,
   SubscriptionRowSchema,
   UsageStatsRowSchema,
-  BetterUsersRowSchema,
-  DistinctCountRowSchema,
   TopPackageRowSchema,
   TopRuntimeRowSchema,
   decodeRow,
   decodeRowArray,
 } from '../contracts/account-dashboard';
+
+/** License columns loaded by general `/api/dashboard` reads (never selects raw `license_key`). */
+const AccountLicenseRowSchema = Schema.Struct({
+  id: Schema.String.pipe(Schema.minLength(1)),
+  tier: Schema.String,
+  status: Schema.String,
+  max_seats: Schema.optional(Schema.Union(Schema.Null, Schema.Number)),
+  max_machines: Schema.optional(Schema.Union(Schema.Null, Schema.Number)),
+  expires_at: Schema.Union(Schema.Null, Schema.String),
+});
+
+/** Combined 30-day cohort rank and total active license count from one `usage_daily` scan. */
+const PercentileCohortRowSchema = Schema.Struct({
+  total_users: D1Number,
+  better_users: D1Number,
+});
+
+/** Account dashboard wire schema without raw `license_key` credential material. */
+export const AccountDashboardResponseSchema = Schema.Struct({
+  user: Schema.Struct({
+    id: Schema.String,
+    email: Schema.String,
+    name: NullableStringSchema,
+    avatar_url: NullableStringSchema,
+    created_at: Schema.String,
+  }),
+  license: Schema.Struct({
+    id: Schema.String,
+    tier: Schema.String,
+    status: Schema.String,
+    max_machines: Schema.Number,
+    expires_at: NullableStringSchema,
+    features: Schema.Array(Schema.String),
+  }),
+  machines: Schema.Array(DashboardMachineRowSchema),
+  usage: Schema.Struct({
+    total_commands: Schema.Number,
+    total_packages_installed: Schema.Number,
+    total_packages_searched: Schema.Number,
+    total_runtimes_switched: Schema.Number,
+    total_sbom_generated: Schema.Number,
+    total_vulnerabilities_found: Schema.Number,
+    total_time_saved_ms: Schema.Number,
+    current_streak: Schema.Number,
+    longest_streak: Schema.Number,
+    daily: Schema.Array(
+      Schema.Struct({
+        date: Schema.String,
+        commands_run: Schema.Number,
+        time_saved_ms: Schema.Number,
+      })
+    ),
+    breakdown: Schema.Struct({
+      installed: Schema.Number,
+      searched: Schema.Number,
+      switched: Schema.Number,
+      sbom: Schema.Number,
+      vulns: Schema.Number,
+    }),
+  }),
+  achievements: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      emoji: Schema.String,
+      name: Schema.String,
+      description: Schema.String,
+      unlocked: Schema.Boolean,
+      unlocked_at: NullableStringSchema,
+    })
+  ),
+  subscription: Schema.Union(
+    Schema.Null,
+    Schema.Struct({
+      status: Schema.String,
+      current_period_start: NullableStringSchema,
+      current_period_end: NullableStringSchema,
+      cancel_at_period_end: Schema.Number,
+    })
+  ),
+  invoices: Schema.Array(Schema.Unknown),
+  is_admin: Schema.Boolean,
+  leaderboard: Schema.Array(
+    Schema.Struct({
+      user: Schema.String,
+      time_saved: Schema.Number,
+    })
+  ),
+  global_stats: Schema.Struct({
+    top_package: Schema.NullOr(Schema.String),
+    top_runtime: Schema.NullOr(Schema.String),
+    percentile: Schema.NullOr(Schema.Number),
+  }),
+});
+
+export type AccountDashboardResponse = Schema.Schema.Type<typeof AccountDashboardResponseSchema>;
 
 /** The customer has no license row. */
 class LicenseNotFoundError extends Error {
@@ -73,10 +161,8 @@ function queryDashboardReads(db: D1Database, customerId: string, licenseId: stri
         streak,
         subscription,
         invoices,
-        breakdown,
         topPackage,
         topRuntime,
-        percentileTotal,
         leaderboard,
       ] = await db.batch([
         db
@@ -131,13 +217,6 @@ function queryDashboardReads(db: D1Database, customerId: string, licenseId: stri
           .bind(customerId),
         db
           .prepare(
-            `SELECT packages_installed, packages_searched, runtimes_switched, sbom_generated, vulnerabilities_found
-       FROM usage_daily
-       WHERE license_id = ? AND date >= date('now', '-30 days')`
-          )
-          .bind(licenseId),
-        db
-          .prepare(
             `SELECT package_name
        FROM usage_package_daily
        WHERE license_id = ? AND date >= date('now', '-30 days')
@@ -157,9 +236,6 @@ function queryDashboardReads(db: D1Database, customerId: string, licenseId: stri
           )
           .bind(licenseId),
         db.prepare(
-          `SELECT COUNT(DISTINCT license_id) as count FROM usage_daily WHERE date >= date('now', '-30 days')`
-        ),
-        db.prepare(
           `SELECT SUBSTR(c.email, 1, 1) || '***' as user, SUM(u.time_saved_ms) as time_saved
        FROM usage_daily u
        JOIN licenses l ON u.license_id = l.id
@@ -177,10 +253,8 @@ function queryDashboardReads(db: D1Database, customerId: string, licenseId: stri
         !streak?.success ||
         !subscription?.success ||
         !invoices?.success ||
-        !breakdown?.success ||
         !topPackage?.success ||
         !topRuntime?.success ||
-        !percentileTotal?.success ||
         !leaderboard?.success
       ) {
         throw new Error('Incomplete dashboard batch results');
@@ -193,10 +267,8 @@ function queryDashboardReads(db: D1Database, customerId: string, licenseId: stri
         streak,
         subscription,
         invoices,
-        breakdown,
         topPackage,
         topRuntime,
-        percentileTotal,
         leaderboard,
       };
     },
@@ -215,7 +287,7 @@ function getAccountDashboard(
   request: Request,
   env: Env
 ): Effect.Effect<
-  LicensingDashboard,
+  AccountDashboardResponse,
   | SessionUnauthorizedError
   | LicenseNotFoundError
   | AccountDashboardParseError
@@ -235,7 +307,7 @@ function getAccountDashboard(
 
     const licenseRow = yield* queryFirst(
       env.DB,
-      `SELECT id, license_key, tier, status, max_seats, max_machines, expires_at
+      `SELECT id, tier, status, max_seats, max_machines, expires_at
        FROM licenses WHERE customer_id = ?`,
       [user.id],
       'findLicense'
@@ -244,7 +316,7 @@ function getAccountDashboard(
       return yield* Effect.fail(new LicenseNotFoundError());
     }
     const license = yield* decodeRow(
-      DashboardLicenseRowSchema,
+      AccountLicenseRowSchema,
       'License row has an invalid shape',
       licenseRow
     );
@@ -345,22 +417,13 @@ function getAccountDashboard(
       invoiceResult.results
     );
 
-    const breakdownResult = reads.breakdown;
-    const breakdownRows = yield* decodeRowArray(
-      CommandBreakdownRowSchema,
-      'Breakdown rows have an invalid shape',
-      breakdownResult.results
-    );
-    const breakdown = breakdownRows.reduce(
-      (acc, row) => ({
-        installed: acc.installed + row.packages_installed,
-        searched: acc.searched + row.packages_searched,
-        switched: acc.switched + row.runtimes_switched,
-        sbom: acc.sbom + row.sbom_generated,
-        vulns: acc.vulns + row.vulnerabilities_found,
-      }),
-      { installed: 0, searched: 0, switched: 0, sbom: 0, vulns: 0 }
-    );
+    const breakdown = {
+      installed: usageStats.total_packages_installed,
+      searched: usageStats.total_packages_searched,
+      switched: usageStats.total_runtimes_switched,
+      sbom: usageStats.total_sbom_generated,
+      vulns: usageStats.total_vulnerabilities_found,
+    };
 
     const topPackageRow = reads.topPackage.results[0] ?? null;
     const topPackage =
@@ -382,34 +445,28 @@ function getAccountDashboard(
             topRuntimeRow
           )).dimension;
 
-    const rankRow = yield* queryFirst(
+    const cohortRow = yield* queryFirst(
       env.DB,
-      `SELECT COUNT(*) as better_users FROM (
-         SELECT license_id FROM usage_daily
+      `SELECT
+         COUNT(*) AS total_users,
+         SUM(CASE WHEN total_commands > ? THEN 1 ELSE 0 END) AS better_users
+       FROM (
+         SELECT license_id, COALESCE(SUM(commands_run), 0) AS total_commands
+         FROM usage_daily
          WHERE date >= date('now', '-30 days')
-         GROUP BY license_id HAVING SUM(commands_run) > ?
+         GROUP BY license_id
        ) AS ranked_licenses`,
       [usageStats.total_commands],
       'percentileRank'
     );
-    const totalUsersRow = reads.percentileTotal.results[0] ?? null;
-    const betterUsers =
-      rankRow === null
+    const cohort =
+      cohortRow === null
         ? null
-        : (yield* decodeRow(BetterUsersRowSchema, 'Rank row has an invalid shape', rankRow))
-            .better_users;
-    const totalUsers =
-      totalUsersRow === null
-        ? null
-        : (yield* decodeRow(
-            DistinctCountRowSchema,
-            'User count row has an invalid shape',
-            totalUsersRow
-          )).count;
+        : yield* decodeRow(PercentileCohortRowSchema, 'Rank row has an invalid shape', cohortRow);
     const percentile =
-      betterUsers === null || totalUsers === null || totalUsers === 0
+      cohort === null || cohort.total_users === 0
         ? null
-        : Math.round((1 - betterUsers / totalUsers) * 100);
+        : Math.round((1 - cohort.better_users / cohort.total_users) * 100);
 
     const leaderboardResult = reads.leaderboard;
     const leaderboard = yield* decodeRowArray(
@@ -428,7 +485,6 @@ function getAccountDashboard(
       },
       license: {
         id: license.id,
-        license_key: license.license_key,
         tier: license.tier,
         status: license.status,
         max_machines: license.max_seats ?? license.max_machines ?? 1,
@@ -476,7 +532,7 @@ function getAccountDashboard(
 export function handleGetDashboard(request: Request, env: Env): Promise<Response> {
   const dashboard = getAccountDashboard(request, env).pipe(
     Effect.flatMap(payload =>
-      Schema.decodeUnknown(LicensingDashboardSchema)(payload).pipe(
+      Schema.decodeUnknown(AccountDashboardResponseSchema)(payload).pipe(
         Effect.mapError(
           cause => new AccountDashboardParseError('Dashboard response has an invalid shape', cause)
         )

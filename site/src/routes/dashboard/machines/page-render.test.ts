@@ -46,7 +46,7 @@ describe('account machines page', () => {
       props: { data: { machines: { status: 'unavailable' } }, form: null, params: {} },
     });
 
-    expect(empty.body).toContain('No active machines have reported to this license.');
+    expect(empty.body).toContain('No active machines are linked to this account.');
     expect(unavailable.body).toContain('Machine data is temporarily unavailable.');
   });
 });

@@ -158,6 +158,8 @@
     border: 1px solid var(--line);
     background: color-mix(in srgb, var(--surface) 94%, transparent);
     padding: clamp(1.25rem, 3vw, 2.5rem);
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .back-link,
