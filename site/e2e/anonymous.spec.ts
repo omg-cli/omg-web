@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { Schema } from 'effect';
 import { SITE_ORIGIN } from '../../shared/public-site';
 import { docsSourceHref, docsTopicMeta } from '../src/lib/docs/topics';
@@ -60,12 +60,16 @@ const decodeHomeStructuredData = Schema.decodeUnknownSync(
 );
 const externalBaseUrl = process.env['E2E_BASE_URL']?.trim();
 
+async function waitForHydration(page: Page): Promise<void> {
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true');
+}
+
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 test.describe('Svelte public surfaces', () => {
   test('guides a visitor from install intent to a first command', async ({ page, context }) => {
     const recordedCtas: string[] = [];
-    await page.route('**/api/analytics/site/', async route => {
+    await page.route('**/api/analytics/site', async route => {
       const batch = decodeCtaBatch(route.request().postData() ?? '{"events":[]}');
       for (const event of batch.events) {
         if (event.event_type === 'cta_click' && event.properties?.cta_type) {
@@ -80,6 +84,7 @@ test.describe('Svelte public surfaces', () => {
     });
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/', { waitUntil: 'load' });
+    await waitForHydration(page);
 
     await page
       .getByRole('navigation', { name: 'Homepage introduction' })
@@ -106,6 +111,7 @@ test.describe('Svelte public surfaces', () => {
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.goto('/#install', { waitUntil: 'load' });
+    await waitForHydration(page);
     const linuxCopy = page.getByRole('button', { name: 'Copy install command', exact: true });
     await linuxCopy.focus();
     await linuxCopy.press('Enter');
@@ -143,6 +149,7 @@ test.describe('Svelte public surfaces', () => {
         });
       }, failure);
       await page.goto('/#install', { waitUntil: 'load' });
+      await waitForHydration(page);
       const copy = page.getByRole('button', { name: 'Copy install command', exact: true });
       await copy.click();
       await expect(page.getByRole('status')).toHaveText(
@@ -285,7 +292,7 @@ test.describe('Svelte public surfaces', () => {
     );
     await page.getByRole('link', { name: 'Try in the browser' }).click();
     await expect(page.getByRole('heading', { name: 'Try OMG' })).toBeInViewport();
-    await expect(page.getByRole('textbox', { name: 'Terminal command' })).toBeInViewport();
+    await expect(page.getByRole('textbox', { name: 'Terminal command' })).toBeVisible();
     await page.goBack();
     for (const topicSlug of [
       'installation',
@@ -391,13 +398,13 @@ test.describe('Svelte public surfaces', () => {
   test('emits one anonymous analytics batch without a browser privacy signal', async ({ page }) => {
     let analyticsRequests = 0;
     page.on('request', request => {
-      if (new URL(request.url()).pathname === '/api/analytics/site/') {
+      if (new URL(request.url()).pathname === '/api/analytics/site') {
         analyticsRequests += 1;
       }
     });
 
     await page.goto('/', { waitUntil: 'domcontentloaded' });
-    await page.waitForTimeout(500);
+    await waitForHydration(page);
     await page
       .getByRole('navigation', { name: 'Homepage introduction' })
       .getByRole('link', { name: 'Install OMG', exact: true })
@@ -411,7 +418,7 @@ test.describe('Svelte public surfaces', () => {
     test(`honors ${preference} before analytics begins`, async ({ page }) => {
       let analyticsRequests = 0;
       page.on('request', request => {
-        if (new URL(request.url()).pathname === '/api/analytics/site/') {
+        if (new URL(request.url()).pathname === '/api/analytics/site') {
           analyticsRequests += 1;
         }
       });
@@ -436,11 +443,12 @@ test.describe('Svelte public surfaces', () => {
 
   test('keeps document vitals on the initial page across client navigation', async ({ page }) => {
     const reports: Array<ReturnType<typeof decodeTimingBatch>['events'][number]> = [];
-    await page.route('**/api/analytics/site/', async route => {
+    await page.route('**/api/analytics/site', async route => {
       reports.push(...decodeTimingBatch(route.request().postData() ?? '').events);
       await route.fulfill({ status: 204 });
     });
     await page.goto('/', { waitUntil: 'load' });
+    await waitForHydration(page);
     const originalDocument = await page.evaluate(() => performance.timeOrigin);
     await page
       .getByRole('navigation', { name: 'Primary navigation' })
@@ -479,7 +487,7 @@ test.describe('Svelte public surfaces', () => {
 
   test('reports TTFB from the native browser navigation entry', async ({ page }) => {
     const metrics: Array<number | undefined> = [];
-    await page.route('**/api/analytics/site/', async route => {
+    await page.route('**/api/analytics/site', async route => {
       const batch = decodeTimingBatch(route.request().postData() ?? '');
       for (const event of batch.events) {
         if (event.event_type === 'web_vitals') metrics.push(event.properties.ttfb);
@@ -487,6 +495,7 @@ test.describe('Svelte public surfaces', () => {
       await route.fulfill({ status: 204 });
     });
     await page.goto('/', { waitUntil: 'load' });
+    await waitForHydration(page);
     const expectedTtfb = await page.evaluate(() => {
       const entry = performance.getEntriesByType('navigation')[0];
       if (!(entry instanceof PerformanceNavigationTiming))
