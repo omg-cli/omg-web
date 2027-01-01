@@ -23,6 +23,21 @@ export const TagColor = Schema.String.check(Schema.isPattern(/^#[0-9a-fA-F]{6}$/
 /** Machine hostname or label reported by the CLI. */
 export const MachineText = Schema.String.check(Schema.isMaxLength(256));
 
+/** ISO/RFC timestamp string accepted at private Worker boundaries. */
+export const TimestampText = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(64),
+  Schema.makeFilter(value => Number.isFinite(Date.parse(value)))
+);
+
+/** Calendar day (`YYYY-MM-DD`) accepted at private Worker boundaries. */
+export const DayText = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(64),
+  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u),
+  Schema.makeFilter(value => Number.isFinite(Date.parse(`${value}T00:00:00Z`)))
+);
+
 /** Normalize optional persisted text while preserving an explicit unavailable state. */
 export function normalizedOptionalText(value: string | null): string | null {
   const normalized = value?.trim();

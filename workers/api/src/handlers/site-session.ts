@@ -16,6 +16,21 @@ import {
   requireInternalRequest,
 } from '../internal-rate-limit';
 
+const SiteSessionActionRequestSchema = Schema.extend(
+  SiteSessionRequestSchema,
+  Schema.Struct({
+    betterAuthSessionId: Schema.optional(
+      Schema.String.pipe(Schema.minLength(1), Schema.maxLength(256))
+    ),
+    action: Schema.optional(Schema.Literal('mint', 'revoke')),
+  })
+);
+
+type SiteSessionActionResponse =
+  | SiteSessionWorkerResponse
+  | { readonly revoked: true; readonly customerId: string }
+  | { readonly revoked: false };
+
 /** The database was unavailable or returned an unreadable row during site-session minting. */
 class CustomerStoreUnavailable extends Error {
   readonly _tag = 'CustomerStoreUnavailable';
@@ -26,6 +41,7 @@ class CustomerStoreUnavailable extends Error {
       | 'insertLicense'
       | 'syncRole'
       | 'revokeSessionsOnRoleChange'
+      | 'revokeSession'
       | 'deriveSessionToken'
       | 'insertSession',
     override readonly cause?: unknown
@@ -55,11 +71,11 @@ function mintSiteSession(
   request: Request,
   env: Env
 ): Effect.Effect<
-  SiteSessionWorkerResponse,
+  SiteSessionActionResponse,
   InvalidJsonBodyError | CustomerStoreUnavailable | InternalRateLimitError
 > {
   return Effect.gen(function* () {
-    const body = yield* decodeJsonBody(request, SiteSessionRequestSchema);
+    const body = yield* decodeJsonBody(request, SiteSessionActionRequestSchema);
     yield* enforceInternalPrincipalRateLimit(env, 'internal_site_session:customer', body.email);
     const customerRow = yield* storeOperation('findByEmail', () =>
       env.DB.prepare(`SELECT id, email, admin FROM customers WHERE email = ?`)
@@ -72,6 +88,44 @@ function mintSiteSession(
         : yield* decodeCustomerRow(customerRow).pipe(
             Effect.mapError(cause => new CustomerStoreUnavailable('findByEmail', cause))
           );
+
+    if (body.action === 'revoke') {
+      if (customer === null) {
+        return { revoked: false as const };
+      }
+      const customerId = customer.id;
+      if (body.betterAuthSessionId !== undefined) {
+        const token = Schema.decodeUnknownSync(SessionToken)(
+          yield* Effect.tryPromise({
+            try: () =>
+              deriveSiteSessionToken(
+                env.JWT_SECRET,
+                customerId,
+                body.betterAuthUserId ?? body.email,
+                body.betterAuthSessionId
+              ),
+            catch: cause => new CustomerStoreUnavailable('deriveSessionToken', cause),
+          })
+        );
+        const tokenHash = yield* Effect.tryPromise({
+          try: () => hashSessionToken(token),
+          catch: cause => new CustomerStoreUnavailable('deriveSessionToken', cause),
+        });
+        yield* storeOperation('revokeSession', () =>
+          env.DB.prepare(
+            `DELETE FROM sessions WHERE customer_id = ? AND (token_hash = ? OR token = ?)`
+          )
+            .bind(customerId, tokenHash, tokenHash)
+            .run()
+        );
+      } else {
+        yield* storeOperation('revokeSession', () =>
+          env.DB.prepare(`DELETE FROM sessions WHERE customer_id = ?`).bind(customerId).run()
+        );
+      }
+      yield* logAudit(env.DB, customerId, 'site.session_revoked', 'customer', customerId, request);
+      return { revoked: true as const, customerId };
+    }
 
     const admin = body.role === 'admin' ? 1 : 0;
     if (customer === null) {
@@ -130,7 +184,12 @@ function mintSiteSession(
     const token = Schema.decodeUnknownSync(SessionToken)(
       yield* Effect.tryPromise({
         try: () =>
-          deriveSiteSessionToken(env.JWT_SECRET, customer.id, body.betterAuthUserId ?? body.email),
+          deriveSiteSessionToken(
+            env.JWT_SECRET,
+            customer.id,
+            body.betterAuthUserId ?? body.email,
+            body.betterAuthSessionId
+          ),
         catch: cause => new CustomerStoreUnavailable('deriveSessionToken', cause),
       })
     );
@@ -141,13 +200,16 @@ function mintSiteSession(
     const sessionId = crypto.randomUUID();
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
     yield* storeOperation('insertSession', () =>
-      env.DB.prepare(
-        `INSERT INTO sessions (id, customer_id, token, token_hash, expires_at)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT (token) DO UPDATE SET expires_at = excluded.expires_at`
-      )
-        .bind(sessionId, customer.id, tokenHash, tokenHash, expiresAt)
-        .run()
+      env.DB.batch([
+        env.DB.prepare(
+          `DELETE FROM sessions WHERE customer_id = ? AND julianday(expires_at) <= julianday('now')`
+        ).bind(customer.id),
+        env.DB.prepare(
+          `INSERT INTO sessions (id, customer_id, token, token_hash, expires_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT (token) DO UPDATE SET expires_at = excluded.expires_at`
+        ).bind(sessionId, customer.id, tokenHash, tokenHash, expiresAt),
+      ])
     );
     return { token, expiresAt, customerId: customer.id };
   });

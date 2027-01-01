@@ -15,7 +15,10 @@ if (stageFlags.length !== 1 || stage === undefined || !allowedStages.has(stage))
   process.stderr.write('[alchemy-env] --stage must be exactly shadow or prod\n');
   process.exit(1);
 }
-if (alchemyArguments.includes('deploy') && stage === 'prod') {
+if (
+  (alchemyArguments.includes('deploy') || alchemyArguments.includes('destroy')) &&
+  stage === 'prod'
+) {
   process.stderr.write('[alchemy-env] use npm run release:production for production deploys\n');
   process.exit(1);
 }

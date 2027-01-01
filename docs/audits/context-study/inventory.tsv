@@ -1,0 +1,209 @@
+path	bytes	audience	baseline	runs_opened	remaining_bytes	disposition
+.gitattributes	668	executable policy or configuration	tracked	0	668	preserved
+.github/CODEOWNERS	170	operator or contributor reference	tracked	0	170	preserved
+.github/workflows/ci.yml	4517	executable policy or configuration	tracked	0	4517	preserved
+.github/workflows/production.yml	2395	executable policy or configuration	tracked	0	2395	preserved
+.gitignore	348	executable policy or configuration	tracked	0	348	preserved
+.gitleaks.toml	1181	executable policy or configuration	tracked	0	1181	preserved
+.impeccable/.gitignore	121	executable policy or configuration	tracked	0	121	preserved
+.impeccable/critique/2026-11-18T12-26-54Z__getomg-dev.md	4876	local design critique	untracked	0	4876	preserved
+.impeccable/design.json	30693	design or implementation guidance	tracked	0	30693	preserved
+.impeccable/surfaces/site-src-routes-docs-page-svelte.md	4058	design or implementation guidance	tracked	0	0	deleted
+.impeccable/surfaces/site-src-routes-page-svelte.md	3761	design or implementation guidance	tracked	0	0	deleted
+.pi/skills/verify-omg-web/SKILL.md	5167	agent skill	tracked	0	0	deleted
+.pi/skills/verify-omg-web/features/README.md	1481	agent skill	tracked	0	0	deleted
+.pi/skills/verify-omg-web/features/account-and-operator.md	2893	agent skill	tracked	0	0	deleted
+.pi/skills/verify-omg-web/features/authentication.md	1391	agent skill	tracked	0	0	deleted
+.pi/skills/verify-omg-web/features/billing-fail-closed.md	2205	agent skill	tracked	0	0	deleted
+.pi/skills/verify-omg-web/features/documentation-and-legal.md	1417	agent skill	tracked	0	0	deleted
+.pi/skills/verify-omg-web/features/public-site.md	1082	agent skill	tracked	0	0	deleted
+.serena/project.local.yml	402	local agent configuration	untracked	0	402	preserved
+.serena/project.yml	11203	local agent configuration	untracked	0	11203	preserved
+.snyk	4651	executable policy or configuration	tracked	0	4651	preserved
+CHANGELOG.md	353	historical evidence	tracked	0	353	preserved
+CONTRIBUTING.md	1915	operator or contributor reference	tracked	0	1141	shortened
+DESIGN.md	14712	design or implementation guidance	tracked	0	3912	shortened
+LICENSE	1065	license	tracked	0	1065	preserved
+PRODUCT.md	2074	design or implementation guidance	tracked	0	2074	preserved
+README.md	752	operator or contributor reference	tracked	0	752	preserved
+SECURITY.md	723	operator or contributor reference	tracked	0	723	preserved
+docs/adr/0001-server-first-protected-workspaces.md	2715	design or implementation guidance	tracked	0	793	shortened
+docs/adr/0002-better-auth-organization-memberships.md	3384	design or implementation guidance	tracked	0	1022	shortened
+docs/audits/2026-11-11-cli-documentation.md	33314	historical evidence	tracked	0	33314	preserved
+docs/audits/2026-11-11-web-code.md	16358	historical evidence	tracked	0	16358	preserved
+docs/audits/2026-11-18-documentation-experience.md	13618	historical evidence	tracked	0	13618	preserved
+docs/audits/2026-11-30-omg-advisory-runtime-enterprise.md	31414	historical evidence	tracked	0	31414	preserved
+docs/decisions/2026-11-11-documentation-platform.md	4380	design or implementation guidance	tracked	0	2599	shortened
+docs/design/website-redesign.md	4174	design or implementation guidance	tracked	0	4028	shortened
+docs/operations/advisory-intake-sources.md	23173	operator or contributor reference	tracked	0	23173	preserved
+docs/operations/advisory-sources-and-architecture.md	6189	operator or contributor reference	tracked	0	6189	preserved
+docs/operations/audit-remediation-status.md	48897	operator or contributor reference	tracked	0	48897	preserved
+docs/operations/auth-ingestion-boundaries.md	3738	operator or contributor reference	tracked	0	3738	preserved
+docs/operations/cloudflare-acceptance.md	7073	operator or contributor reference	tracked	0	7073	preserved
+docs/operations/cloudflare-delivery-plan.md	16482	operator or contributor reference	tracked	0	16482	preserved
+docs/operations/cloudflare-environment-readiness.md	5170	operator or contributor reference	tracked	0	5170	preserved
+docs/operations/cloudflare-staging.md	21288	operator or contributor reference	tracked	0	21288	preserved
+docs/operations/d1-recovery-drill.md	2888	operator or contributor reference	tracked	0	1926	shortened
+docs/operations/dashboard-d1-batch.md	3239	operator or contributor reference	tracked	0	3239	preserved
+docs/operations/dependency-pins.md	5866	operator or contributor reference	tracked	0	4502	shortened
+docs/operations/documentation-maintenance.md	11387	operator or contributor reference	tracked	0	9566	shortened
+docs/operations/legacy-public-redirects.json	2307	operator or contributor reference	tracked	0	2307	preserved
+docs/operations/observability.md	26870	operator or contributor reference	tracked	0	26870	preserved
+docs/operations/omg-metric-alert-candidates.json	7113	operator or contributor reference	tracked	0	7113	preserved
+docs/operations/omg-observability-queries.json	2859	operator or contributor reference	tracked	0	2859	preserved
+docs/operations/omg-runtime-issue-automations.json	1393	operator or contributor reference	tracked	0	1393	preserved
+docs/operations/omg-scanner-waf-rules.json	34645	operator or contributor reference	tracked	0	34645	preserved
+docs/operations/security-updates.md	3164	operator or contributor reference	tracked	0	3164	preserved
+docs/operations/seo-discovery-release.md	14235	operator or contributor reference	tracked	0	14161	shortened
+docs/operations/seo-plan.md	20009	operator or contributor reference	tracked	0	20009	preserved
+docs/operations/snyk-development-scan-2026-11-20.json	2506	operator or contributor reference	tracked	0	2506	preserved
+docs/operations/snyk-license-acceptance-2026-11-20.json	1914	operator or contributor reference	tracked	0	1914	preserved
+docs/operations/snyk-license-approvals-2026-11-20.json	23983	operator or contributor reference	tracked	0	23983	preserved
+docs/operations/snyk-license-review-2026-11-20.md	3903	operator or contributor reference	tracked	0	3903	preserved
+docs/operations/snyk-review-2026-11-20.json	1275	historical evidence	tracked	0	1275	preserved
+docs/operations/snyk-review-2026-11-20.md	10854	historical evidence	tracked	0	10854	preserved
+docs/operations/social-previews.md	2294	operator or contributor reference	tracked	0	1553	shortened
+docs/operations/staging-release.md	9230	operator or contributor reference	tracked	0	9230	preserved
+docs/operations/svelte-auth-cutover.md	4226	operator or contributor reference	tracked	0	4226	preserved
+docs/operations/svelte-cutover-decisions.tsv	3745	operator or contributor reference	tracked	0	3745	preserved
+docs/operations/svelte-production-cutover.md	10418	operator or contributor reference	tracked	0	10418	preserved
+docs/operations/third-party-tooling-notices.md	1953	operator or contributor reference	tracked	0	1953	preserved
+docs/specs/organization-workspace.md	13370	design or implementation guidance	tracked	0	1467	shortened
+docs/superpowers/plans/2026-09-14-seo-discovery.md	3068	design or implementation guidance	tracked	0	0	deleted
+docs/superpowers/plans/2026-11-11-documentation-upgrade.md	6405	design or implementation guidance	tracked	0	0	deleted
+docs/tasks/organization-workspace.md	5862	design or implementation guidance	tracked	0	574	shortened
+docs/tasks/protected-surface-parity.md	6828	design or implementation guidance	tracked	0	756	shortened
+exa-results/omg-seo-2026-09-14/research.md	18721	historical evidence	tracked	0	18721	preserved
+omg-web-threat-model.md	37969	historical evidence	tracked	0	37969	preserved
+oxlint.config.ts	1646	executable policy or configuration	tracked	0	1646	preserved
+piolium/attack-surface/advisory-summary.md	27076	historical evidence	tracked	0	27076	preserved
+piolium/attack-surface/architecture-entrypoints.md	6610	historical evidence	tracked	0	6610	preserved
+piolium/attack-surface/authz-coverage-gaps.md	2967	historical evidence	tracked	0	2967	preserved
+piolium/attack-surface/candidates-summary.md	16774	historical evidence	tracked	0	16774	preserved
+piolium/attack-surface/cross-service-edges.md	5553	historical evidence	tracked	0	5553	preserved
+piolium/attack-surface/deep-probe-summary.md	6120	historical evidence	tracked	0	6120	preserved
+piolium/attack-surface/knowledge-base-report.md	37614	historical evidence	tracked	0	37614	preserved
+piolium/attack-surface/lite-recon.md	1176	historical evidence	tracked	0	1176	preserved
+piolium/attack-surface/manual-attack-surface-inventory.md	6934	historical evidence	tracked	0	6934	preserved
+piolium/attack-surface/patch-bypass-summary.md	10835	historical evidence	tracked	0	10835	preserved
+piolium/attack-surface/public-routes-authz-matrix.md	16905	historical evidence	tracked	0	16905	preserved
+piolium/attack-surface/source-sink-flows-all-severities.md	6786	historical evidence	tracked	0	6786	preserved
+piolium/attack-surface/spec-gap-summary.md	4811	historical evidence	tracked	0	4811	preserved
+piolium/attack-surface/state-concurrency-summary.md	4779	historical evidence	tracked	0	4779	preserved
+piolium/attack-surface/unauthenticated-surface.md	8601	historical evidence	tracked	0	8601	preserved
+piolium/attack-surface/variant-summary.md	3696	historical evidence	tracked	0	3696	preserved
+piolium/confirmation-report.md	14582	historical evidence	tracked	0	14582	preserved
+piolium/final-audit-report.md	36516	historical evidence	tracked	0	36516	preserved
+piolium/findings/README.md	614	historical evidence	tracked	0	614	preserved
+piolium/findings/p10-001-turnstile-fail-open-unset-secret/draft.md	3185	historical evidence	tracked	0	3185	preserved
+piolium/findings/p10-001-turnstile-fail-open-unset-secret/evidence/env-info.txt	464	historical evidence	tracked	0	464	preserved
+piolium/findings/p10-001-turnstile-fail-open-unset-secret/evidence/impact.md	1303	historical evidence	tracked	0	1303	preserved
+piolium/findings/p10-001-turnstile-fail-open-unset-secret/evidence/markers.txt	328	historical evidence	tracked	0	328	preserved
+piolium/findings/p10-001-turnstile-fail-open-unset-secret/report.md	8157	historical evidence	tracked	0	8157	preserved
+piolium/findings/p10-002-auth-surface-no-ip-rate-limiting/draft.md	3007	historical evidence	tracked	0	3007	preserved
+piolium/findings/p10-002-auth-surface-no-ip-rate-limiting/evidence/code-evidence.txt	447	historical evidence	tracked	0	447	preserved
+piolium/findings/p10-002-auth-surface-no-ip-rate-limiting/evidence/env-info.txt	421	historical evidence	tracked	0	421	preserved
+piolium/findings/p10-002-auth-surface-no-ip-rate-limiting/report.md	10001	historical evidence	tracked	0	10001	preserved
+piolium/findings/p10-003-otp-send-quota-toctou/draft.md	3184	historical evidence	tracked	0	3184	preserved
+piolium/findings/p10-003-otp-send-quota-toctou/evidence/env-info.txt	286	historical evidence	tracked	0	286	preserved
+piolium/findings/p10-003-otp-send-quota-toctou/report.md	9242	historical evidence	tracked	0	9242	preserved
+piolium/findings/p10-005-otp-attempt-burnout-login-dos/draft.md	5252	historical evidence	tracked	0	5252	preserved
+piolium/findings/p10-005-otp-attempt-burnout-login-dos/evidence/env-info.txt	376	historical evidence	tracked	0	376	preserved
+piolium/findings/p10-005-otp-attempt-burnout-login-dos/report.md	9976	historical evidence	tracked	0	9976	preserved
+piolium/findings/p10-006-internal-site-session-public-shared-secret-admin-minting/draft.md	4519	historical evidence	tracked	0	4519	preserved
+piolium/findings/p10-006-internal-site-session-public-shared-secret-admin-minting/evidence/env-info.txt	409	historical evidence	tracked	0	409	preserved
+piolium/findings/p10-006-internal-site-session-public-shared-secret-admin-minting/report.md	8976	historical evidence	tracked	0	8976	preserved
+piolium/findings/p10-007-better-auth-secret-dev-fallback/draft.md	3356	historical evidence	tracked	0	3356	preserved
+piolium/findings/p10-007-better-auth-secret-dev-fallback/evidence/env-info.txt	860	historical evidence	tracked	0	860	preserved
+piolium/findings/p10-007-better-auth-secret-dev-fallback/evidence/wrangler-server-log-excerpt.txt	1059	historical evidence	tracked	0	1059	preserved
+piolium/findings/p10-007-better-auth-secret-dev-fallback/report.md	10365	historical evidence	tracked	0	10365	preserved
+piolium/findings/p10-008-stripe-customer-created-email-autolink/draft.md	3350	historical evidence	tracked	0	3350	preserved
+piolium/findings/p10-008-stripe-customer-created-email-autolink/evidence/env-info.txt	660	historical evidence	tracked	0	660	preserved
+piolium/findings/p10-008-stripe-customer-created-email-autolink/report.md	9908	historical evidence	tracked	0	9908	preserved
+piolium/findings/p10-009-get-license-anonymous-email-enumeration/draft.md	3404	historical evidence	tracked	0	3404	preserved
+piolium/findings/p10-009-get-license-anonymous-email-enumeration/evidence/env-info.txt	680	historical evidence	tracked	0	680	preserved
+piolium/findings/p10-009-get-license-anonymous-email-enumeration/report.md	7996	historical evidence	tracked	0	7996	preserved
+piolium/findings/p10-010-license-seat-limit-toctou-race/draft.md	1892	historical evidence	tracked	0	1892	preserved
+piolium/findings/p10-010-license-seat-limit-toctou-race/evidence/env-info.txt	373	historical evidence	tracked	0	373	preserved
+piolium/findings/p10-010-license-seat-limit-toctou-race/report.md	7886	historical evidence	tracked	0	7886	preserved
+piolium/findings/p10-011-customer-find-or-create-duplicate-race/draft.md	3158	historical evidence	tracked	0	3158	preserved
+piolium/findings/p10-011-customer-find-or-create-duplicate-race/evidence/env-info.txt	653	historical evidence	tracked	0	653	preserved
+piolium/findings/p10-011-customer-find-or-create-duplicate-race/report.md	9299	historical evidence	tracked	0	9299	preserved
+piolium/findings/p10-012-revoked-machine-resurrection/draft.md	3356	historical evidence	tracked	0	3356	preserved
+piolium/findings/p10-012-revoked-machine-resurrection/evidence/env-info.txt	387	historical evidence	tracked	0	387	preserved
+piolium/findings/p10-012-revoked-machine-resurrection/report.md	9246	historical evidence	tracked	0	9246	preserved
+piolium/findings/p10-013-stripe-projection-stale-write/draft.md	3496	historical evidence	tracked	0	3496	preserved
+piolium/findings/p10-013-stripe-projection-stale-write/evidence/env-info.txt	292	historical evidence	tracked	0	292	preserved
+piolium/findings/p10-013-stripe-projection-stale-write/report.md	9740	historical evidence	tracked	0	9740	preserved
+piolium/findings/p10-014-analytics-ingest-missing-caps-d1-write-flood/draft.md	6689	historical evidence	tracked	0	6689	preserved
+piolium/findings/p10-014-analytics-ingest-missing-caps-d1-write-flood/evidence/env-info.txt	1566	historical evidence	tracked	0	1566	preserved
+piolium/findings/p10-014-analytics-ingest-missing-caps-d1-write-flood/report.md	9934	historical evidence	tracked	0	9934	preserved
+piolium/findings/p10-015-install-ping-unthrottled-row-inflation/draft.md	3081	historical evidence	tracked	0	3081	preserved
+piolium/findings/p10-015-install-ping-unthrottled-row-inflation/evidence/env-info.txt	766	historical evidence	tracked	0	766	preserved
+piolium/findings/p10-015-install-ping-unthrottled-row-inflation/report.md	9334	historical evidence	tracked	0	9334	preserved
+prettier.config.js	297	executable policy or configuration	tracked	0	297	preserved
+renovate.json	1121	executable policy or configuration	tracked	0	1121	preserved
+site/.gitignore	109	executable policy or configuration	tracked	0	109	preserved
+site/.snyk	9897	executable policy or configuration	tracked	0	9897	preserved
+site/e2e/README.md	1902	operator or contributor reference	tracked	0	1902	preserved
+site/e2e/tsconfig.json	218	executable policy or configuration	tracked	0	218	preserved
+site/playwright.config.ts	1117	executable policy or configuration	tracked	2	1129	modified
+site/src/routes/docs/.gitignore	8	executable policy or configuration	tracked	0	8	preserved
+site/src/routes/docs/containers/+page.md	7168	published website	tracked	0	7168	preserved
+site/src/routes/docs/daemon/+page.md	6971	published website	tracked	0	6971	preserved
+site/src/routes/docs/environments/+page.md	7306	published website	tracked	0	7306	preserved
+site/src/routes/docs/getting-started/+page.md	6294	published website	tracked	0	6294	preserved
+site/src/routes/docs/packages/+page.md	6727	published website	tracked	0	6727	preserved
+site/src/routes/docs/shell/+page.md	6661	published website	tracked	0	6661	preserved
+site/src/routes/docs/tasks/+page.md	7377	published website	tracked	0	7377	preserved
+site/src/routes/docs/tools/+page.md	9258	published website	tracked	0	9258	preserved
+site/src/routes/docs/updates/+page.md	7102	published website	tracked	0	7102	preserved
+site/src/routes/runtimes/deno/+page.md	5507	published website	tracked	0	5507	preserved
+site/src/routes/runtimes/dotnet/+page.md	5830	published website	tracked	0	5830	preserved
+site/src/routes/runtimes/erlang/+page.md	6124	published website	tracked	0	6124	preserved
+site/src/routes/runtimes/java/+page.md	5532	published website	tracked	0	5532	preserved
+site/src/routes/runtimes/php/+page.md	6421	published website	tracked	0	6421	preserved
+site/src/routes/runtimes/pi/+page.md	5931	published website	tracked	0	5931	preserved
+site/src/routes/runtimes/ruby/+page.md	5472	published website	tracked	0	5472	preserved
+site/src/routes/runtimes/swift/+page.md	6263	published website	tracked	0	6263	preserved
+site/src/routes/runtimes/zig/+page.md	5452	published website	tracked	0	5452	preserved
+site/tsconfig.json	760	executable policy or configuration	tracked	0	760	preserved
+site/vite.config.ts	3856	executable policy or configuration	tracked	3	3856	preserved
+tools/check-audit-evidence.mjs	4730	executable policy or configuration	tracked	0	4730	preserved
+tools/check-cloudflare-remote.mjs	1903	executable policy or configuration	tracked	0	1903	preserved
+tools/check-installer-sync.mjs	1258	executable policy or configuration	tracked	0	1258	preserved
+tools/check-lockfile-integrity.mjs	2748	executable policy or configuration	tracked	0	4368	modified
+tools/check-markdown-inventory.mjs	8659	executable policy or configuration	tracked	0	8659	preserved
+tools/check-markdown-inventory.test.mjs	7858	executable policy or configuration	tracked	0	7858	preserved
+tools/check-npm-audits.ts	11275	executable policy or configuration	tracked	0	11275	preserved
+tools/check-snyk-policy.mjs	1001	executable policy or configuration	tracked	0	1001	preserved
+tools/check-source-policy.mjs	21579	executable policy or configuration	tracked	0	21579	preserved
+tools/check-staging.mjs	3089	executable policy or configuration	tracked	1	3089	preserved
+tools/check-unused-exports.mjs	7220	executable policy or configuration	tracked	0	7220	preserved
+tools/oxlint/anti-slop/effect/rules/no-service-constructor-imports.ts	1657	executable policy or configuration	tracked	0	1657	preserved
+tools/oxlint/anti-slop/rules/no-chained-type-assertions.ts	2538	executable policy or configuration	tracked	0	2538	preserved
+tools/oxlint/anti-slop/rules/no-conditional-empty-object-spread.ts	1552	executable policy or configuration	tracked	0	1552	preserved
+tools/oxlint/anti-slop/rules/no-known-value-widening.ts	7817	executable policy or configuration	tracked	0	7817	preserved
+tools/oxlint/anti-slop/rules/no-module-mocking.ts	3121	executable policy or configuration	tracked	0	3121	preserved
+tools/oxlint/anti-slop/rules/no-object-parameters.ts	4263	executable policy or configuration	tracked	0	4263	preserved
+tools/oxlint/anti-slop/rules/no-reflect-apply.ts	926	executable policy or configuration	tracked	0	926	preserved
+tools/oxlint/anti-slop/rules/no-reflect-get.ts	939	executable policy or configuration	tracked	0	939	preserved
+tools/oxlint/anti-slop/rules/no-runtime-typeof.ts	1866	executable policy or configuration	tracked	0	1866	preserved
+tools/oxlint/anti-slop/rules/no-shape-in-symbol-names.ts	1239	executable policy or configuration	tracked	0	1239	preserved
+tools/oxlint/anti-slop/rules/no-unknown-parameters.ts	2983	executable policy or configuration	tracked	0	2983	preserved
+tools/oxlint/anti-slop/rules/no-unknown-returns.ts	4088	executable policy or configuration	tracked	0	4088	preserved
+tools/oxlint/anti-slop/rules/no-unknown-type-aliases.ts	2366	executable policy or configuration	tracked	0	2366	preserved
+tools/oxlint/anti-slop/rules/no-unsafe-dictionary-type.ts	3986	executable policy or configuration	tracked	0	3986	preserved
+tools/oxlint/anti-slop/rules/no-widen-then-assert.ts	12336	executable policy or configuration	tracked	0	12336	preserved
+tools/oxlint/anti-slop/rules/require-safety-comment-for-type-assertion.ts	1921	executable policy or configuration	tracked	0	1921	preserved
+tools/oxlint/anti-slop/tsconfig.json	981	executable policy or configuration	tracked	0	981	preserved
+tsconfig.json	829	executable policy or configuration	tracked	0	829	preserved
+workers/api/.snyk	9897	executable policy or configuration	tracked	0	9897	preserved
+workers/api/DOCS_ANALYTICS_SETUP.md	4200	operator or contributor reference	tracked	0	4200	preserved
+workers/api/migrations-legacy/README.md	567	operator or contributor reference	tracked	0	567	preserved
+workers/api/tests/README.md	1551	operator or contributor reference	tracked	0	915	shortened
+workers/api/tests/tsconfig.json	209	executable policy or configuration	tracked	0	209	preserved
+workers/api/tsconfig.json	667	executable policy or configuration	tracked	0	667	preserved
+workers/api/vitest.config.ts	639	executable policy or configuration	tracked	0	639	preserved
+workers/cve/archivo-LICENSE.txt	4503	license	tracked	0	4503	preserved
+workers/cve/plex-mono-LICENSE.txt	5299	license	tracked	0	5299	preserved

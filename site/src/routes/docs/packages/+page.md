@@ -15,6 +15,25 @@ implementation:
   - src/cli/packages/mod.rs
   - src/cli/packages/update/arch.rs
   - src/config/settings.rs
+tracks:
+  beginner:
+    summary: 'Search for software, preview what an install or removal will do, and let OMG ask for administrator permission only when needed.'
+    focus:
+      - 'Find packages with omg search and inspect details with omg info before installing'
+      - 'Always preview changes first using --dry-run on install, update, remove, and clean'
+      - 'Run OMG as your regular user and keep your native package manager available'
+  intermediate:
+    summary: 'Manage daily system updates, inspect why packages are installed, and clean up orphans or caches deliberately.'
+    focus:
+      - 'Check pending updates with omg outdated and omg update --check before upgrading'
+      - 'Trace dependencies and disk usage with omg why, omg size --tree, and omg blame'
+      - 'Verify transaction outcomes with omg explicit, omg history, and short counters (ec/tc/oc/uc)'
+  expert:
+    summary: 'Navigate per-backend limits, AUR PKGBUILD review policies, local archive installs, and CI audit gates.'
+    focus:
+      - 'Account for backend differences: APT rejects cache/AUR cleanup; Fedora/Homebrew omit AUR'
+      - 'Enforce AUR review with --review, and gate local files behind --allow-local-file'
+      - 'Use omg audit scan --fail-on-findings in CI and avoid mixing --aur-only with --fast/--turbo'
 ---
 
 ## Check the backend first

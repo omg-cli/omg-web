@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install an official Zig compiler release, verify zig version in your terminal, and pin .zig-version for your project.'
+    focus:
+      - 'Run omg use zig latest to install the newest official Zig release'
+      - 'Check zig version and which -a zig at a fresh prompt after enabling the shell hook'
+      - 'Pin an exact version in .zig-version and run zig build as usual'
+  intermediate:
+    summary: 'Pin exact Zig compiler versions per project, wire Zig builds into task files if needed, and remove unused toolchains.'
+    focus:
+      - 'Commit an exact release in .zig-version (precedes .tool-versions) so partial pins do not drift'
+      - 'Invoke zig build directly or declare a Makefile/mise task since omg run does not parse build.zig'
+      - 'Switch to another installed version before running omg use zig VERSION --uninstall'
+  expert:
+    summary: 'Verify ziglang.org release-index SHA-256 digests, staged normalization, and target/master exclusion boundaries.'
+    focus:
+      - 'Rely on ziglang.org/download/index.json SHA-256 verification and staged bin/zig layout validation'
+      - 'Note master development snapshots are excluded from discovery and management by design'
+      - 'Keep build.zig.zon dependency hashes and cross-target availability checks separate from toolchain installation'
 ---
 
 ## Choose a Zig toolchain

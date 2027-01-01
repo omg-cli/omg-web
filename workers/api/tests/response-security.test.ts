@@ -6,11 +6,16 @@ import { ACCOUNT_ORIGIN } from '../../../shared/public-site';
 import { fetchWorker } from './test-utils';
 
 const STATS_URL = 'https://omg-api.latham.cloud/api/github-stats';
+const BADGE_URL = 'https://omg-api.latham.cloud/api/badge/installs';
 const STATS = [{ days: [1, 0, 0, 0, 0, 0, 0], total: 1, week: 1755990000 }];
 const PUBLIC_CACHE = 'public, max-age=120, stale-while-revalidate=3600';
 const SECRET = 'firehose-test-secret';
 
 function expectBaseline(response: Response): void {
+  expect(response.headers.get('Content-Security-Policy')).toBe(
+    "default-src 'none'; frame-ancestors 'none'"
+  );
+  expect(response.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
   expect(response.headers.get('X-Content-Type-Options')).toBe('nosniff');
   expect(response.headers.get('X-Frame-Options')).toBe('DENY');
   expect(response.headers.get('Strict-Transport-Security')).toBe(
@@ -125,6 +130,7 @@ describe('baseline headers preserve raw response contracts', () => {
 
   beforeEach(async () => {
     await caches.default.delete(new Request(STATS_URL));
+    await caches.default.delete(new Request(BADGE_URL));
     // Never send requests to the real upstream from these regression tests.
     globalThis.fetch = async () => new Response(JSON.stringify(STATS), { status: 200 });
   });
@@ -134,6 +140,7 @@ describe('baseline headers preserve raw response contracts', () => {
     globalThis.fetch = originalFetch;
     env.DB.prepare = prepare;
     await caches.default.delete(new Request(STATS_URL));
+    await caches.default.delete(new Request(BADGE_URL));
   });
 
   it.each(['/health', '/missing-route'])('retains the private JSON policy for %s', async path => {
@@ -179,6 +186,25 @@ describe('baseline headers preserve raw response contracts', () => {
       expect(await response.json()).toMatchObject({ schemaVersion: 1, label: 'installs' });
     }
   );
+
+  it('caches successful badge responses in caches.default without re-querying DB', async () => {
+    let queries = 0;
+    env.DB.prepare = function (sql: string) {
+      queries += 1;
+      return prepare.call(env.DB, sql);
+    };
+
+    const first = await fetchWorker(new Request(BADGE_URL));
+    expect(first.status).toBe(200);
+    expectBaseline(first);
+    expect(queries).toBe(1);
+
+    const second = await fetchWorker(new Request(BADGE_URL));
+    expect(second.status).toBe(200);
+    expectBaseline(second);
+    expect(queries).toBe(1);
+    expect(await second.json()).toEqual(await first.json());
+  });
 
   it.each(['MISS', 'HIT', 'STALE'])(
     'preserves GitHub %s body, CORS and cache lifetimes',

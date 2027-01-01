@@ -15,6 +15,25 @@ implementation:
   - src/cli/args.rs
   - src/cli/doctor.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install OMG into your own user account, run a quick health check, and pick a runtime like Node.js without changing system packages.'
+    focus:
+      - 'Run the verified installer as your regular user—no system-wide changes required'
+      - 'Check that everything is healthy with omg doctor and omg status --fast'
+      - 'Install a project runtime with omg use node 22 and enable your shell hook'
+  intermediate:
+    summary: 'Pin a specific OMG release, wire up automatic per-project runtime switching, and preview system package changes safely.'
+    focus:
+      - 'Use OMG_VERSION=v0.2.1 to pin an installation and verify omg and omgd versions match'
+      - 'Enable Bash, Zsh, or Fish hooks so entering a directory activates installed pins'
+      - 'Inspect metadata with omg info and preview changes with omg install --dry-run'
+  expert:
+    summary: 'Audit installer provenance, run unattended setups cleanly, and understand elevation and diagnostic boundaries.'
+    focus:
+      - 'Verify archive SHA-256 digests and GitHub build provenance via gh during install'
+      - 'Use OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 for reproducible non-interactive setups'
+      - 'Run omg doctor --network or --eol and keep invocations non-root so user state paths apply'
 ---
 
 ## Choose your installation
@@ -33,7 +52,7 @@ Use a terminal on one of the released platforms. Linux archives target x86_64 an
 
 Debian 13 and Ubuntu 26.04 need the APT 7 archive included in v0.2.0. Intel macOS, native Windows, and Linux ARM do not have matching published archives. Read [installation](/docs/installation/) before choosing a download for another system.
 
-Keep your native package manager available. OMG is still approaching beta, and package transactions can affect the whole system.
+Keep your native package manager available. OMG v0.2.1 is in public beta, and package transactions can affect the whole system.
 
 ## Run the installer
 

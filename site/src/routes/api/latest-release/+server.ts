@@ -42,7 +42,7 @@ export const GET: RequestHandler = async ({ fetch }) => {
           return new Response(`v${version}`, {
             headers: {
               'content-type': 'text/plain; charset=utf-8',
-              'cache-control': 'no-store',
+              'cache-control': 'public, max-age=0, s-maxage=60, stale-while-revalidate=300',
             },
           });
         },

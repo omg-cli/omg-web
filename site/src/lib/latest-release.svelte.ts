@@ -1,6 +1,30 @@
-import { Effect, Schema } from 'effect';
+import { Effect } from 'effect';
 
-const Version = Schema.String.check(Schema.isPattern(/^v\d+\.\d+\.\d+$/u));
+const VERSION_PATTERN = /^v\d+\.\d+\.\d+$/u;
+
+class LatestReleaseFetchError {
+  readonly _tag = 'LatestReleaseFetchError';
+  constructor(readonly cause: unknown) {}
+}
+
+function fetchLatestRelease(
+  signal: AbortSignal
+): Effect.Effect<string | null, LatestReleaseFetchError> {
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () => fetch('/api/latest-release/', { signal }),
+      catch: cause => new LatestReleaseFetchError(cause),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const value = yield* Effect.tryPromise({
+      try: () => response.text(),
+      catch: cause => new LatestReleaseFetchError(cause),
+    });
+    return VERSION_PATTERN.test(value) ? value : null;
+  });
+}
 
 /** Read the site's R2-backed release marker after hydration. */
 export class LatestReleaseView {
@@ -15,29 +39,24 @@ export class LatestReleaseView {
     this.#controller?.abort();
     const controller = new AbortController();
     this.#controller = controller;
-    Effect.runFork(
-      Effect.tryPromise({
-        try: async () => {
-          const response = await fetch('/api/latest-release', { signal: controller.signal });
-          if (!response.ok) throw new Error('Release marker unavailable');
-          return response.text();
-        },
-        catch: cause => cause,
-      }).pipe(
-        Effect.flatMap(value => Schema.decodeUnknownEffect(Version)(value)),
-        Effect.match({
-          onFailure: () => {
-            if (!controller.signal.aborted) this.#version = null;
-          },
-          onSuccess: version => {
-            if (!controller.signal.aborted) this.#version = version;
-          },
-        })
-      )
-    );
+    void this.#fetchRelease(controller);
     return () => {
       controller.abort();
       if (this.#controller === controller) this.#controller = null;
     };
+  }
+
+  async #fetchRelease(controller: AbortController): Promise<void> {
+    const version = await Effect.runPromise(
+      fetchLatestRelease(controller.signal).pipe(
+        Effect.match({
+          onFailure: () => null,
+          onSuccess: value => value,
+        })
+      )
+    );
+    if (!controller.signal.aborted) {
+      this.#version = version;
+    }
   }
 }

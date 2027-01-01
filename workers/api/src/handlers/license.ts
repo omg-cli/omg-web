@@ -41,6 +41,7 @@ import {
   type ReportUsageRequest,
 } from '../contracts/license-ops';
 import { resolveTelemetryIngestion, type TelemetryIngestionDecision } from '../telemetry-policy';
+import { queryFirst } from '../store/d1-query';
 
 const maskKey = (key: string) => {
   if (key.length <= 8) return `****${key.slice(-4)}`;
@@ -141,15 +142,6 @@ function runSql(
   });
 }
 
-function queryFirst(
-  db: D1Database,
-  sql: string,
-  params: ReadonlyArray<string | number>,
-  operation: string
-) {
-  return runSql(db, sql, params, operation).pipe(Effect.map(result => result.results[0] ?? null));
-}
-
 function decodeInput(
   request: Request
 ): Effect.Effect<ValidateLicenseRequest, InvalidJsonBodyError | LicenseHandlerError> {
@@ -180,7 +172,7 @@ function registerOrTouchMachine(
       env.DB,
       `SELECT id FROM machines WHERE license_id = ? AND machine_id = ? AND is_active = 1`,
       [license.id, machineId],
-      'findMachine'
+      cause => storeUnavailable('findMachine', cause)
     );
     if (existingRow !== null) {
       const existing = yield* decodeRow(
@@ -288,7 +280,7 @@ function validateLicense(
        JOIN customers c ON l.customer_id = c.id
        WHERE l.license_key = ?`,
       [body.licenseKey],
-      'findLicense'
+      cause => storeUnavailable('findLicense', cause)
     );
     if (licenseRow === null) {
       return invalidLicense('Invalid license key');
@@ -473,7 +465,7 @@ function lookupPublicLicense(
     const licenseRow = yield* queryFirst(
       env.DB,
       `SELECT l.license_key, l.tier, l.status, l.expires_at,
-              l.max_seats as max_machines,
+              COALESCE(l.max_seats, l.max_machines, 1) as max_machines,
               (SELECT COUNT(*) FROM machines m
                WHERE m.license_id = l.id AND m.is_active = 1) as used_machines
        FROM licenses l
@@ -483,7 +475,7 @@ function lookupPublicLicense(
                 l.created_at DESC, l.id DESC
        LIMIT 1`,
       [email],
-      'publicLicense'
+      cause => storeUnavailable('publicLicense', cause)
     );
     if (licenseRow === null) {
       return { found: false as const };
@@ -554,8 +546,7 @@ function reportUsage(
       return { success: true as const };
     }
     const today = utcDate();
-    yield* runSql(
-      env.DB,
+    const dailyUsageStatement = env.DB.prepare(
       `INSERT INTO usage_daily (id, license_id, date, commands_run, packages_installed, packages_searched, runtimes_switched, sbom_generated, vulnerabilities_found, time_saved_ms)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(license_id, date) DO UPDATE SET
@@ -565,22 +556,27 @@ function reportUsage(
          runtimes_switched = CASE WHEN excluded.runtimes_switched > usage_daily.runtimes_switched THEN excluded.runtimes_switched ELSE usage_daily.runtimes_switched END,
          sbom_generated = CASE WHEN excluded.sbom_generated > usage_daily.sbom_generated THEN excluded.sbom_generated ELSE usage_daily.sbom_generated END,
          vulnerabilities_found = CASE WHEN excluded.vulnerabilities_found > usage_daily.vulnerabilities_found THEN excluded.vulnerabilities_found ELSE usage_daily.vulnerabilities_found END,
-         time_saved_ms = CASE WHEN excluded.time_saved_ms > usage_daily.time_saved_ms THEN excluded.time_saved_ms ELSE usage_daily.time_saved_ms END`,
-      [
-        crypto.randomUUID(),
-        policy.licenseId,
-        today,
-        optionalNumber(body.commands_run),
-        optionalNumber(body.packages_installed),
-        optionalNumber(body.packages_searched),
-        optionalNumber(body.runtimes_switched),
-        optionalNumber(body.sbom_generated),
-        optionalNumber(body.vulnerabilities_found),
-        optionalNumber(body.time_saved_ms),
-      ],
-      'upsertUsage'
+         time_saved_ms = CASE WHEN excluded.time_saved_ms > usage_daily.time_saved_ms THEN excluded.time_saved_ms ELSE usage_daily.time_saved_ms END`
+    ).bind(
+      crypto.randomUUID(),
+      policy.licenseId,
+      today,
+      optionalNumber(body.commands_run),
+      optionalNumber(body.packages_installed),
+      optionalNumber(body.packages_searched),
+      optionalNumber(body.runtimes_switched),
+      optionalNumber(body.sbom_generated),
+      optionalNumber(body.vulnerabilities_found),
+      optionalNumber(body.time_saved_ms)
     );
-    yield* reportMachineUsage(env, policy.licenseId, policy.customerId, today, body);
+    yield* reportMachineUsage(
+      env,
+      policy.licenseId,
+      policy.customerId,
+      today,
+      body,
+      dailyUsageStatement
+    );
     return { success: true as const };
   });
 }
@@ -590,11 +586,12 @@ function reportMachineUsage(
   licenseId: string,
   customerId: string,
   today: string,
-  body: ReportUsageRequest
+  body: ReportUsageRequest,
+  dailyUsageStatement: D1PreparedStatement
 ): Effect.Effect<void, LicenseHandlerError> {
-  // Collect every per-machine, package, runtime, and achievement upsert into a
-  // single D1 batch: one network round trip instead of one per entry.
-  const statements: D1PreparedStatement[] = [];
+  // Collect the daily total and every per-machine, package, runtime, and
+  // achievement upsert into one atomic D1/PostgreSQL batch.
+  const statements: D1PreparedStatement[] = [dailyUsageStatement];
 
   const machineId = body.machine_id;
   if (machineId !== undefined && machineId.length > 0) {

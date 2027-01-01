@@ -646,23 +646,27 @@ describe('Telemetry API', () => {
       };
     }
 
-    it('rejects an over-cap single event with no Content-Length', async () => {
-      const request = chunkedJsonRequest(
-        'http://localhost/api/cli/event',
-        validEnvelope({
-          type: 'command',
-          command: 'search',
-          packages: [`pkg-${'x'.repeat(150 * 1024)}`],
-          success: true,
-        })
-      );
+    it.each([null, '1'])(
+      'rejects an over-cap single event with declared length %s',
+      async length => {
+        const request = chunkedJsonRequest(
+          'http://localhost/api/cli/event',
+          validEnvelope({
+            type: 'command',
+            command: 'search',
+            packages: [`pkg-${'x'.repeat(150 * 1024)}`],
+            success: true,
+          })
+        );
 
-      const ctx = createExecutionContext();
-      const response = await worker.fetch(request, env, ctx);
-      await waitOnExecutionContext(ctx);
+        if (length !== null) request.headers.set('Content-Length', length);
+        const ctx = createExecutionContext();
+        const response = await worker.fetch(request, env, ctx);
+        await waitOnExecutionContext(ctx);
 
-      expect(response.status).toBe(400);
-    });
+        expect(response.status).toBe(400);
+      }
+    );
 
     it('truncates oversized packages elements before persistence', async () => {
       const request = new Request('http://localhost/api/cli/event', {
@@ -672,7 +676,10 @@ describe('Telemetry API', () => {
           validEnvelope({
             type: 'command',
             command: 'install',
-            packages: [`pkg-${'y'.repeat(1500)}`],
+            packages: [
+              `pkg-${'y'.repeat(1500)}`,
+              ...Array.from({ length: 100 }, (_, i) => `pkg-${i}`),
+            ],
             success: true,
           })
         ),
@@ -689,8 +696,9 @@ describe('Telemetry API', () => {
           .first()
       );
       const elements = Schema.decodeUnknownSync(StoredPackagesSchema)(JSON.parse(stored.packages));
-      expect(elements).toHaveLength(1);
-      expect(elements[0]?.length).toBeLessThanOrEqual(1000);
+      expect(elements).toHaveLength(100);
+      expect(elements[0]?.length).toBe(1000);
+      expect(elements.at(-1)).toBe('pkg-98');
     });
 
     it('caps metadata keys and value lengths before persistence', async () => {
@@ -699,7 +707,7 @@ describe('Telemetry API', () => {
       const metadata = Object.fromEntries(
         Array.from({ length: 40 }, (_, i) => [
           `key-${i}-${'k'.repeat(100)}`,
-          `value-${'v'.repeat(600)}`,
+          `value-${'幅'.repeat(600)}`,
         ])
       );
       const request = new Request('http://localhost/api/cli/event', {
@@ -721,7 +729,9 @@ describe('Telemetry API', () => {
           .first()
       );
       const persisted = Schema.decodeUnknownSync(StoredMetadataSchema)(JSON.parse(stored.metadata));
+      expect(Object.keys(persisted).length).toBeGreaterThan(0);
       expect(Object.keys(persisted).length).toBeLessThanOrEqual(32);
+      expect(new TextEncoder().encode(stored.metadata).byteLength).toBeLessThanOrEqual(4096);
       for (const [key, value] of Object.entries(persisted)) {
         expect(key.length).toBeLessThanOrEqual(64);
         expect(value.length).toBeLessThanOrEqual(512);
@@ -764,18 +774,18 @@ describe('Telemetry API', () => {
           success: true,
         })
       );
-      const bigCtx = createExecutionContext();
-      const bigResponse = await worker.fetch(
-        chunkedJsonRequest('http://localhost/api/cli/batch', {
+      for (const length of [null, '1']) {
+        const bigCtx = createExecutionContext();
+        const oversized = chunkedJsonRequest('http://localhost/api/cli/batch', {
           events: bigEvents,
           batch_timestamp: new Date().toISOString(),
           machine_id: TEST_MACHINE_ID,
-        }),
-        env,
-        bigCtx
-      );
-      await waitOnExecutionContext(bigCtx);
-      expect(bigResponse.status).toBe(400);
+        });
+        if (length !== null) oversized.headers.set('Content-Length', length);
+        const response = await worker.fetch(oversized, env, bigCtx);
+        await waitOnExecutionContext(bigCtx);
+        expect(response.status).toBe(400);
+      }
     });
   });
 });

@@ -111,4 +111,38 @@ describe('recorded Arch terminal session', () => {
     expect(text(session.run('omg audit'))).toContain('Bubblewrap');
     expect(text(session.run('cat omg.lock'))).toContain('distro = "arch"');
   });
+
+  it('supports expanded OMG CLI audit, snapshots, history, tools, config, 13 runtimes, and typo tips', () => {
+    const session = new TerminalSession();
+
+    expect(text(session.run('omg audit sbom'))).toContain('CycloneDX 1.5 SBOM');
+    expect(text(session.run('omg audit secrets'))).toContain('0 secrets');
+    expect(text(session.run('omg audit policy'))).toContain('Minimum grade');
+    expect(text(session.run('omg audit licenses'))).toContain('MIT');
+    expect(text(session.run('omg audit eol'))).toContain('node');
+
+    expect(text(session.run('omg snapshot create pre-upgrade'))).toContain('snap-1');
+    expect(text(session.run('omg use deno 2.2'))).toContain('Now using Deno 2.2.8');
+    expect(text(session.run('deno --version'))).toContain('deno 2.2.8');
+    expect(text(session.run('omg diff'))).toContain('+ deno = "2.2.8"');
+    expect(text(session.run('omg snapshot restore snap-1'))).toContain('Restored environment');
+    expect(text(session.run('omg diff'))).toContain('0 differences');
+
+    install(session, 'ripgrep-all', true);
+    expect(text(session.run('omg why ripgrep'))).toContain('dependency of ripgrep-all');
+    expect(text(session.run('omg size'))).toContain('ripgrep-all');
+    expect(text(session.run('omg explicit'))).toContain('ripgrep-all');
+    expect(text(session.run('omg history'))).toContain('package.install');
+    expect(text(session.run('omg audit log'))).toContain('package.install');
+    expect(text(session.run('omg audit verify'))).toContain('hash-chained entries');
+
+    expect(text(session.run('omg tool list'))).toContain('oxlint');
+    expect(text(session.run('omg tool install ruff'))).toContain('wheel-only + sha256');
+    expect(text(session.run('omg config validate'))).toContain('valid');
+    expect(text(session.run('omg hook zsh'))).toContain('omg hook zsh');
+    expect(text(session.run('omg privacy status'))).toContain('disabled');
+    expect(text(session.run('omg daemon-status'))).toContain('omgd.sock');
+    expect(text(session.run('omg --all-commands'))).toContain('All Interactive Commands');
+    expect(text(session.run('omg instal ripgrep'))).toContain('omg install');
+  });
 });

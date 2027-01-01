@@ -372,6 +372,36 @@ describe('loadLicensingSummary', () => {
     });
   });
 
+  it('forwards sessionId as betterAuthSessionId when present on identity', async () => {
+    let mintBody: unknown;
+    const service = serviceWith(
+      () => new Response(null),
+      () => Response.json(dashboardPayload())
+    );
+    service.fetch = async request => {
+      if (new URL(request.url).pathname === '/api/internal/site-session') {
+        mintBody = JSON.parse(await request.text());
+        return siteSessionResponse({ customerId: 'customer-1' });
+      }
+      return Response.json(dashboardPayload());
+    };
+
+    await Effect.runPromise(
+      loadLicensingSummary(
+        { ...identity, sessionId: 'ba-session-token-123' },
+        environment('user', service)
+      )
+    );
+
+    expect(mintBody).toEqual({
+      betterAuthSessionId: 'ba-session-token-123',
+      betterAuthUserId: identity.id,
+      email: identity.email,
+      name: identity.name,
+      role: 'user',
+    });
+  });
+
   it('fails unverified and malformed-email identities before DB or service access', async () => {
     for (const rejectedIdentity of [
       { ...identity, emailVerified: false },

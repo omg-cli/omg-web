@@ -7,18 +7,23 @@ export const SECURITY_CATEGORIES = [
   'Website',
   'Delivery & verification',
 ] as const;
+const ValidDateString = Schema.String.check(
+  Schema.makeFilter(value => Number.isFinite(Date.parse(value)), {
+    title: 'ValidDateString',
+  })
+);
 const SecurityUpdateSchema = Schema.Struct({
   sha: Schema.String,
   repository: Schema.Literals(['omg', 'omg-web']),
   title: Schema.String,
   detail: Schema.String,
-  date: Schema.String,
+  date: ValidDateString,
   branch: Schema.Literals(['main', 'development']),
   category: Schema.String,
 });
 export const SecurityFeedSchema = Schema.Struct({
   updates: Schema.Array(SecurityUpdateSchema),
-  syncedAt: Schema.String,
+  syncedAt: ValidDateString,
   stale: Schema.Boolean,
 });
 export type SecurityFeed = typeof SecurityFeedSchema.Type;

@@ -39,7 +39,9 @@
       rel="alternate"
       type="text/markdown"
       href={`${SITE_ORIGIN}${markdownPath}`}
-    /><link rel="describedby" type="text/plain" href={`${SITE_ORIGIN}/llms.txt`} />{/if}
+    />{/if}
+  <link rel="api-catalog" href={`${SITE_ORIGIN}/.well-known/api-catalog`} />
+  <link rel="describedby" type="text/markdown" href={`${SITE_ORIGIN}/llms.txt`} />
   <link rel="canonical" href={canonical} />
   <meta property="og:type" content={type} />
   <meta property="og:title" content={title} />

@@ -1,10 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import Home from '../routes/+page.svelte';
 import Updates from '../routes/updates/+page.svelte';
+import { GET as getSpeculationRules } from '../routes/speculation-rules.json/+server';
 import DocsTopicPage from './components/docs/DocsTopicPage.svelte';
 import { cliTopic } from './docs/content/cli';
-import { sitemapResponse } from './server/public-files';
+import { sitemapResponse, withSiteHeaders } from './server/public-files';
 
 describe('public discovery contracts', () => {
   it('gives release links a complete social preview on the canonical origin', () => {
@@ -64,5 +66,63 @@ describe('public discovery contracts', () => {
     expect(xml).toContain('<lastmod>2026-09-21</lastmod>');
     expect(xml).not.toContain('/dashboard/');
     expect(xml).not.toContain('/api/');
+  });
+
+  it('publishes agent discovery links and a rich interconnected homepage JSON-LD graph', () => {
+    const { head } = render(Home);
+    expect(head).toContain('rel="api-catalog" href="https://getomg.dev/.well-known/api-catalog"');
+    expect(head).toContain(
+      'rel="describedby" type="text/markdown" href="https://getomg.dev/llms.txt"'
+    );
+    expect(head).toContain('"@id":"https://getomg.dev/#org"');
+    expect(head).toContain(
+      '"sameAs":["https://github.com/omg-cli/omg","https://security.getomg.dev"]'
+    );
+    expect(head).toContain('"@id":"https://getomg.dev/#website"');
+    expect(head).toContain('"@type":"SearchAction"');
+    expect(head).toContain('https://getomg.dev/docs/search/?q={search_term_string}');
+    expect(head).toContain('"@id":"https://getomg.dev/#software"');
+    expect(head).toContain('"softwareVersion":"0.2.1"');
+    expect(head).toContain('"operatingSystem":"Linux, macOS, WSL2"');
+    expect(head).toContain('"@id":"https://getomg.dev/#faq"');
+    expect(head).toContain('"@type":"FAQPage"');
+    expect(head.match(/"@type":"Question"/gu)).toHaveLength(7);
+  });
+
+  it('serves CSP-safe speculation rules with private paths excluded and advertises them on HTML', async () => {
+    const response = getSpeculationRules();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe(
+      'application/speculationrules+json; charset=utf-8'
+    );
+    expect(response.headers.get('cache-control')).toBe('public, max-age=3600');
+    const body = await response.text();
+    expect(body).toContain('"eagerness":"conservative"');
+    expect(body).toContain('"eagerness":"moderate"');
+    for (const excluded of [
+      '/admin/*',
+      '/dashboard/*',
+      '/login/*',
+      '/signup/*',
+      '/api/*',
+      '/mcp',
+      '/install.sh',
+      '/markdown/*',
+      '/health*',
+    ]) {
+      expect(body).toContain(`"href_matches":"${excluded}"`);
+    }
+
+    const html = withSiteHeaders(
+      new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+      'prod'
+    );
+    expect(html.headers.get('speculation-rules')).toBe('"/speculation-rules.json"');
+
+    const json = withSiteHeaders(
+      new Response('{}', { headers: { 'Content-Type': 'application/json' } }),
+      'prod'
+    );
+    expect(json.headers.has('speculation-rules')).toBe(false);
   });
 });

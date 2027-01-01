@@ -1,0 +1,29 @@
+{
+  "$schema": "https://modelcontextprotocol.io/schemas/server-card/v1.json",
+  "name": "OMG documentation",
+  "version": "0.2.1",
+  "description": "Public documentation MCP server for OMG Package Manager (v0.2.1). Search and read curated handbook topics, operational guides, runtime guides, and comparisons.",
+  "endpoint": "https://getomg.dev/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://getomg.dev/mcp"
+  },
+  "authentication": {
+    "required": false
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    },
+    "resources": {
+      "subscribe": false,
+      "listChanged": false
+    },
+    "prompts": {
+      "listChanged": false
+    }
+  },
+  "documentationUrl": "https://getomg.dev/docs/",
+  "repositoryUrl": "https://github.com/omg-cli/omg",
+  "homepageUrl": "https://getomg.dev/"
+}

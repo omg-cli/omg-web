@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { serializeJsonLd, SITE_ORIGIN } from '../../../../../shared/public-site';
   import {
     LEARNING_CATEGORIES,
@@ -8,20 +7,33 @@
     type LearningPageMeta,
   } from '../../learn/catalog';
   import type { LearningContent } from '../../learn/page';
-  import { LatestReleaseView } from '../../latest-release.svelte';
+  import { audienceLabel } from '../../docs/audience';
+  import {
+    countSectionsByLevel,
+    createAudienceController,
+    filterSectionsByLevel,
+  } from '../../docs/audience-controller.svelte';
+  import DocsAudienceBar from '../docs/DocsAudienceBar.svelte';
   import DocsBlocks from '../docs/DocsBlocks.svelte';
+  import DocsBreadcrumbs from '../docs/DocsBreadcrumbs.svelte';
+  import DocsTrackBrief from '../docs/DocsTrackBrief.svelte';
   import SeoHead from '../SeoHead.svelte';
   import DocsReader from '../docs/DocsReader.svelte';
   import DocsOutline from '../docs/DocsOutline.svelte';
   import DocActions from '../docs/DocActions.svelte';
 
   let { meta, content }: { meta: LearningPageMeta; content: LearningContent } = $props();
-  const latestRelease = new LatestReleaseView();
 
-  onMount(() => {
-    if (meta.slug !== 'omg-vs-mise') return;
-    latestRelease.load();
-  });
+  const audience = createAudienceController();
+  const counts = $derived(countSectionsByLevel(content.sections));
+  const visibleSections = $derived(filterSectionsByLevel(content.sections, audience.activeLevel));
+  const isFiltered = $derived(
+    audience.activeLevel !== 'all' && visibleSections.length < content.sections.length
+  );
+
+  const outlineHeadings = $derived(
+    visibleSections.map(entry => ({ id: entry.id, title: entry.heading }))
+  );
   const path = $derived(learningHref(meta));
   const section = $derived(LEARNING_CATEGORIES[meta.category]);
   const related = $derived(
@@ -79,11 +91,13 @@
 <DocsReader>
   <div class="learning-article" data-doc-content>
     <div class="doc-main">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="/">Home</a><span aria-hidden="true">/</span><a href={`/${meta.category}/`}
-          >{section.title}</a
-        >
-      </nav>
+      <DocsBreadcrumbs
+        items={[
+          { label: 'Home', href: '/' },
+          { label: section.title, href: `/${meta.category}/` },
+          { label: meta.navLabel ?? meta.title },
+        ]}
+      />
       <header>
         <h1>{meta.title}</h1>
         <p class="summary">{meta.description}</p>
@@ -93,32 +107,37 @@
           <span>updated <time datetime={meta.modified}>{meta.modified}</time></span>
         </p>
         <DocActions markdownHref={`/markdown/${meta.category}/${meta.slug}/`} />
-        {#if meta.slug === 'omg-vs-mise' && latestRelease.version}
-          <p class="byline">
-            Current download: {latestRelease.version} ·
-            <a href="https://releases.omg.latham.cloud/latest-version">Cloudflare release marker</a>
-          </p>
-        {/if}
+        <DocsAudienceBar value={audience.activeLevel} onchange={audience.select} {counts} />
       </header>
+      <DocsTrackBrief level={audience.activeLevel} tracks={content.tracks} />
+      {#if isFiltered}
+        <div class="filter-status" role="status">
+          <span>Showing {visibleSections.length} of {content.sections.length} sections</span>
+          <span aria-hidden="true">&middot;</span>
+          <button type="button" class="show-all-btn" onclick={() => audience.select('all')}>
+            Show all
+          </button>
+        </div>
+      {/if}
       <div class="inline-outline">
-        <DocsOutline
-          variant="inline"
-          headings={content.sections.map(entry => ({ id: entry.id, title: entry.heading }))}
-        />
+        <DocsOutline variant="inline" headings={outlineHeadings} />
       </div>
       <article>
-        {#each content.sections as entry (entry.id)}
+        {#each visibleSections as entry (entry.id)}
           <section id={entry.id}>
-            <h2>{entry.heading}</h2>
+            <div class="section-heading-row">
+              <h2>{entry.heading}</h2>
+              {#if entry.level}
+                <span class="level-pill" data-level={entry.level}>{audienceLabel(entry.level)}</span
+                >
+              {/if}
+            </div>
             {#each entry.blocks as block (block)}<DocsBlocks {block} />{/each}
           </section>
         {/each}
         <section id="sources">
           <h2>Sources and verification</h2>
-          <p>
-            Commands and behavior are based on the references below; examples are source-reviewed
-            rather than executed on every host.
-          </p>
+          <p>Commands and behavior are based on the references below.</p>
           <ul>
             {#each content.sources as source (source.href)}<li>
                 <a href={source.href}>{source.title}</a>
@@ -137,10 +156,7 @@
       </article>
     </div>
     <div class="desktop-outline">
-      <DocsOutline
-        variant="rail"
-        headings={content.sections.map(entry => ({ id: entry.id, title: entry.heading }))}
-      />
+      <DocsOutline variant="rail" headings={outlineHeadings} />
     </div>
   </div>
 </DocsReader>
@@ -175,31 +191,20 @@
       top: 2rem;
     }
   }
-  .breadcrumbs {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-    color: var(--ink-muted);
-    font-size: 0.75rem;
-  }
-  .breadcrumbs a {
-    text-decoration: none;
-  }
-  .breadcrumbs a:hover,
   a:hover {
     color: var(--signal);
   }
   header {
-    padding-block: 1.5rem 1.75rem;
+    padding: 1.5rem 0 1.25rem;
+    border-bottom: 1px solid var(--rule);
   }
   h1 {
-    max-width: 24ch;
     margin: 0;
     font-size: var(--page-title);
     font-weight: 700;
     line-height: 1.1;
     letter-spacing: -0.035em;
+    text-wrap: balance;
     overflow-wrap: break-word;
   }
   .summary {
@@ -208,10 +213,12 @@
     color: var(--ink-body);
     font-size: 1.0625rem;
     line-height: 1.65;
+    overflow-wrap: break-word;
   }
   .byline {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.45rem;
     margin: 0 0 0.75rem;
     color: var(--ink-muted);
@@ -221,11 +228,19 @@
   }
   article {
     min-width: 0;
+    margin-top: 2rem;
     line-height: 1.75;
   }
   section {
     margin-bottom: 2.75rem;
     scroll-margin-top: 3.5rem;
+  }
+  .section-heading-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.85rem;
   }
   h2 {
     margin: 0 0 0.85rem;
@@ -234,6 +249,66 @@
     font-weight: 600;
     line-height: 1.25;
     letter-spacing: -0.015em;
+  }
+  .section-heading-row h2 {
+    margin: 0;
+  }
+  .level-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.5rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .level-pill[data-level='beginner'] {
+    color: var(--ok);
+    border-color: color-mix(in oklab, var(--ok) 45%, var(--rule));
+    background: color-mix(in oklab, var(--ok) 10%, transparent);
+  }
+  .level-pill[data-level='intermediate'] {
+    color: var(--signal);
+    border-color: color-mix(in oklab, var(--signal) 45%, var(--rule));
+    background: color-mix(in oklab, var(--signal) 10%, transparent);
+  }
+  .level-pill[data-level='expert'] {
+    color: var(--warning);
+    border-color: color-mix(in oklab, var(--warning) 45%, var(--rule));
+    background: color-mix(in oklab, var(--warning) 10%, transparent);
+  }
+  .filter-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 1rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-control, 6px);
+    background: var(--panel, var(--paper-raised));
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .show-all-btn {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--signal);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .show-all-btn:hover {
+    color: var(--signal-hover, var(--signal));
   }
   #sources {
     padding-top: 1.5rem;

@@ -1,8 +1,6 @@
 import { building, dev } from '$app/env';
 import { Effect } from 'effect';
-import { svelteKitHandler } from 'better-auth/svelte-kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { createShadowAuth, enforceAuthMutationRateLimit } from './lib/server/auth.server';
 import { withPublicHtmlCache, withSiteHeaders } from './lib/server/public-files';
 import { documentationResponse } from './lib/server/documentation-response';
 import { headSafeFetch } from './lib/server/website-response';
@@ -38,6 +36,8 @@ const handleSite: Handle = async ({ event, resolve }) => {
       }
     );
   } else if (isAuthPath) {
+    const [{ svelteKitHandler }, { createShadowAuth, enforceAuthMutationRateLimit }] =
+      await Promise.all([import('better-auth/svelte-kit'), import('./lib/server/auth.server')]);
     const rateLimitResponse = await enforceAuthMutationRateLimit(
       event.request,
       platform.env.AUTH_RATE_LIMITER

@@ -15,7 +15,7 @@ import {
   loadAdminServiceSession,
   loadPrivateWorkerPayload,
   parseLicensingInput,
-  sendPrivateWorkerPayload,
+  requestPrivateWorkerPayload,
   type LicensingSummaryEnvironment,
   type LicensingSummaryError,
   type LicensingServiceSession,
@@ -293,7 +293,7 @@ export function updateAdminCustomerLicense(
     }
     const session = yield* loadAdminServiceSession(identity, env);
     const customerId = yield* resolveAdminCustomerId(safeInput.email, env);
-    yield* sendPrivateWorkerPayload(
+    yield* requestPrivateWorkerPayload(
       env,
       session,
       '/api/admin/user',
@@ -301,9 +301,12 @@ export function updateAdminCustomerLicense(
       CUSTOMER_UPDATE_BODY_LIMIT,
       CustomerUpdateResponseSchema,
       {
-        userId: customerId,
-        ...(safeInput.tier !== undefined && { tier: safeInput.tier }),
-        ...(safeInput.status !== undefined && { status: safeInput.status }),
+        method: 'PUT',
+        body: {
+          userId: customerId,
+          ...(safeInput.tier !== undefined && { tier: safeInput.tier }),
+          ...(safeInput.status !== undefined && { status: safeInput.status }),
+        },
       }
     );
   });

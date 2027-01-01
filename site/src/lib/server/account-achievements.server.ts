@@ -1,28 +1,24 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import {
-  loadPrivateWorkerPayload,
-  loadUserServiceSession,
+  loadUserPrivateWorkerPayload,
   runAccountFeatureState,
   type LicensingSummaryEnvironment,
   type LicensingSummaryError,
   type LicensingSummaryIdentity,
 } from './licensing-service.server';
+import { TimestampText } from './shared-schemas.server';
 
 const ACHIEVEMENTS_RESPONSE_LIMIT = 128 * 1024;
 const DisplayText = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256));
 const Description = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(1024));
-const Timestamp = Schema.String.check(
-  Schema.isMaxLength(64),
-  Schema.makeFilter(value => Number.isFinite(Date.parse(value)))
-);
 const AchievementSchema = Schema.Struct({
   id: DisplayText,
   emoji: DisplayText,
   name: DisplayText,
   description: Description,
   unlocked: Schema.Boolean,
-  unlocked_at: Schema.NullOr(Timestamp),
+  unlocked_at: Schema.NullOr(TimestampText),
 }).check(
   Schema.makeFilter(item => (item.unlocked ? item.unlocked_at !== null : item.unlocked_at === null))
 );
@@ -52,10 +48,9 @@ function loadAccountAchievements(
   env: LicensingSummaryEnvironment
 ): Effect.Effect<AccountAchievements, LicensingSummaryError> {
   return Effect.gen(function* () {
-    const session = yield* loadUserServiceSession(identity, env);
-    const response = yield* loadPrivateWorkerPayload(
+    const response = yield* loadUserPrivateWorkerPayload(
+      identity,
       env,
-      session,
       '/api/dashboard',
       'account-achievements',
       ACHIEVEMENTS_RESPONSE_LIMIT,

@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Decide between OMG and yay in plain English: choose OMG for built-in AUR sandboxing plus runtimes and tools in one CLI, or yay if you want a classic Arch-only AUR helper.',
+      focus: [
+        'Which one to pick for everyday Arch packages, AUR builds, and developer runtimes',
+        'Why OMG isolates untrusted AUR builds from your home folder and SSH keys by default',
+        'When yay remains a better fit (interactive number-key menus or yay -G PKGBUILD fetches)',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Compare day-to-day Arch workflows, hash-indexed AUR build caching, and moving across Arch, Debian/Ubuntu, Fedora, and macOS with one unified CLI.',
+      focus: [
+        'Side-by-side tradeoffs across ALPM queries, build caching, and multi-distro workflows',
+        'Managing system packages, 14 language runtimes, and 54 CLI tools without switching tools',
+        'Privilege separation: unprivileged fetch/build steps with sudo only for the sealed transaction',
+      ],
+    },
+    expert: {
+      summary:
+        'Inspect the Rust libalpm and PKGBUILD parser boundaries, default Bubblewrap (bwrap) namespace isolation, and attended security gates that --yes cannot bypass.',
+      focus: [
+        'Bubblewrap sandbox isolation (--clearenv, --unshare-pid, read-only system mounts, no $HOME access)',
+        'Rust PKGBUILD metadata parsing with 1MB input limit and O_NOFOLLOW protection',
+        'Attended confirmation gates for install hooks, setuid/setgid binaries, and Linux file capabilities',
+      ],
+    },
+  },
   sections: [
     {
       id: 'summary',
       heading: 'Architecture and security models',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -19,6 +49,7 @@ export const content: LearningContent = {
     {
       id: 'comparison',
       heading: 'Direct technical comparison',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -60,6 +91,7 @@ export const content: LearningContent = {
     {
       id: 'aur-sandbox',
       heading: 'How OMG’s Bubblewrap sandbox secures AUR builds',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -93,6 +125,7 @@ export const content: LearningContent = {
     {
       id: 'choosing',
       heading: 'When to choose OMG or yay',
+      level: 'beginner',
       blocks: [
         {
           kind: 'bullets',

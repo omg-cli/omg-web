@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Try OMG on Arch Linux without removing pacman or yay: preview installs and updates safely with --dry-run and --check before changing a single package.',
+      focus: [
+        'Keeping pacman and yay installed while you test OMG at your own pace',
+        'Previewing installs, removals, and updates safely with --dry-run and --check',
+        'Running OMG as your regular user account instead of sudo omg',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Translate your daily yay habits to OMG commands and fold language runtimes, CLI tools, task running, and omg.lock drift checks into one workflow.',
+      focus: [
+        'Direct command mapping from yay -S, -Syu, -Rns, and -Sc to omg equivalents',
+        'Using the interactive package picker and --aur-only / --no-aur scopes',
+        'Adding omg use, omg tool install, omg run, and omg env capture to daily work',
+      ],
+    },
+    expert: {
+      summary:
+        'Understand OMG’s Arch security model: libalpm integration, default Bubblewrap AUR build sandboxing, and non-bypassable attended approval gates for privileged hooks.',
+      focus: [
+        'Unprivileged Bubblewrap namespace/mount isolation for AUR builds by default',
+        'Attended confirmation gates for .INSTALL scripts, setuid/setgid files, and capabilities',
+        'Why -y does not bypass privileged hooks and how unsafe native builds remain explicit opt-in',
+      ],
+    },
+  },
   sections: [
     {
       id: 'overview',
       heading: 'Migrating from yay to OMG on Arch Linux',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -18,6 +48,7 @@ export const content: LearningContent = {
     {
       id: 'command-mapping',
       heading: 'Command mapping reference',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -83,6 +114,7 @@ export const content: LearningContent = {
     {
       id: 'dry-run',
       heading: 'Previewing mutations safely with dry-run flags',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -105,6 +137,7 @@ export const content: LearningContent = {
     {
       id: 'security-differences',
       heading: 'Key security and workflow differences',
+      level: 'expert',
       blocks: [
         {
           kind: 'steps',
@@ -128,6 +161,7 @@ export const content: LearningContent = {
     {
       id: 'beyond-packages',
       heading: 'What you gain beyond yay',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',

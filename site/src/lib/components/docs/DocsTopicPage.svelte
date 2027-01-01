@@ -3,22 +3,41 @@
   import { serializeJsonLd } from '../../../../../shared/public-site';
   import { SITE_ORIGIN, SOCIAL_CARD } from '../../../../../shared/public-site';
   import type { DocsTopic } from '../../docs/topic';
-  import { DOCS_TOPICS, docsTopicHref, docsSourceHref } from '../../docs/topics';
+  import { audienceLabel } from '../../docs/audience';
+  import {
+    countSectionsByLevel,
+    createAudienceController,
+    filterSectionsByLevel,
+  } from '../../docs/audience-controller.svelte';
+  import { docsSourceHref } from '../../docs/topics';
+  import { release as sourceRelease } from '../../docs/source-review.json';
+  import DocsAudienceBar from './DocsAudienceBar.svelte';
   import DocsBlocks from './DocsBlocks.svelte';
+  import DocsBreadcrumbs from './DocsBreadcrumbs.svelte';
   import DocsReader from './DocsReader.svelte';
   import DocsOutline from './DocsOutline.svelte';
+  import DocsPagination from './DocsPagination.svelte';
+  import DocsTrackBrief from './DocsTrackBrief.svelte';
   import DocActions from './DocActions.svelte';
 
   let { topic }: { topic: DocsTopic } = $props();
 
-  const position = $derived(DOCS_TOPICS.findIndex(entry => entry.slug === topic.slug));
-  const previous = $derived(position > 0 ? DOCS_TOPICS[position - 1] : undefined);
-  const next = $derived(DOCS_TOPICS[position + 1]);
+  const audience = createAudienceController();
+  const audienceCounts = $derived(countSectionsByLevel(topic.sections));
+  const visibleSections = $derived(filterSectionsByLevel(topic.sections, audience.activeLevel));
+  const isFiltered = $derived(
+    audience.activeLevel !== 'all' && visibleSections.length < topic.sections.length
+  );
+
+  const outlineHeadings = $derived(
+    visibleSections.map(section => ({ id: section.id, title: section.heading }))
+  );
 
   const canonical = $derived(`${SITE_ORIGIN}/docs/${topic.slug}/`);
   const pageTitle = $derived(`${topic.title} - OMG Package Manager`);
   const sourceHref = $derived(docsSourceHref(topic.source));
   const shortCommit = $derived(topic.source.reviewedCommit.slice(0, 7));
+  const releaseVersion = sourceRelease.version;
 
   const structuredData = $derived(
     serializeJsonLd({
@@ -65,18 +84,18 @@
 <DocsReader>
   <article class="topic-article" data-doc-content>
     <div class="doc-main">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <ol>
-          <li><a href="/">Home</a></li>
-          <li><a href="/docs/">Docs</a></li>
-          <li><span aria-current="page">{topic.navLabel}</span></li>
-        </ol>
-      </nav>
+      <DocsBreadcrumbs
+        items={[
+          { label: 'Home', href: '/' },
+          { label: 'Docs', href: '/docs/' },
+          { label: topic.navLabel },
+        ]}
+      />
       <header class="topic-header">
         <h1>{topic.title}</h1>
         <p class="topic-summary">{topic.summary}</p>
         <p class="applicability">
-          <span>v0.2.0</span>
+          <span>{releaseVersion}</span>
           <span aria-hidden="true">&middot;</span>
           <span
             >reviewed <time datetime={topic.source.reviewedAt}>{topic.source.reviewedAt}</time
@@ -86,22 +105,41 @@
           <a href={sourceHref} target="_blank" rel="noopener noreferrer">{shortCommit} &#8599;</a>
         </p>
         <DocActions markdownHref={`/markdown/docs/${topic.slug}/`} {sourceHref} />
-      </header>
-      <div class="inline-outline">
-        <DocsOutline
-          variant="inline"
-          headings={topic.sections.map(section => ({ id: section.id, title: section.heading }))}
+        <DocsAudienceBar
+          value={audience.activeLevel}
+          onchange={audience.select}
+          counts={audienceCounts}
         />
+      </header>
+      <DocsTrackBrief level={audience.activeLevel} tracks={topic.tracks} />
+      {#if isFiltered}
+        <div class="filter-status" role="status">
+          <span>Showing {visibleSections.length} of {topic.sections.length} sections</span>
+          <span aria-hidden="true">&middot;</span>
+          <button type="button" class="show-all-btn" onclick={() => audience.select('all')}>
+            Show all
+          </button>
+        </div>
+      {/if}
+      <div class="inline-outline">
+        <DocsOutline variant="inline" headings={outlineHeadings} />
       </div>
-      {#each topic.sections as section (section.id)}
+      {#each visibleSections as section (section.id)}
         <section id={section.id} class="topic-section">
-          <h2 aria-label={section.heading}>
-            {section.heading}<a
-              class="heading-link"
-              href={`#${section.id}`}
-              aria-label={`Link to ${section.heading}`}>#</a
-            >
-          </h2>
+          <div class="section-heading-row">
+            <h2 aria-label={section.heading}>
+              {section.heading}<a
+                class="heading-link"
+                href={`#${section.id}`}
+                aria-label={`Link to ${section.heading}`}>#</a
+              >
+            </h2>
+            {#if section.level}
+              <span class="level-pill" data-level={section.level}
+                >{audienceLabel(section.level)}</span
+              >
+            {/if}
+          </div>
           {#each section.blocks as block (block)}<DocsBlocks {block} />{/each}
         </section>
       {/each}
@@ -110,22 +148,13 @@
           Source-reviewed against <a href={sourceHref} target="_blank" rel="noopener noreferrer"
             >{topic.source.repo}/{topic.source.path}</a
           >
-          (<code>{shortCommit}</code>); examples are not executed on every host.
+          (<code>{shortCommit}</code>).
         </p>
       </footer>
-      <nav class="continue-reading" aria-label="Continue reading">
-        {#if previous}<a href={docsTopicHref(previous.slug)}
-            ><span class="dir">&larr; Previous</span>{previous.navLabel}</a
-          >{/if}{#if next}<a class="next" href={docsTopicHref(next.slug)}
-            ><span class="dir">Next &rarr;</span>{next.navLabel}</a
-          >{/if}
-      </nav>
+      <DocsPagination />
     </div>
     <div class="desktop-outline">
-      <DocsOutline
-        variant="rail"
-        headings={topic.sections.map(section => ({ id: section.id, title: section.heading }))}
-      />
+      <DocsOutline variant="rail" headings={outlineHeadings} />
     </div>
   </article>
 </DocsReader>
@@ -160,25 +189,9 @@
       top: 2rem;
     }
   }
-  .breadcrumbs ol {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: var(--ink-muted);
-    font-size: 0.75rem;
-  }
-  .breadcrumbs li + li::before {
-    content: '/';
-    margin-right: 0.5rem;
-  }
-  .breadcrumbs a {
-    text-decoration: none;
-  }
   .topic-header {
-    padding-top: 1.5rem;
+    padding: 1.5rem 0 1.25rem;
+    border-bottom: 1px solid var(--rule);
   }
   h1 {
     margin: 0;
@@ -187,6 +200,7 @@
     letter-spacing: -0.035em;
     line-height: 1.1;
     text-wrap: balance;
+    overflow-wrap: break-word;
   }
   .topic-summary {
     max-width: 62ch;
@@ -205,6 +219,7 @@
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.75rem;
+    line-height: 1.6;
   }
   .applicability a {
     color: var(--ink-muted);
@@ -215,6 +230,12 @@
     padding-top: 0.5rem;
     scroll-margin-top: 3.5rem;
   }
+  .section-heading-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+  }
   .topic-section h2 {
     margin: 0;
     color: var(--ink);
@@ -224,6 +245,63 @@
     line-height: 1.25;
     text-wrap: balance;
   }
+  .level-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.16rem 0.5rem;
+    border: 1px solid var(--rule-strong);
+    border-radius: 999px;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    line-height: 1.3;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .level-pill[data-level='beginner'] {
+    color: var(--ok);
+    border-color: color-mix(in oklab, var(--ok) 45%, var(--rule));
+    background: color-mix(in oklab, var(--ok) 10%, transparent);
+  }
+  .level-pill[data-level='intermediate'] {
+    color: var(--signal);
+    border-color: color-mix(in oklab, var(--signal) 45%, var(--rule));
+    background: color-mix(in oklab, var(--signal) 10%, transparent);
+  }
+  .level-pill[data-level='expert'] {
+    color: var(--warning);
+    border-color: color-mix(in oklab, var(--warning) 45%, var(--rule));
+    background: color-mix(in oklab, var(--warning) 10%, transparent);
+  }
+  .filter-status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+    margin-top: 1rem;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-control, 6px);
+    background: var(--panel, var(--paper-raised));
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+  }
+  .show-all-btn {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--signal);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+  .show-all-btn:hover {
+    color: var(--signal-hover, var(--signal));
+  }
   .topic-provenance {
     margin-top: 3rem;
     padding-top: 1.25rem;
@@ -232,34 +310,6 @@
     font-size: 0.75rem;
     line-height: 1.7;
     overflow-wrap: break-word;
-  }
-  .continue-reading {
-    display: flex;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 1rem;
-    margin-top: 2rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--rule);
-  }
-  .continue-reading a {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    min-height: 2.75rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    text-decoration: none;
-  }
-  .continue-reading .dir {
-    color: var(--ink-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-    font-weight: 400;
-  }
-  .continue-reading .next {
-    margin-left: auto;
-    text-align: right;
   }
   a:hover {
     color: var(--signal);

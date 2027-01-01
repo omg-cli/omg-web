@@ -68,15 +68,6 @@ export const StreakDateRowSchema = Schema.Struct({
   date: Schema.String,
 });
 
-/** Command-breakdown daily row. */
-export const CommandBreakdownRowSchema = Schema.Struct({
-  packages_installed: D1Number,
-  packages_searched: D1Number,
-  runtimes_switched: D1Number,
-  sbom_generated: D1Number,
-  vulnerabilities_found: D1Number,
-});
-
 /** Subscription row. */
 export const SubscriptionRowSchema = Schema.Struct({
   status: Schema.String,
@@ -112,16 +103,6 @@ export const TopPackageRowSchema = Schema.Struct({
 /** Top runtime analytics row. */
 export const TopRuntimeRowSchema = Schema.Struct({
   dimension: Schema.String,
-});
-
-/** Percentile rank row. */
-export const BetterUsersRowSchema = Schema.Struct({
-  better_users: D1Number,
-});
-
-/** Distinct license count row. */
-export const DistinctCountRowSchema = Schema.Struct({
-  count: D1Number,
 });
 
 /** Decode a single D1 row or `.all().results` array into typed values, or fail with `AccountDashboardParseError`. */

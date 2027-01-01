@@ -165,7 +165,9 @@ describe('outer website response policy', () => {
       'prod'
     );
     expect(response.headers.get('Vary')).toBe('Accept-Encoding, Accept');
+    expect(response.headers.get('Content-Signal')).toBe('search=yes, ai-input=yes, ai-train=yes');
     expect(response.headers.get('Link')).toContain('rel="describedby"');
+    expect(response.headers.get('Link')).toContain('</.well-known/api-catalog>; rel="api-catalog"');
     expect(response.headers.get('Link')).toContain(
       markdown ? 'rel="canonical"' : 'rel="alternate"'
     );

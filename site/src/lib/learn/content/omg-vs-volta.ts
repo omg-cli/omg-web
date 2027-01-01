@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Decide whether to move from Volta to OMG in plain English: Volta still works if you need native Windows or per-project npm/Yarn pins, while OMG fits Linux, WSL, and Apple Silicon setups that want one CLI for runtimes and OS packages.',
+      focus: [
+        'Why there is no rush to uninstall Volta while testing alternatives on one project',
+        'How OMG reads existing volta.node pins in package.json without editing your repository',
+        'When to choose OMG, keep Volta, or evaluate mise instead',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Test OMG side-by-side against a Volta-pinned repository using your existing test suite and lockfile as the acceptance check.',
+      focus: [
+        'Comparing volta which node against omg which node and omg use node in a separate shell',
+        'Checking engines.node vs volta.node resolution before assuming both tools pick the same Node.js',
+        'Using OMG environment capture and drift checks on Arch, Debian, and Ubuntu',
+      ],
+    },
+    expert: {
+      summary:
+        'Review the architectural boundaries: Volta’s compiled shims and bound global JavaScript tool engines versus OMG’s zero-shim shell hook, precedence rules, and polyglot scope.',
+      focus: [
+        'Compiled shims vs direct PATH shell hook selection (without unverified speed claims)',
+        'Pin precedence in package.json (engines.node takes priority over volta.node in OMG)',
+        'What does not carry over: per-project npm/Yarn pins, global JS tool engine bindings, and native Windows',
+      ],
+    },
+  },
   sections: [
     {
       id: 'decision',
       heading: 'A migration decision for an existing Volta project',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -18,6 +48,7 @@ export const content: LearningContent = {
     {
       id: 'differences',
       heading: 'What carries over, and what does not',
+      level: 'expert',
       blocks: [
         {
           kind: 'table',
@@ -51,6 +82,7 @@ export const content: LearningContent = {
     {
       id: 'try',
       heading: 'Try OMG against one Volta-pinned project',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -80,6 +112,7 @@ export const content: LearningContent = {
     {
       id: 'choose',
       heading: 'Choose based on the work your project actually needs',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',

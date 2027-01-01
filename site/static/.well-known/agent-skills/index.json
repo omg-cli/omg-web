@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "omg-cli",
+      "type": "skill-md",
+      "version": "0.2.1",
+      "description": "Install and operate OMG Package Manager (v0.2.1) for system packages, language runtimes, environment lockfiles, and security audits on Linux and Apple Silicon macOS.",
+      "path": "/.well-known/agent-skills/omg-cli/SKILL.md",
+      "url": "https://getomg.dev/.well-known/agent-skills/omg-cli/SKILL.md",
+      "sha256": "93a456295c471f1f38d258d61ad7dc8c922bc9e12353b4515c5d9dfa7ac30463",
+      "digest": "sha256:93a456295c471f1f38d258d61ad7dc8c922bc9e12353b4515c5d9dfa7ac30463"
+    }
+  ]
+}

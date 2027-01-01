@@ -4,7 +4,7 @@ import { env } from 'cloudflare:test';
 import * as Schema from 'effect/Schema';
 import { createTestCustomer, fetchWorker } from './test-utils';
 import { ACHIEVEMENTS, type Env } from '../src/api';
-import { LicensingDashboardSchema } from '../../../shared/licensing-dashboard';
+import { AccountDashboardResponseSchema } from '../src/handlers/account-dashboard';
 
 const ErrorPayloadSchema = Schema.Struct({ error: Schema.String });
 const DashboardStatsPayloadSchema = Schema.Struct({
@@ -260,10 +260,13 @@ describe('GET /api/dashboard', () => {
     });
     const response = await fetchWorker(getDashboard(TEST_TOKEN), observed);
     expect(response.status).toBe(200);
-    const payload = Schema.decodeUnknownSync(LicensingDashboardSchema)(await response.json());
-    expect(batchSizes).toEqual([12]);
+    const rawJson = await response.json();
+    const payload = Schema.decodeUnknownSync(AccountDashboardResponseSchema)(rawJson);
+    expect(batchSizes).toEqual([10]);
     expect(payload.user.id).toBe(account.customerId);
     expect(payload.license.id).toBe(account.licenseId);
+    expect(JSON.stringify(rawJson)).not.toContain('"license_key"');
+    expect(JSON.stringify(rawJson)).not.toContain(account.licenseKey);
     expect(payload.is_admin).toBe(false);
     expect(payload.machines.map(machine => machine.hostname)).toEqual(['My laptop']);
     expect(payload.usage).toMatchObject({

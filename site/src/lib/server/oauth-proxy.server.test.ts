@@ -161,6 +161,30 @@ describe('OMG OAuth proxy boundary', () => {
     expectNoAccounts(prod);
   });
 
+  it.each([30_000, 30_001])('enforces the profile lifetime at %i ms', async age => {
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    mockGitHub();
+    const prod = instance(false);
+    const stage = instance(true);
+    const start = await begin(stage);
+    const broker = await callback(prod, start);
+    const completion = new URL(broker.headers.get('location') ?? '');
+    vi.mocked(Date.now).mockReturnValue(now + age);
+    const response = await stage.auth.handler(
+      new Request(completion, { headers: { cookie: start.cookie } })
+    );
+    expect(response.status).toBe(302);
+    if (age === 30_000) {
+      expect(response.headers.get('location')).toBe(`${STAGING}/dashboard/`);
+      expect(stage.db['auth_session']).toHaveLength(1);
+    } else {
+      expect(response.headers.get('location')).toContain('payload_expired');
+      expectNoAccounts(stage);
+    }
+    expectNoAccounts(prod);
+  });
+
   it('does not register production profile endpoints over HTTP or the internal API', async () => {
     mockGitHub();
     const prod = instance(false);

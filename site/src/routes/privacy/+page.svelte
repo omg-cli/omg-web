@@ -43,8 +43,8 @@
           to your account.
         </li>
         <li>
-          <strong>CLI telemetry (opt-out):</strong> pseudonymous command usage, package and runtime names,
-          durations, errors, platform information, and performance measurements.
+          <strong>CLI telemetry (opt-in via installer; opt-out anytime):</strong> pseudonymous command
+          usage, package and runtime names, durations, errors, platform information, and performance measurements.
         </li>
         <li>
           <strong>Website analytics:</strong> page paths or documentation URLs, interactions, performance

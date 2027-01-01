@@ -2,7 +2,7 @@
   import Icon from '../../lib/components/Icon.svelte';
   import SeoHead from '../../lib/components/SeoHead.svelte';
   import { RELEASE_NOTES, releaseDate } from '../../lib/release-notes';
-  import { SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
+  import { SECURITY_ORIGIN, SITE_ORIGIN, serializeJsonLd } from '../../../../shared/public-site';
 
   const canonical = `${SITE_ORIGIN}/updates/`;
   /** The newest release date the page can prove; releases come from reviewed in-repo data. */
@@ -61,6 +61,7 @@
   title="Release notes and updates - OMG"
   description="Reviewed highlights from published OMG releases. See what changed, when it shipped, and where to read the complete notes."
   path="/updates/"
+  type="article"
   {structuredData}
   modifiedTime={latestRelease.date}
 />
@@ -72,12 +73,14 @@
       Highlights from published OMG releases. Open a version for changes and the full release notes.
     </p>
     <nav aria-label="Release resources">
-      <a href="/docs/">Documentation</a><a href="/docs/installation/">Installation guide</a>
+      <a href="/docs/">Documentation</a><a href="/docs/installation/">Installation guide</a><a
+        href="/security/">Security hardening log</a
+      ><a href={SECURITY_ORIGIN} rel="noopener noreferrer">Live CVE advisories</a>
     </nav>
   </header>
   <aside aria-label="Release compatibility">
-    The latest published release predates beta. Commands, flags, and on-disk formats can change.
-    Check the full notes before updating an environment you rely on.
+    OMG is in public beta (v0.2.x). Commands, flags, and on-disk formats can still evolve between
+    minor releases. Check the full notes before updating an environment you rely on.
   </aside>
   <section aria-label="Published releases">
     {#each RELEASE_NOTES as release, index (release.version)}

@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install an exact version of the Pi coding-agent CLI once Node.js and npm are ready, and verify which pi command runs.'
+    focus:
+      - 'Confirm node --version and npm --version work before installing Pi'
+      - 'Install an exact published version such as omg use pi 0.83.0 (latest and ranges are unsupported)'
+      - 'Verify command resolution with omg which pi and which -a pi'
+  intermediate:
+    summary: 'Pin exact Pi versions alongside Node in .tool-versions, switch versions cleanly, and keep Pi credentials separate.'
+    focus:
+      - 'Add an exact pi entry to .tool-versions (there is no .pi-version file) alongside your Node pin'
+      - "Keep Pi's own provider settings and credentials separate from OMG runtime management"
+      - 'Switch away from the active Pi release before running omg use pi VERSION --uninstall'
+  expert:
+    summary: 'Inspect private-prefix npm --ignore-scripts staging, manifest validation, and Node PATH trust boundaries.'
+    focus:
+      - 'Verify npm runs in a private staging prefix with --ignore-scripts --audit=false --fund=false and stripped NODE_OPTIONS'
+      - 'Rely on exact manifest version matching and bin/pi containment checks before activation'
+      - 'Note that invoking Pi still runs package code with user permissions and relies on whichever npm is first on PATH'
 ---
 
 ## What this manager installs

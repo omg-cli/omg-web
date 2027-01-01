@@ -35,4 +35,8 @@ export function applySecurityHeaders(headers: Headers): void {
   for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
     headers.set(name, value);
   }
+  const contentType = headers.get('Content-Type') ?? '';
+  if (contentType.includes('text/html')) {
+    headers.set('Speculation-Rules', '"/speculation-rules.json"');
+  }
 }

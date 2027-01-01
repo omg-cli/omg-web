@@ -15,6 +15,25 @@ implementation:
   - src/core/env/fingerprint.rs
   - src/core/env/portable.rs
   - src/cli/args.rs
+tracks:
+  beginner:
+    summary: 'Save a snapshot of your installed runtimes and system packages into omg.lock so you can tell later if your setup changed.'
+    focus:
+      - 'Run omg env capture in a project folder to record detected runtimes and package names'
+      - 'Run omg env check to spot differences without automatically installing or changing anything'
+      - 'Keep your project lockfiles (npm, Cargo, Python) alongside omg.lock—they track different layers'
+  intermediate:
+    summary: 'Compare environment snapshots, share reviewed lockfiles over GitHub Gist, and plan cross-platform package mappings.'
+    focus:
+      - 'Compare two snapshots with omg diff --from before.lock after.lock'
+      - 'Share and pull reviewed inventories with omg env share and omg env sync'
+      - 'Generate starter .omg.toml mappings with omg env export and preview targets via omg env plan'
+  expert:
+    summary: 'Understand capture backend limits, lockfile validation rules, Gist visibility semantics, and portability schema bounds.'
+    focus:
+      - 'Gate CI on omg env check only on Arch or Debian/Ubuntu hosts where live capture is supported'
+      - 'Treat secret Gists as unlisted (not access-controlled) and trust lockfile provenance, not just its self-hash'
+      - 'Validate .omg.toml within schema bounds (256 KiB, 512 tools, 128 dotfiles) and apply changes explicitly'
 ---
 
 ## Check what capture can record

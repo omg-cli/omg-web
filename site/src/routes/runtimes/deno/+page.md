@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: "Install Deno in your account with one command, check that it is active, and keep your project's Deno version consistent."
+    focus:
+      - 'Run omg use deno latest to install the newest stable Deno release'
+      - 'Confirm the active version with omg which deno and deno --version'
+      - "Pin a project's Deno version in a .deno-version file so your team matches"
+  intermediate:
+    summary: 'Pin exact Deno versions across projects, integrate deno.json tasks with omg run, and switch or uninstall old releases.'
+    focus:
+      - 'Use .deno-version, .dvmrc, or .tool-versions (in that order) for automatic shell switching'
+      - 'Run project tasks with deno task or omg run (select the ecosystem explicitly if tied in CI)'
+      - 'Switch away from an active version before running omg use deno VERSION --uninstall'
+  expert:
+    summary: 'Verify GitHub ZIP integrity, understand bounded release discovery, and respect Linux GNU/macOS target boundaries.'
+    focus:
+      - 'Rely on GitHub asset SHA-256 or .sha256sum sidecar verification plus staged launcher checks'
+      - 'Use exact versions for older releases outside the bounded recent-release discovery window'
+      - 'Note musl Linux and native Windows ZIPs are excluded; keep Deno permissions and lockfiles under separate review'
 ---
 
 ## Choose a Deno release

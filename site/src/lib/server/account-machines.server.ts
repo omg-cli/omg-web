@@ -1,9 +1,8 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
-import { MachineText, normalizedOptionalText } from './shared-schemas.server';
+import { MachineText, normalizedOptionalText, TimestampText } from './shared-schemas.server';
 import {
-  loadPrivateWorkerPayload,
-  loadUserServiceSession,
+  loadUserPrivateWorkerPayload,
   runAccountFeatureState,
   type LicensingSummaryEnvironment,
   type LicensingSummaryError,
@@ -12,10 +11,6 @@ import {
 
 const MACHINES_RESPONSE_LIMIT = 256 * 1024;
 
-const Timestamp = Schema.String.check(
-  Schema.isMaxLength(64),
-  Schema.makeFilter(value => Number.isFinite(Date.parse(value)))
-);
 const AccountMachinesResponseSchema = Schema.Struct({
   license: Schema.Struct({
     max_machines: Schema.Natural.check(Schema.isGreaterThanOrEqualTo(1)),
@@ -26,8 +21,8 @@ const AccountMachinesResponseSchema = Schema.Struct({
       os: Schema.NullOr(MachineText),
       arch: Schema.NullOr(MachineText),
       omg_version: Schema.NullOr(MachineText),
-      first_seen_at: Timestamp,
-      last_seen_at: Timestamp,
+      first_seen_at: TimestampText,
+      last_seen_at: TimestampText,
       is_active: Schema.Literal(1),
     })
   ),
@@ -57,10 +52,9 @@ function loadAccountMachines(
   env: LicensingSummaryEnvironment
 ): Effect.Effect<AccountMachines, LicensingSummaryError> {
   return Effect.gen(function* () {
-    const session = yield* loadUserServiceSession(identity, env);
-    const response = yield* loadPrivateWorkerPayload(
+    const response = yield* loadUserPrivateWorkerPayload(
+      identity,
       env,
-      session,
       '/api/dashboard',
       'account-machines',
       MACHINES_RESPONSE_LIMIT,

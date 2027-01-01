@@ -106,6 +106,12 @@ import { normalizeLicensingPath, resolveLicensingRoute } from '../../../shared/l
 // caches serve the previous count while revalidating instead of
 // blocking on the D1 COUNT(DISTINCT) behind every expired entry.
 const BADGE_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
+const BADGE_EDGE_CACHE_CONTROL = 'public, max-age=60';
+const BADGE_CACHE_URL = 'https://omg-api.latham.cloud/api/badge/installs';
+
+function getDefaultCache(): Cache | undefined {
+  return 'caches' in globalThis && 'default' in caches ? caches.default : undefined;
+}
 
 function badgeResponse(
   message: string,
@@ -123,7 +129,11 @@ function badgeResponse(
   });
 }
 
-async function handleInstallsBadge(env: Env): Promise<Response> {
+async function handleInstallsBadge(
+  env: Env,
+  cache: Cache | undefined,
+  cacheKey: Request
+): Promise<Response> {
   try {
     const result = await env.DB.prepare(
       `SELECT COUNT(DISTINCT install_id) as total FROM install_stats`
@@ -137,7 +147,17 @@ async function handleInstallsBadge(env: Env): Promise<Response> {
       Sentry.captureMessage('Installs badge row is unavailable or has an invalid shape');
       return badgeResponse('unavailable', 'lightgrey', 503, 'no-store');
     }
-    return badgeResponse(badgeLookup.value.total.toLocaleString());
+    const response = badgeResponse(badgeLookup.value.total.toLocaleString());
+    if (cache !== undefined) {
+      const cacheHeaders = new Headers(response.headers);
+      cacheHeaders.set('Cache-Control', BADGE_EDGE_CACHE_CONTROL);
+      try {
+        await cache.put(cacheKey, new Response(response.clone().body, { headers: cacheHeaders }));
+      } catch (error: unknown) {
+        reportWarning('Failed to write installs badge response to cache:', error);
+      }
+    }
+    return response;
   } catch (error: unknown) {
     Sentry.captureException(error);
     return badgeResponse('unavailable', 'lightgrey', 503, 'no-store');
@@ -250,17 +270,7 @@ function withApiSecurityHeaders(
   handler: (request: Request, env: Env, ctx: ExecutionContext) => Promise<Response>
 ) {
   return async (request: Request, env: Env, ctx: ExecutionContext): Promise<Response> => {
-    const route = URL.parse(request.url)?.pathname ?? 'unknown';
-    let response: Response;
-    if (needsPostgres(env) && (env.DB_BACKEND !== 'postgres' || env.HYPERDRIVE === undefined)) {
-      reportError(
-        'deployment.invalid_configuration',
-        'Production PostgreSQL binding is unavailable'
-      );
-      response = errorResponse('Service configuration unavailable', 503);
-    } else {
-      response = await withPostgres(env, ctx, route, resolved => handler(request, resolved, ctx));
-    }
+    const response = await handler(request, env, ctx);
     // Cached responses can have immutable headers; retain the streaming body and metadata.
     const secured = new Response(response.body, response);
     for (const [name, value] of Object.entries(apiSecurityHeaders)) {
@@ -279,6 +289,13 @@ export default Sentry.withSentry(
   }),
   {
     fetch: withApiSecurityHeaders(async (request, env, ctx) => {
+      if (needsPostgres(env) && (env.DB_BACKEND !== 'postgres' || env.HYPERDRIVE === undefined)) {
+        reportError(
+          'deployment.invalid_configuration',
+          'Production PostgreSQL binding is unavailable'
+        );
+        return errorResponse('Service configuration unavailable', 503);
+      }
       if (!deploymentIsReady(env)) {
         reportError(
           'deployment.invalid_configuration',
@@ -312,6 +329,37 @@ export default Sentry.withSentry(
         ) {
           return errorResponse('Billing is not enabled', 404);
         }
+        switch (route.path) {
+          case '/health':
+            return jsonResponse({
+              status: 'ok',
+              timestamp: new Date().toISOString(),
+              version: env.CF_VERSION_METADATA ?? null,
+              features: { billing: billingIsEnabled(env) ? 'enabled' : 'disabled' },
+            });
+          case '/api/github-stats':
+            return await handleGitHubProxy(request, ctx);
+          case '/api/badge/installs': {
+            const cache = getDefaultCache();
+            const cacheKey = new Request(BADGE_CACHE_URL);
+            if (cache !== undefined) {
+              const cached = await cache.match(cacheKey);
+              if (cached !== undefined) {
+                const headers = new Headers(cached.headers);
+                headers.set('Cache-Control', BADGE_CACHE_CONTROL);
+                for (const [name, value] of Object.entries(corsHeaders)) {
+                  headers.set(name, value);
+                }
+                return new Response(cached.body, { status: cached.status, headers });
+              }
+            }
+            return await withPostgres(env, ctx, route.path, resolved =>
+              handleInstallsBadge(resolved, cache, cacheKey)
+            );
+          }
+          default:
+            break;
+        }
         if (route.authentication === 'admin-session' || route.path.startsWith('/api/admin/')) {
           const clientIp = request.headers.get('CF-Connecting-IP');
           const limited = await enforceRateLimit(
@@ -331,159 +379,150 @@ export default Sentry.withSentry(
           }
         }
 
-        switch (route.path) {
-          case '/health/scheduled':
-            return handleScheduledHealth(env);
-          case '/health':
-            return jsonResponse({
-              status: 'ok',
-              timestamp: new Date().toISOString(),
-              version: env.CF_VERSION_METADATA ?? null,
-              features: { billing: billingIsEnabled(env) ? 'enabled' : 'disabled' },
-            });
-          case '/api/auth/send-code':
-            return handleSendCode(request, env);
-          case '/api/auth/verify-code':
-            return handleVerifyCode(request, env);
-          case '/api/auth/verify-session':
-            return handleVerifySession(request, env);
-          case '/api/auth/logout':
-            return handleLogout(request, env);
-          case '/api/validate-license':
-            return handleValidateLicense(request, env);
-          case '/api/get-license':
-            return handleGetLicense(request, env);
-          case '/api/dashboard/link':
-            return handleDashboardLink(request, env);
-          case '/api/report-usage':
-            return handleReportUsage(request, env);
-          case '/api/install-ping':
-            return handleInstallPing(request, env);
-          case '/api/analytics':
-            return handleAnalytics(request, env);
-          case '/api/cli/event':
-            return handleCliEvent(request, env);
-          case '/api/cli/batch':
-            return handleCliBatch(request, env);
-          case '/api/license/members':
-            return handleCliTeamMembers(request, env);
-          case '/api/license/policies':
-            return handleCliPolicies(request, env);
-          case '/api/license/audit':
-            return handleCliAuditLog(request, env);
-          case '/api/privacy/status':
-            return handlePrivacyStatus(request, env);
-          case '/api/privacy/export':
-            return handleExportMyData(request, env);
-          case '/api/privacy/delete':
-            return handleDeleteMyData(request, env);
-          case '/api/privacy/opt-out':
-            return handleOptOut(request, env);
-          case '/api/docs/analytics':
-            return handleDocsAnalytics(request, env, ctx);
-          case '/api/docs/analytics/dashboard':
-            return adminGated(request, env, handleDocsAnalyticsDashboard);
-          case '/api/site/analytics/track':
-            return handleTrackEvent(request, env);
-          case '/api/site/analytics/geo':
-            return adminGated(request, env, handleGetGeoAnalytics);
-          case '/api/site/analytics/realtime':
-            return adminGated(request, env, handleGetRealtimeAnalytics);
-          case '/api/site/analytics/overview':
-            return adminGated(request, env, handleGetAnalyticsOverview);
-          case '/api/github-stats':
-            return handleGitHubProxy(request, ctx);
-          case '/api/internal/site-session':
-            // Gating lives in the handler alone: it requires the exact
-            // 'service-binding' header value plus the timing-safe checked
-            // caller-specific BFF secret. A second presence-only check here would just
-            // be a weaker duplicate of that rule.
-            return handleCreateSiteSession(request, env);
-          case '/api/internal/marketing-offer':
-            return handleMarketingOffer(request, env);
-          case '/api/internal/organization-invitation-email':
-            return handleOrganizationInvitationEmail(request, env);
-          case '/api/internal/organization-usage':
-            return handleOrganizationUsage(request, env);
-          case '/api/internal/organization-audit':
-            return handleOrganizationAudit(request, env);
-          case '/api/dashboard':
-            return handleGetDashboard(request, env);
-          case '/api/user/profile':
-            return handleUpdateProfile(request, env);
-          case '/api/license/regenerate':
-            return handleRegenerateLicense(request, env);
-          case '/api/machines/revoke':
-            return handleRevokeMachine(request, env);
-          case '/api/sessions':
-            return handleGetSessions(request, env);
-          case '/api/sessions/revoke':
-            return handleRevokeSession(request, env);
-          case '/api/audit-log':
-            return handleGetAuditLog(request, env);
-          case '/api/admin/dashboard':
-            return handleAdminDashboard(request, env);
-          case '/api/admin/users':
-            return handleAdminCRMUsers(request, env);
-          case '/api/admin/organizations':
-            return handleAdminOrganizations(request, env);
-          case '/api/admin/organizations/support':
-            return handleAdminOrganizationSupport(request, env);
-          case '/api/admin/user':
-            return route.method === 'GET'
-              ? handleAdminUserDetail(request, env)
-              : handleAdminUpdateUser(request, env);
-          case '/api/admin/activity':
-            return handleAdminActivity(request, env);
-          case '/api/admin/health':
-            return handleAdminHealth(request, env);
-          case '/api/admin/cohorts':
-            return handleAdminCohorts(request, env);
-          case '/api/admin/revenue':
-            return handleAdminRevenue(request, env);
-          case '/api/admin/analytics':
-            return handleAdminAnalytics(request, env);
-          case '/api/admin/export/users':
-            return handleAdminExportUsers(request, env);
-          case '/api/admin/export/usage':
-            return handleAdminExportUsage(request, env);
-          case '/api/admin/export/audit':
-            return handleAdminExportAudit(request, env);
-          case '/api/admin/audit-log':
-            return handleAdminAuditLog(request, env);
-          case '/api/admin/notes':
-            return handleAdminNotesRoute(route.method, request, env);
-          case '/api/admin/tags':
-            return route.method === 'GET'
-              ? handleAdminGetTags(request, env)
-              : handleAdminCreateTag(request, env);
-          case '/api/admin/customer-tags':
-            return handleAdminCustomerTagsRoute(route.method, request, env);
-          case '/api/admin/customer-health':
-            return handleAdminGetCustomerHealth(request, env);
-          case '/api/admin/advanced-metrics':
-            return handleAdminAdvancedMetrics(request, env);
-          case '/api/admin/firehose':
-            return handleGetFirehose(request, env);
-          case '/api/internal/admin/firehose':
-            return handleInternalFirehose(request, env);
-          case '/api/stripe/webhook':
-            return handleStripeWebhook(request, env);
-          case '/api/billing/portal':
-            return handleBillingPortal(request, env);
-          case '/api/billing/checkout':
-            return handleCreateCheckout(request, env);
-          case '/api/billing/checkout-session':
-            return handleCheckoutSessionStatus(request, env);
-          case '/api/admin/stripe/sync':
-            return handleAdminStripeSync(request, env);
-          case '/api/admin/stripe/metrics':
-            return handleAdminStripeMetrics(request, env);
-          case '/api/badge/installs':
-            return handleInstallsBadge(env);
-          default:
-            return casesHandled(route);
-        }
+        return await withPostgres(env, ctx, route.path, async resolvedEnv => {
+          switch (route.path) {
+            case '/health/scheduled':
+              return handleScheduledHealth(resolvedEnv);
+            case '/api/auth/send-code':
+              return handleSendCode(request, resolvedEnv);
+            case '/api/auth/verify-code':
+              return handleVerifyCode(request, resolvedEnv);
+            case '/api/auth/verify-session':
+              return handleVerifySession(request, resolvedEnv);
+            case '/api/auth/logout':
+              return handleLogout(request, resolvedEnv);
+            case '/api/validate-license':
+              return handleValidateLicense(request, resolvedEnv);
+            case '/api/get-license':
+              return handleGetLicense(request, resolvedEnv);
+            case '/api/dashboard/link':
+              return handleDashboardLink(request, resolvedEnv);
+            case '/api/report-usage':
+              return handleReportUsage(request, resolvedEnv);
+            case '/api/install-ping':
+              return handleInstallPing(request, resolvedEnv);
+            case '/api/analytics':
+              return handleAnalytics(request, resolvedEnv);
+            case '/api/cli/event':
+              return handleCliEvent(request, resolvedEnv);
+            case '/api/cli/batch':
+              return handleCliBatch(request, resolvedEnv);
+            case '/api/license/members':
+              return handleCliTeamMembers(request, resolvedEnv);
+            case '/api/license/policies':
+              return handleCliPolicies(request, resolvedEnv);
+            case '/api/license/audit':
+              return handleCliAuditLog(request, resolvedEnv);
+            case '/api/privacy/status':
+              return handlePrivacyStatus(request, resolvedEnv);
+            case '/api/privacy/export':
+              return handleExportMyData(request, resolvedEnv);
+            case '/api/privacy/delete':
+              return handleDeleteMyData(request, resolvedEnv);
+            case '/api/privacy/opt-out':
+              return handleOptOut(request, resolvedEnv);
+            case '/api/docs/analytics':
+              return handleDocsAnalytics(request, resolvedEnv, ctx);
+            case '/api/docs/analytics/dashboard':
+              return adminGated(request, resolvedEnv, handleDocsAnalyticsDashboard);
+            case '/api/site/analytics/track':
+              return handleTrackEvent(request, resolvedEnv);
+            case '/api/site/analytics/geo':
+              return adminGated(request, resolvedEnv, handleGetGeoAnalytics);
+            case '/api/site/analytics/realtime':
+              return adminGated(request, resolvedEnv, handleGetRealtimeAnalytics);
+            case '/api/site/analytics/overview':
+              return adminGated(request, resolvedEnv, handleGetAnalyticsOverview);
+            case '/api/internal/site-session':
+              // Gating lives in the handler alone: it requires the exact
+              // 'service-binding' header value plus the timing-safe checked
+              // caller-specific BFF secret. A second presence-only check here would just
+              // be a weaker duplicate of that rule.
+              return handleCreateSiteSession(request, resolvedEnv);
+            case '/api/internal/marketing-offer':
+              return handleMarketingOffer(request, resolvedEnv);
+            case '/api/internal/organization-invitation-email':
+              return handleOrganizationInvitationEmail(request, resolvedEnv);
+            case '/api/internal/organization-usage':
+              return handleOrganizationUsage(request, resolvedEnv);
+            case '/api/internal/organization-audit':
+              return handleOrganizationAudit(request, resolvedEnv);
+            case '/api/dashboard':
+              return handleGetDashboard(request, resolvedEnv);
+            case '/api/user/profile':
+              return handleUpdateProfile(request, resolvedEnv);
+            case '/api/license/regenerate':
+              return handleRegenerateLicense(request, resolvedEnv);
+            case '/api/machines/revoke':
+              return handleRevokeMachine(request, resolvedEnv);
+            case '/api/sessions':
+              return handleGetSessions(request, resolvedEnv);
+            case '/api/sessions/revoke':
+              return handleRevokeSession(request, resolvedEnv);
+            case '/api/audit-log':
+              return handleGetAuditLog(request, resolvedEnv);
+            case '/api/admin/dashboard':
+              return handleAdminDashboard(request, resolvedEnv);
+            case '/api/admin/users':
+              return handleAdminCRMUsers(request, resolvedEnv);
+            case '/api/admin/organizations':
+              return handleAdminOrganizations(request, resolvedEnv);
+            case '/api/admin/organizations/support':
+              return handleAdminOrganizationSupport(request, resolvedEnv);
+            case '/api/admin/user':
+              return route.method === 'GET'
+                ? handleAdminUserDetail(request, resolvedEnv)
+                : handleAdminUpdateUser(request, resolvedEnv);
+            case '/api/admin/activity':
+              return handleAdminActivity(request, resolvedEnv);
+            case '/api/admin/health':
+              return handleAdminHealth(request, resolvedEnv);
+            case '/api/admin/cohorts':
+              return handleAdminCohorts(request, resolvedEnv);
+            case '/api/admin/revenue':
+              return handleAdminRevenue(request, resolvedEnv);
+            case '/api/admin/analytics':
+              return handleAdminAnalytics(request, resolvedEnv);
+            case '/api/admin/export/users':
+              return handleAdminExportUsers(request, resolvedEnv);
+            case '/api/admin/export/usage':
+              return handleAdminExportUsage(request, resolvedEnv);
+            case '/api/admin/export/audit':
+              return handleAdminExportAudit(request, resolvedEnv);
+            case '/api/admin/audit-log':
+              return handleAdminAuditLog(request, resolvedEnv);
+            case '/api/admin/notes':
+              return handleAdminNotesRoute(route.method, request, resolvedEnv);
+            case '/api/admin/tags':
+              return route.method === 'GET'
+                ? handleAdminGetTags(request, resolvedEnv)
+                : handleAdminCreateTag(request, resolvedEnv);
+            case '/api/admin/customer-tags':
+              return handleAdminCustomerTagsRoute(route.method, request, resolvedEnv);
+            case '/api/admin/customer-health':
+              return handleAdminGetCustomerHealth(request, resolvedEnv);
+            case '/api/admin/advanced-metrics':
+              return handleAdminAdvancedMetrics(request, resolvedEnv);
+            case '/api/admin/firehose':
+              return handleGetFirehose(request, resolvedEnv);
+            case '/api/internal/admin/firehose':
+              return handleInternalFirehose(request, resolvedEnv);
+            case '/api/stripe/webhook':
+              return handleStripeWebhook(request, resolvedEnv);
+            case '/api/billing/portal':
+              return handleBillingPortal(request, resolvedEnv);
+            case '/api/billing/checkout':
+              return handleCreateCheckout(request, resolvedEnv);
+            case '/api/billing/checkout-session':
+              return handleCheckoutSessionStatus(request, resolvedEnv);
+            case '/api/admin/stripe/sync':
+              return handleAdminStripeSync(request, resolvedEnv);
+            case '/api/admin/stripe/metrics':
+              return handleAdminStripeMetrics(request, resolvedEnv);
+            default:
+              return casesHandled(route);
+          }
+        });
       } catch (error: unknown) {
         Sentry.captureException(error);
         return errorResponse('Internal server error', 500);

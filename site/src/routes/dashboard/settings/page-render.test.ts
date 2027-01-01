@@ -24,7 +24,7 @@ const dashboard = {
 describe('account settings page', () => {
   it('renders identity and session controls without billing actions', () => {
     const result = render(SettingsPage, {
-      props: { data: { dashboard }, form: null, params: {} },
+      props: { data: { dashboard, telemetryOptOut: null }, form: null, params: {} },
     });
 
     expect(result.body).toContain('Account settings');

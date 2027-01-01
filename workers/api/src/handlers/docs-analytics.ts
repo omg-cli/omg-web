@@ -240,10 +240,20 @@ function refreshRollup(
   const upsert = `ON CONFLICT (${key.join(', ')}) DO UPDATE SET
     ${metrics.map(column => `${column} = excluded.${column}`).join(', ')}`;
 
+  // An event may qualify for other rollups even if this rollup's required dimension is absent.
+  const requiredDimensions = dimensions
+    .filter(column => !nullableRollupDimensions.has(column))
+    .map(column => `grouped.${column} IS NOT NULL`)
+    .join(' AND ');
+
   if (backend === 'd1') {
     return [
       db.prepare(`DELETE FROM ${table} WHERE date = ?`).bind(day),
-      db.prepare(`${append} ${select} ${upsert}`).bind(day),
+      db
+        .prepare(
+          `${append} SELECT * FROM (${select}) AS grouped WHERE ${requiredDimensions} ${upsert}`
+        )
+        .bind(day),
     ];
   }
 
@@ -252,11 +262,6 @@ function refreshRollup(
       const operator = nullableRollupDimensions.has(column) ? 'IS NOT DISTINCT FROM' : '=';
       return `stored.${column} ${operator} next.${column}`;
     })
-    .join(' AND ');
-  // An event may qualify for other rollups even if this rollup's required dimension is absent.
-  const requiredDimensions = dimensions
-    .filter(column => !nullableRollupDimensions.has(column))
-    .map(column => `grouped.${column} IS NOT NULL`)
     .join(' AND ');
   // Compare values in their persisted types. PostgreSQL rounds the fractional average on insert.
   const selection = columns
@@ -569,6 +574,11 @@ export async function cleanupAnalyticsRetention(db: D1Database): Promise<void> {
         db.prepare(
           `DELETE FROM ${table} WHERE date < date('now', '-${USAGE_RETENTION_MONTHS} months')`
         )
+    ),
+    db.prepare(
+      `DELETE FROM site_analytics_events
+       WHERE (json_extract(properties, '$.path') = '/docs' OR json_extract(properties, '$.path') LIKE '/docs/%')
+         AND created_at < (unixepoch() - ${DOCS_EVENT_RETENTION_DAYS * 24 * 60 * 60}) * 1000`
     ),
     db.prepare(
       `DELETE FROM site_analytics_events

@@ -1,6 +1,7 @@
 import { MARKDOWN_DOCUMENTS } from '../docs/markdown-documents.server';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import * as Schema from 'effect/Schema';
 import { describe, expect, it } from 'vitest';
 import { DOCS_TOPICS } from '../docs/topics';
 import { LEARNING_PAGES } from '../learn/catalog';
@@ -20,8 +21,17 @@ const EDGE_CACHE_POLICY =
   'public, max-age=0, must-revalidate, s-maxage=600, stale-while-revalidate=86400';
 
 describe('public file endpoints', () => {
+  it('retains the reviewed install.sh artifact matching the shared digest', async () => {
+    const manifest = Schema.decodeUnknownSync(Schema.Struct({ 'install.sh': Schema.String }))(
+      JSON.parse(
+        await readFile(new URL('../../../../tools/installer-digest.json', import.meta.url), 'utf8')
+      )
+    );
+    const bytes = await readFile(new URL('../../../static/install.sh', import.meta.url));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(manifest['install.sh']);
+  });
+
   it.each([
-    ['install.sh', 'f0ae7f04db619dfa3de4ab614807d53fa2c1fce8b7bd0f43b23fb429c421320b'],
     ['install.ps1', 'cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462'],
     [
       '.well-known/omg-license-ed25519-v1.pem',
@@ -50,19 +60,28 @@ describe('public file endpoints', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/plain; charset=utf-8');
     expect(response.headers.get('cache-control')).toBe('public, max-age=86400, s-maxage=604800');
-    await expect(response.text()).resolves.toBe(`# OMG Package Manager - robots.txt
-# https://getomg.dev
-# Content signals follow the Cloudflare robots.txt convention: search access is
-# allowed while model training on this documentation is not.
-
-User-agent: *
-Content-Signal: search=yes, ai-train=no
-Disallow: /api/
-Disallow: /dashboard/
-Disallow: /admin/
-
-Sitemap: https://getomg.dev/sitemap.xml
-`);
+    const body = await response.text();
+    expect(body).toContain('# llms.txt: https://getomg.dev/llms.txt');
+    expect(body).toContain('Content-Signal: search=yes, ai-input=yes, ai-train=yes');
+    expect(body).toContain('Sitemap: https://getomg.dev/sitemap.xml');
+    for (const privatePath of ['/admin/', '/dashboard/', '/api/', '/login/', '/signup/']) {
+      expect(body).toContain(`Disallow: ${privatePath}`);
+    }
+    for (const crawler of [
+      'OAI-SearchBot',
+      'ChatGPT-User',
+      'PerplexityBot',
+      'Perplexity-User',
+      'ClaudeBot',
+      'Claude-User',
+      'Claude-SearchBot',
+      'Google-Extended',
+      'Applebot-Extended',
+    ]) {
+      expect(body).toContain(
+        `User-agent: ${crawler}\nAllow: /\nDisallow: /admin/\nDisallow: /dashboard/\nDisallow: /api/\nDisallow: /login/\nDisallow: /signup/`
+      );
+    }
   });
 
   it('publishes the canonical public pages and every curated docs topic', async () => {

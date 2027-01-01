@@ -8,4 +8,77 @@
   X-Frame-Options: DENY
 
 /
+  Content-Signal: search=yes, ai-input=yes, ai-train=yes
+  Speculation-Rules: "/speculation-rules.json"
   Link: </terminal/prompt.js>; rel=modulepreload; fetchpriority=high
+  Link: </theme.js>; rel=preload; as=script
+  Link: </.well-known/api-catalog>; rel="api-catalog", </llms.txt>; rel="describedby"; type="text/markdown", </mcp>; rel="service"
+
+/docs/*
+  Content-Signal: search=yes, ai-input=yes, ai-train=yes
+  Speculation-Rules: "/speculation-rules.json"
+  Link: </theme.js>; rel=preload; as=script
+  Link: </.well-known/api-catalog>; rel="api-catalog", </llms.txt>; rel="describedby"; type="text/markdown", </mcp>; rel="service"
+
+/guides/*
+  Content-Signal: search=yes, ai-input=yes, ai-train=yes
+  Speculation-Rules: "/speculation-rules.json"
+  Link: </theme.js>; rel=preload; as=script
+
+/compare/*
+  Content-Signal: search=yes, ai-input=yes, ai-train=yes
+  Speculation-Rules: "/speculation-rules.json"
+  Link: </theme.js>; rel=preload; as=script
+
+/runtimes/*
+  Content-Signal: search=yes, ai-input=yes, ai-train=yes
+  Speculation-Rules: "/speculation-rules.json"
+  Link: </theme.js>; rel=preload; as=script
+
+/updates/*
+  Link: </theme.js>; rel=preload; as=script
+
+/security/*
+  Link: </theme.js>; rel=preload; as=script
+
+/privacy/*
+  Link: </theme.js>; rel=preload; as=script
+
+/terms/*
+  Link: </theme.js>; rel=preload; as=script
+
+/terminal/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/icons/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/og/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/theme.js
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
+/speculation-rules.json
+  Content-Type: application/speculationrules+json; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/.well-known/api-catalog
+  Content-Type: application/linkset+json; profile="https://www.rfc-editor.org/info/rfc9727"
+  Cache-Control: public, max-age=3600
+
+/.well-known/mcp/server-card.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/.well-known/agent-card.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/.well-known/agent-skills/index.json
+  Content-Type: application/json; charset=utf-8
+  Cache-Control: public, max-age=3600
+
+/.well-known/agent-skills/omg-cli/SKILL.md
+  Content-Type: text/markdown; charset=utf-8
+  Content-Signal: search=yes, ai-input=yes, ai-train=yes

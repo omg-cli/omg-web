@@ -1,21 +1,23 @@
 <script lang="ts">
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/state';
-  import type { Snippet } from 'svelte';
+  import { onMount, type Snippet } from 'svelte';
   import archivoLatin from '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url';
   import SiteFooter from '../lib/components/SiteFooter.svelte';
   import SiteHeader from '../lib/components/SiteHeader.svelte';
   import { initAnalytics, trackAnalyticsNavigation } from '../lib/site-analytics.svelte';
+  import { registerWebMcpTools } from '../lib/webmcp';
   import '../app.css';
 
   let { children }: { children: Snippet } = $props();
   let isAdminRoute = $derived(page.url.pathname.startsWith('/admin'));
-  let isWorkspaceRoute = $derived(isAdminRoute || page.url.pathname.startsWith('/dashboard'));
+  let isWorkspaceRoute = $derived(isAdminRoute);
 
   afterNavigate(() => trackAnalyticsNavigation());
   $effect(() => {
     initAnalytics();
   });
+  onMount(() => registerWebMcpTools());
 </script>
 
 <svelte:head>

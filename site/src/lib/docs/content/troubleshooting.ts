@@ -7,14 +7,79 @@ import { docsTopicMeta } from '../topics';
 
 export const troubleshootingTopic: DocsTopic = {
   ...docsTopicMeta('troubleshooting'),
+  tracks: {
+    beginner: {
+      summary:
+        'Start with three plain-English checks to pinpoint what failed before changing files or reinstalling.',
+      focus: [
+        'Run omg doctor, omg status, and omg --version to see which layer failed',
+        'Verify PATH and shell hook wiring when omg or a runtime version is not found',
+        'Test network mirrors and package-backend health without modifying system state',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Fix daemon socket issues, shell hook activation, policy blocks, stale caches, runtime switching, and rollback gaps.',
+      focus: [
+        'Inspect and restart omgd and resolve XDG_RUNTIME_DIR socket ownership errors',
+        'Repair shell hooks, Zsh completions, and runtime PATH precedence',
+        'Reset derived caches, read policy rejections, and recover package rollbacks',
+      ],
+    },
+    expert: {
+      summary:
+        'Run structured JSON diagnostics and resolve ABI mismatches, update lock contention, offline Sigstore failures, and history forensics.',
+      focus: [
+        'Parse omg doctor --json output for automated triage and CI failure capture',
+        'Resolve Debian and Ubuntu APT 6 vs APT 7 library ABI mismatches and flock update contention',
+        'Diagnose offline Sigstore bundle failures and inspect Arch and Fedora snapshots and history',
+      ],
+    },
+  },
   sections: [
     {
+      id: 'first-three-commands',
+      heading: 'First 3 commands when something is not working',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'When a command fails, run three read-only checks before editing config files or reinstalling. They tell you whether the problem is your shell PATH, your network or mirrors, or your OS package manager.',
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            {
+              text: 'Run the built-in health check. It inspects required tools, your package backend, the background daemon, PATH, and the shell hook in one pass.',
+              command: 'omg doctor',
+            },
+            {
+              text: 'Check that your shell finds omg and the expected runtime directory first on PATH. If a runtime version will not switch, an older version manager is usually listed ahead of OMG.',
+              command: 'command -v omg && omg which node',
+            },
+            {
+              text: 'Check mirror reachability and backend state without changing installed packages.',
+              command: 'omg doctor --network && omg status',
+            },
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'Keep the exact error message and the output of omg doctor before making changes. Most issues point to one specific layer: missing PATH entry, inactive shell hook, unreachable mirror, or a package-manager lock.',
+        },
+      ],
+    },
+    {
       id: 'diagnostics',
-      heading: 'Start with the built-in diagnostics',
+      heading: 'Read the built-in diagnostics',
+      level: 'beginner',
       blocks: [
         {
           kind: 'commands',
-          title: 'First commands to run',
+          title: 'Baseline diagnostic commands',
           commands: ['omg doctor', 'omg status', 'omg --version'],
         },
         {
@@ -49,7 +114,7 @@ export const troubleshootingTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'omg doctor checks connectivity, required tools, package-backend health, the daemon, PATH, and the shell hook. Add --network to test mirrors. Add --eol to flag end-of-life runtime versions. Most sections below start from these results.',
+            'omg doctor checks connectivity, required tools, package-backend health, the daemon, PATH, and the shell hook. Add --network to test mirrors. Add --eol to flag end-of-life runtime versions. Most recovery steps below start from these results.',
           ],
         },
       ],
@@ -57,6 +122,7 @@ export const troubleshootingTopic: DocsTopic = {
     {
       id: 'daemon',
       heading: 'Daemon problems',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -89,6 +155,7 @@ export const troubleshootingTopic: DocsTopic = {
     {
       id: 'shell',
       heading: 'Shell hook and completions',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'steps',
@@ -124,6 +191,7 @@ export const troubleshootingTopic: DocsTopic = {
     {
       id: 'packages',
       heading: 'Search, AUR builds, and policy blocks',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -164,6 +232,7 @@ export const troubleshootingTopic: DocsTopic = {
     {
       id: 'runtimes',
       heading: 'Runtime downloads and switching',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -182,6 +251,7 @@ export const troubleshootingTopic: DocsTopic = {
     {
       id: 'cache',
       heading: 'Cache and history corruption',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'steps',
@@ -212,6 +282,7 @@ export const troubleshootingTopic: DocsTopic = {
     {
       id: 'rollback',
       heading: 'Rollback limits',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -232,8 +303,87 @@ export const troubleshootingTopic: DocsTopic = {
       ],
     },
     {
+      id: 'deep-diagnostics',
+      heading: 'Structured diagnostics, APT ABI mismatches, and update locks',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'For remote hosts, bug reports, or CI runners, run omg doctor --json to emit structured check results without parsing terminal formatting. Combine it with --network and --eol when capturing a complete diagnostic bundle.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Machine-readable diagnostics and shared-library inspection',
+          commands: [
+            'omg doctor --json',
+            'omg doctor --network --eol --json',
+            'ldd "$(command -v omg)" | grep -E "libapt-pkg|libalpm|not found"',
+            'pgrep -af "omg|omgd"',
+          ],
+        },
+        {
+          kind: 'table',
+          title: 'Low-level runtime failures and root causes',
+          columns: ['Failure', 'Root cause and fix'],
+          rows: [
+            [
+              'Missing libapt-pkg6.0 or libapt-pkg7.0 at launch',
+              'Debian 12 and Ubuntu 24.04 require the APT 6 archive; Debian 13 and Ubuntu 26.04 require the APT 7 debian-trixie archive. Reinstall the matching archive instead of symlinking shared libraries',
+            ],
+            [
+              'omg self-update blocked by flock lock contention',
+              'self-update holds an advisory flock lock while staging and atomically swapping omg and omgd. Inspect active processes with pgrep -af omg and let the running update finish or exit cleanly before retrying',
+            ],
+            [
+              'Daemon version drift after self-update',
+              'A long-lived omgd process stays on the old binary until restarted. Stop omgd and start it again with omg daemon so the socket serves the updated release',
+            ],
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'warning',
+          text: 'Never symlink libapt-pkg7.0 to libapt-pkg6.0 or vice versa. The C++ ABI differs across APT 6 and APT 7, and a mismatched binary can crash inside package-cache operations.',
+        },
+      ],
+    },
+    {
+      id: 'sigstore-and-snapshots',
+      heading: 'Offline Sigstore failures and snapshot inspection',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Offline release verification with omg audit slsa --bundle checks the local SHA-256 digest, Fulcio certificate chain, and Rekor signed entry timestamp against the pinned log key without contacting the network. Verification fails if the archive does not match the bundle digest, if --certificate-identity or --certificate-oidc-issuer disagrees with the certificate, or if the bundle JSON is truncated.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Verify an offline bundle and inspect Arch or Fedora history',
+          commands: [
+            'omg audit slsa artifacts/omg-v0.2.1-x86_64-linux-arch.tar.gz --bundle omg-release.sigstore.json --certificate-identity "$EXPECTED_SIGNER_IDENTITY" --certificate-oidc-issuer "https://token.actions.githubusercontent.com"',
+            'omg snapshot list',
+            'omg history --limit 20',
+            'omg audit verify',
+          ],
+        },
+        {
+          kind: 'bullets',
+          items: [
+            'Always supply both --certificate-identity and --certificate-oidc-issuer from an independently trusted source; never copy them out of an untrusted bundle to make a check pass.',
+            'On Arch and Fedora, cross-check omg snapshot list and omg history against the native package log (pacman.log on Arch, dnf history on Fedora) when a transaction stopped partway through.',
+            'Inspect quarantined history.json.corrupt-* files and audit/audit.jsonl under omg config get data_dir before rolling back so you know which transactions completed natively.',
+          ],
+        },
+      ],
+    },
+    {
       id: 'reset',
       heading: 'Last-resort reset and bug reports',
+      level: 'expert',
       blocks: [
         {
           kind: 'steps',
@@ -263,7 +413,7 @@ export const troubleshootingTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'When reporting a problem, include four artifacts. Send the operating system release, omg --version, the output of omg doctor, and the failing command with its error output.',
+            'When reporting a problem, include four artifacts. Send the operating system release, omg --version, the output of omg doctor (or omg doctor --json), and the failing command with its full error output.',
           ],
         },
       ],

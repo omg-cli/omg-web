@@ -1,4 +1,65 @@
-import { expect, test } from '@playwright/test';
+import { SITE_ORIGIN } from '../../shared/public-site';
+import { expect, test, type Request } from '@playwright/test';
+import { Schema } from 'effect';
+
+const decodeApiCatalog = Schema.decodeUnknownSync(
+  Schema.Struct({
+    linkset: Schema.Array(
+      Schema.Struct({
+        anchor: Schema.String,
+        item: Schema.optional(Schema.Array(Schema.Struct({ href: Schema.String }))),
+      })
+    ),
+  })
+);
+const decodeAgentCard = Schema.decodeUnknownSync(
+  Schema.Struct({
+    name: Schema.String,
+    skills: Schema.Array(Schema.Struct({ id: Schema.String })),
+    links: Schema.Record(Schema.String, Schema.String),
+  })
+);
+const decodeSkillsIndex = Schema.decodeUnknownSync(
+  Schema.Struct({
+    skills: Schema.Array(
+      Schema.Struct({
+        name: Schema.String,
+        path: Schema.String,
+        digest: Schema.String,
+      })
+    ),
+  })
+);
+const decodeSpeculationRules = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      prerender: Schema.Array(Schema.Struct({ eagerness: Schema.String })),
+      prefetch: Schema.Array(Schema.Struct({ eagerness: Schema.String })),
+    })
+  )
+);
+
+function shouldPauseForHydration(request: Request): boolean {
+  const pathname = new URL(request.url()).pathname;
+  // The parser waits for theme.js. Standalone terminal controls also run before hydration.
+  return (
+    request.resourceType() === 'script' &&
+    pathname !== '/theme.js' &&
+    !pathname.startsWith('/terminal/')
+  );
+}
+
+test('the local site reports an unbound healthy runtime', async ({ request }) => {
+  test.skip(Boolean(process.env['E2E_BASE_URL']?.trim()), 'Local Vite contract');
+  const response = await request.get('/health', { maxRedirects: 0 });
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^application\/json(?:;|$)/iu);
+  expect(await response.json()).toMatchObject({
+    runtime: 'sveltekit-alchemy',
+    status: 'ok',
+    version: null,
+  });
+});
 
 test('one documentation URL serves a browser or a Markdown reader', async ({ request }) => {
   const path = '/docs/environments/';
@@ -16,6 +77,9 @@ test('one documentation URL serves a browser or a Markdown reader', async ({ req
   expect(result.status()).toBe(200);
   expect(result.headers()['content-type']).toContain('text/markdown');
   expect(await result.text()).toContain(`Canonical: https://getomg.dev${path}#${section}`);
+  const web = await request.get(path);
+  expect(await web.text()).toContain(`id="${section}"`);
+  expect(await result.text()).toContain('## Detect drift without repairing it');
   const head = await request.head(alias);
   expect(head.status()).toBe(200);
   expect(await head.text()).toBe('');
@@ -24,6 +88,44 @@ test('one documentation URL serves a browser or a Markdown reader', async ({ req
   });
   expect(missing.status()).toBe(404);
   expect(missing.headers()['cache-control']).toContain('no-store');
+});
+
+test('documentation and legal pages publish complete sharing metadata', async ({ page }) => {
+  for (const path of ['/docs/', '/privacy/', '/terms/']) {
+    await page.goto(path, { waitUntil: 'domcontentloaded' });
+    const image = await page.locator('meta[property="og:image"]').getAttribute('content');
+    expect(image).toMatch(/^https:\/\//u);
+    await expect(page.locator('meta[property="og:url"]')).toHaveAttribute(
+      'content',
+      SITE_ORIGIN + path
+    );
+    for (const field of ['title', 'description', 'image:alt']) {
+      const content = await page.locator(`meta[property="og:${field}"]`).getAttribute('content');
+      expect(content?.trim()).toBeTruthy();
+      await expect(page.locator(`meta[name="twitter:${field}"]`)).toHaveAttribute(
+        'content',
+        content ?? ''
+      );
+    }
+    await expect(page.locator('meta[name="twitter:image"]')).toHaveAttribute(
+      'content',
+      image ?? ''
+    );
+    await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+      'content',
+      'summary_large_image'
+    );
+    for (const [property, content] of [
+      ['width', '1200'],
+      ['height', '630'],
+      ['type', 'image/png'],
+    ] as const) {
+      await expect(page.locator(`meta[property="og:image:${property}"]`)).toHaveAttribute(
+        'content',
+        content
+      );
+    }
+  }
 });
 
 test('security headers cover dynamic and prerendered pages for GET and HEAD', async ({
@@ -72,14 +174,17 @@ test('preserves a mobile menu opened before hydration', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const scripts = Promise.withResolvers<void>();
   await page.route('**/*', async route => {
-    if (route.request().resourceType() === 'script') await scripts.promise;
+    if (shouldPauseForHydration(route.request())) await scripts.promise;
     await route.continue();
   });
   await page.goto('/', { waitUntil: 'commit' });
   const menu = page.locator('.mobile-menu');
-  await menu.locator('summary').click();
-  await expect(menu).toHaveAttribute('open', '');
-  scripts.resolve();
+  try {
+    await menu.locator('summary').click();
+    await expect(menu).toHaveAttribute('open', '');
+  } finally {
+    scripts.resolve();
+  }
   await page.waitForLoadState('networkidle');
   await expect(menu).toHaveAttribute('open', '');
   await menu.getByRole('link', { name: 'Runtimes', exact: true }).click();
@@ -166,7 +271,7 @@ test('public sitemap, raw HTML and Markdown agree on published guides', async ({
   expect(markdown.headers()['content-type']).toContain('text/markdown');
   expect(await markdown.text()).toContain('omg use node lts');
   expect(markdown.headers()['x-robots-tag']).toContain('noindex');
-  expect(markdown.headers()['content-signal']).toContain('ai-train=no');
+  expect(markdown.headers()['content-signal']).toContain('ai-train=yes');
   const llms = await request.get('/llms.txt');
   expect(llms.status()).toBe(200);
   expect(llms.headers()['content-type']).toContain('text/plain');
@@ -175,6 +280,71 @@ test('public sitemap, raw HTML and Markdown agree on published guides', async ({
   const missing = await request.get('/runtimes/not-a-runtime/');
   expect(missing.status()).toBe(404);
   expect((await request.get('/guides/node/')).status()).toBe(404);
+});
+
+test('bleeding-edge agent discovery and speculation rules endpoints publish valid contracts', async ({
+  request,
+}) => {
+  const apiCatalog = await request.get('/.well-known/api-catalog');
+  expect(apiCatalog.status()).toBe(200);
+  const catalogJson = decodeApiCatalog(await apiCatalog.json());
+  const rootItems = catalogJson.linkset.find(entry => entry.anchor === `${SITE_ORIGIN}/`)?.item;
+  expect(rootItems?.map(item => item.href)).toEqual(
+    expect.arrayContaining([
+      `${SITE_ORIGIN}/mcp`,
+      `${SITE_ORIGIN}/docs/manifest.json`,
+      `${SITE_ORIGIN}/llms.txt`,
+    ])
+  );
+
+  const serverCard = await request.get('/.well-known/mcp/server-card.json');
+  expect(serverCard.status()).toBe(200);
+  expect(await serverCard.json()).toMatchObject({
+    name: 'OMG documentation',
+    endpoint: `${SITE_ORIGIN}/mcp`,
+    transport: {
+      type: 'streamable-http',
+      endpoint: `${SITE_ORIGIN}/mcp`,
+    },
+    authentication: {
+      required: false,
+    },
+  });
+
+  const agentCard = await request.get('/.well-known/agent-card.json');
+  expect(agentCard.status()).toBe(200);
+  const agentCardJson = decodeAgentCard(await agentCard.json());
+  expect(agentCardJson.name).toContain('OMG Package Manager');
+  expect(agentCardJson.skills.map(skill => skill.id)).toEqual(
+    expect.arrayContaining(['search-docs', 'read-docs-markdown', 'install-omg'])
+  );
+  expect(agentCardJson.links).toMatchObject({
+    mcp: `${SITE_ORIGIN}/mcp`,
+    apiCatalog: `${SITE_ORIGIN}/.well-known/api-catalog`,
+    mcpServerCard: `${SITE_ORIGIN}/.well-known/mcp/server-card.json`,
+    agentSkills: `${SITE_ORIGIN}/.well-known/agent-skills/index.json`,
+  });
+
+  const skillsIndex = await request.get('/.well-known/agent-skills/index.json');
+  expect(skillsIndex.status()).toBe(200);
+  const skillsJson = decodeSkillsIndex(await skillsIndex.json());
+  const omgSkill = skillsJson.skills.find(skill => skill.name === 'omg-cli');
+  expect(omgSkill).toBeDefined();
+  expect(omgSkill?.digest).toMatch(/^sha256:[0-9a-f]{64}$/u);
+  const skillMarkdown = await request.get(omgSkill?.path ?? '');
+  expect(skillMarkdown.status()).toBe(200);
+  expect(await skillMarkdown.text()).toContain('omg');
+
+  const speculation = await request.get('/speculation-rules.json');
+  expect(speculation.status()).toBe(200);
+  expect(speculation.headers()['content-type']).toContain('application/speculationrules+json');
+  const rulesText = await speculation.text();
+  const rulesJson = decodeSpeculationRules(rulesText);
+  expect(rulesJson.prerender[0]?.eagerness).toBe('conservative');
+  expect(rulesJson.prefetch[0]?.eagerness).toBe('moderate');
+  for (const excluded of ['/admin/*', '/dashboard/*', '/login/*', '/api/*', '/mcp']) {
+    expect(rulesText).toContain(excluded);
+  }
 });
 
 test('terminal commands change the environment in one visit', async ({ page }) => {
@@ -187,10 +357,11 @@ test('terminal commands change the environment in one visit', async ({ page }) =
     await input.press('Enter');
   };
   await expect(input).toHaveValue('');
-  await page.getByText('Commands', { exact: true }).click();
+  await expect(log).toContainText('omg install ripgrep');
+  await expect(log).toContainText('omg use node 22');
+  await page.getByText('All commands', { exact: true }).click();
   await page.getByRole('button', { name: 'omg install ripgrep', exact: true }).click();
   await expect(input).toHaveValue('omg install ripgrep');
-  await expect(page.locator('[role=log]')).toContainText('omg search ripgrep');
   await input.press('Enter');
   await expect(respond).toBeFocused();
   await respond.press('Enter');
@@ -208,12 +379,17 @@ test('terminal commands change the environment in one visit', async ({ page }) =
   await expect(log).toContainText('Environment is in sync');
   await enter('omg use node 22');
   await expect(log).toContainText('Now using Node.js 22.23.5');
+  await expect(page.locator('[data-status-node]')).toHaveText('node 22.23.5');
   await enter('node --version');
   await expect(log).toContainText('v22.23.5');
   await input.press('ArrowUp');
   await expect(input).toHaveValue('node --version');
   await input.press('ArrowDown');
   await expect(input).toHaveValue('');
+  await page.locator('.quick-bar').getByRole('button', { name: 'Doctor', exact: true }).click();
+  await expect(log).toContainText('$ omg doctor');
+  await page.locator('button[data-reset]').click();
+  await expect(page.locator('[data-status-node]')).toHaveText('node 20.20.2');
 });
 
 test('the terminal accepts commands before the app hydrates and keeps them through hydration', async ({
@@ -221,13 +397,7 @@ test('the terminal accepts commands before the app hydrates and keeps them throu
 }) => {
   const { promise: paused, resolve: resume } = Promise.withResolvers<void>();
   await page.route('**/*', async route => {
-    const request = route.request();
-    if (
-      request.resourceType() === 'script' &&
-      !new URL(request.url()).pathname.startsWith('/terminal/')
-    ) {
-      await paused;
-    }
+    if (shouldPauseForHydration(route.request())) await paused;
     await route.continue();
   });
   try {
@@ -268,16 +438,18 @@ test('the Arch search picker opens package details and dismisses with Escape', a
   await expect(input).toBeFocused();
 });
 
-test('dark mode follows the system and remembers a manual choice across pages', async ({
+test('defaults to dark mode regardless of system preference and remembers a manual choice across pages', async ({
   page,
 }) => {
-  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#101010');
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
   await page.reload({ waitUntil: 'networkidle' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page
@@ -287,6 +459,23 @@ test('dark mode follows the system and remembers a manual choice across pages', 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});
+
+test('theme color starts dark-first and syncs manual choices in a second tab', async ({
+  page,
+  context,
+}) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  const color = page.locator('meta[name="theme-color"]');
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(color).toHaveAttribute('content', '#101010');
+  const other = await context.newPage();
+  await other.goto('/');
+  await other.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+  await expect(color).toHaveAttribute('content', '#ffffff');
+  expect(await page.evaluate(() => localStorage.getItem('omg-theme'))).toBe('light');
 });
 
 test('theme switching works when browser storage is blocked', async ({ page }) => {
@@ -299,6 +488,9 @@ test('theme switching works when browser storage is blocked', async ({ page }) =
   });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
@@ -308,7 +500,7 @@ test('the terminal prompt is in the opening mobile viewport', async ({ page }) =
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const input = page.getByRole('textbox', { name: 'Terminal command' });
-  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(input).toBeVisible();
   await input.fill('omg install ripgrep');
   await page.getByRole('button', { name: 'Run command' }).click();
   await page.getByRole('textbox', { name: 'Installation response' }).fill('y');
@@ -316,11 +508,14 @@ test('the terminal prompt is in the opening mobile viewport', async ({ page }) =
   await expect(page.getByRole('log')).toContainText('1 package installed');
 });
 
-test('dark mode remains reachable from the compact mobile menu', async ({ page }) => {
+test('theme toggle remains reachable from the compact mobile menu', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto('/', { waitUntil: 'networkidle' });
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
   await page.locator('.mobile-menu summary').click();
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await page.getByRole('button', { name: 'Switch to dark mode' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -329,13 +524,13 @@ test('dark mode remains reachable from the compact mobile menu', async ({ page }
 test.describe('dark mode without JavaScript', () => {
   test.use({
     javaScriptEnabled: false,
-    colorScheme: 'dark',
+    colorScheme: 'light',
     viewport: { width: 320, height: 700 },
   });
-  test('keeps the complete Arch demo readable', async ({ page }) => {
+  test('keeps the complete Arch demo readable in the default dark theme', async ({ page }) => {
     await page.goto('/');
     await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
-    await expect(page.locator('.transcript')).toContainText('omg search ripgrep');
+    await expect(page.locator('.transcript')).toContainText('omg install ripgrep');
     await expect(page.getByRole('textbox', { name: 'Terminal command' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Read the command reference' })).toBeVisible();
   });

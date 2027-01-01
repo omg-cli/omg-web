@@ -1,11 +1,16 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
+  import { SITE_ORIGIN, SOCIAL_CARD, serializeJsonLd } from '../../../../../shared/public-site';
   import type { MarkdownDocumentMetadata } from '../../docs/markdown-document';
+  import { createAudienceController } from '../../docs/audience-controller.svelte';
   import SeoHead from '../SeoHead.svelte';
+  import DocsAudienceBar from './DocsAudienceBar.svelte';
+  import DocsBreadcrumbs from './DocsBreadcrumbs.svelte';
   import DocsReader from './DocsReader.svelte';
   import DocsOutline from './DocsOutline.svelte';
   import DocsPagination from './DocsPagination.svelte';
+  import DocsTrackBrief from './DocsTrackBrief.svelte';
   import DocActions from './DocActions.svelte';
   let {
     metadata,
@@ -16,11 +21,51 @@
     headings: readonly { readonly id: string; readonly title: string; readonly depth: number }[];
     children: Snippet;
   } = $props();
+
+  const audience = createAudienceController();
   const path = $derived(page.url.pathname);
+  const canonical = $derived(`${SITE_ORIGIN}${path}`);
+  const sectionHref = $derived(path.startsWith('/runtimes/') ? '/runtimes/' : '/docs/');
+  const sectionLabel = $derived(path.startsWith('/runtimes/') ? 'Runtimes' : 'Docs');
   const sourceHref = $derived(
     `https://github.com/${metadata.source.repo}/blob/${metadata.source.reviewedCommit}/${metadata.source.path}`
   );
   const shortCommit = $derived(metadata.source.reviewedCommit.slice(0, 7));
+  const structuredData = $derived(
+    serializeJsonLd({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: sectionLabel,
+              item: `${SITE_ORIGIN}${sectionHref}`,
+            },
+            { '@type': 'ListItem', position: 3, name: metadata.navLabel, item: canonical },
+          ],
+        },
+        {
+          '@type': 'TechArticle',
+          headline: metadata.title,
+          description: metadata.description,
+          url: canonical,
+          mainEntityOfPage: canonical,
+          dateModified: metadata.source.reviewedAt,
+          image: `${SITE_ORIGIN}${SOCIAL_CARD.path}`,
+          author: {
+            '@type': 'Organization',
+            name: 'OMG maintainers',
+            url: 'https://github.com/omg-cli/omg',
+          },
+          publisher: { '@id': `${SITE_ORIGIN}/#org` },
+        },
+      ],
+    })
+  );
 </script>
 
 <SeoHead
@@ -29,16 +74,19 @@
   {path}
   type="article"
   modifiedTime={metadata.source.reviewedAt}
+  {structuredData}
   markdownPath={`/markdown${path}`}
 />
 <DocsReader>
   <article class="markdown-document" data-doc-content>
     <div class="doc-main">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <a href="/docs/">Docs</a><span aria-hidden="true">/</span><span aria-current="page"
-          >{metadata.navLabel}</span
-        >
-      </nav>
+      <DocsBreadcrumbs
+        items={[
+          { label: 'Home', href: '/' },
+          { label: sectionLabel, href: sectionHref },
+          { label: metadata.navLabel },
+        ]}
+      />
       <header>
         <h1>{metadata.title}</h1>
         <p class="description">{metadata.description}</p>
@@ -50,18 +98,22 @@
             ></span
           >
           <span aria-hidden="true">&middot;</span>
-          <a href={sourceHref}>{shortCommit} &#8599;</a>
+          <a href={sourceHref} target="_blank" rel="noopener noreferrer">{shortCommit} &#8599;</a>
         </p>
         <DocActions markdownHref={`/markdown${path}`} {sourceHref} />
+        <DocsAudienceBar value={audience.activeLevel} onchange={audience.select} />
       </header>
+      <DocsTrackBrief level={audience.activeLevel} tracks={metadata.tracks} />
       <div class="inline-outline">
         <DocsOutline variant="inline" headings={headings.filter(heading => heading.depth === 2)} />
       </div>
       <div class="markdown-body">{@render children()}</div>
       <footer>
         <p>
-          Source-reviewed against <a href={sourceHref}>{metadata.source.path}</a>
-          (<code>{shortCommit}</code>); examples are not executed on every host.
+          Source-reviewed against <a href={sourceHref} target="_blank" rel="noopener noreferrer"
+            >{metadata.source.path}</a
+          >
+          (<code>{shortCommit}</code>).
         </p>
         <a href="/docs/search/">Find another command or task</a>
       </footer>
@@ -103,18 +155,9 @@
       top: 2rem;
     }
   }
-  .breadcrumbs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.6rem;
-    color: var(--ink-muted);
-    font-size: 0.75rem;
-  }
-  .breadcrumbs a {
-    text-decoration: none;
-  }
   header {
-    margin-top: 1.5rem;
+    padding: 1.5rem 0 1.25rem;
+    border-bottom: 1px solid var(--rule);
   }
   h1 {
     margin: 0;
@@ -122,6 +165,8 @@
     line-height: 1.1;
     font-weight: 700;
     letter-spacing: -0.035em;
+    text-wrap: balance;
+    overflow-wrap: break-word;
   }
   .description {
     max-width: 62ch;
@@ -129,6 +174,7 @@
     color: var(--ink-body);
     font-size: 1.0625rem;
     line-height: 1.65;
+    overflow-wrap: break-word;
   }
   .applicability {
     display: flex;
@@ -139,6 +185,7 @@
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.75rem;
+    line-height: 1.6;
   }
   .applicability a {
     color: var(--ink-muted);
@@ -198,7 +245,7 @@
     overflow-x: auto;
     padding: 0.875rem 1.125rem;
     border: 1px solid var(--rule);
-    border-radius: 6px;
+    border-radius: var(--radius-card, 2px);
     background: var(--paper-raised) !important;
     font-size: 0.8125rem;
     line-height: 1.7;

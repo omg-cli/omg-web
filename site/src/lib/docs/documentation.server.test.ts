@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SITE_ORIGIN } from '../../../../shared/public-site';
-import { documentationEntries } from './documentation.server';
+import { agentResponse, documentationEntries } from './documentation.server';
 
 const RELEASE_SOURCE =
   'https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/';
@@ -110,7 +110,7 @@ describe('assembled documentation catalog and agent exports', () => {
 
   it('preserves paragraphs, commands, tables, diagrams, steps, bullets, and notes', async () => {
     const cli = await markdownAt('/docs/cli/');
-    expect(cli).toContain('This reference targets v0.2.0.');
+    expect(cli).toContain('This reference targets v0.2.1.');
     expect(cli).toContain('```sh\nomg --help\nomg --all-commands --help');
     expect(cli).toContain('| Option | Effect |');
     expect(cli).toContain('| --all-commands | Include advanced commands in top-level help |');
@@ -145,7 +145,7 @@ describe('assembled documentation catalog and agent exports', () => {
   it('describes shipped APT 7 archives and daemon-free audit rather than future features', async () => {
     const installation = await markdownAt('/docs/installation/');
     expect(installation).toContain('Debian 13 and Ubuntu 26.04 use the APT 7');
-    expect(installation).toContain('`debian-trixie` release pair, published in v0.2.0');
+    expect(installation).toContain('`debian-trixie` release pair.');
     expect(installation).not.toContain('installation cannot complete there');
     const security = await markdownAt('/docs/security/');
     expect(security).toContain('falls back to direct package-backend scanning');
@@ -181,8 +181,10 @@ describe('assembled documentation catalog and agent exports', () => {
 
   it('keeps automation and recovery caveats visible in agent-readable exports', async () => {
     const cli = await markdownAt('/docs/cli/');
-    expect(cli).toContain('Exit status and automation contracts in v0.2.0');
-    expect(cli).toContain('v0.2.0 can report validation issues and still exit successfully');
+    expect(cli).toContain('Exit status and automation contracts in v0.2.1');
+    expect(cli).toContain(
+      'Validates config.toml and policy.toml and exits nonzero when configuration errors or issues are found'
+    );
     expect(cli).toContain('omg env export --source-target <platform>');
     expect(cli).toContain('omg env plan --target <platform>');
     expect(cli).toContain('omg ec / tc / oc / uc');
@@ -228,5 +230,15 @@ describe('assembled documentation catalog and agent exports', () => {
   ])('retains provider-specific applicability in the $name guide', async ({ name, facts }) => {
     const markdown = await markdownAt(`/runtimes/${name}/`);
     for (const fact of facts) expect(markdown).toContain(fact);
+  });
+
+  it('emits Content-Signal and x-markdown-tokens headers from agentResponse', () => {
+    const body = '# Hello OMG\n\nSome markdown content.';
+    const response = agentResponse(body);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+    expect(response.headers.get('content-signal')).toBe('search=yes, ai-input=yes, ai-train=yes');
+    expect(response.headers.get('x-markdown-tokens')).toBe(String(Math.ceil(body.length / 4)));
+    expect(agentResponse('').headers.get('x-markdown-tokens')).toBe('1');
   });
 });

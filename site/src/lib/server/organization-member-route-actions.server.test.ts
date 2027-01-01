@@ -62,7 +62,7 @@ function database(options: MemberDatabaseOptions = {}): AuthEnvironment['DB'] {
         results: [],
         success: true,
       };
-      return [result, result];
+      return [result, result, result];
     },
     dump: async () => new ArrayBuffer(0),
     exec: async () => ({ count: 0, duration: 0 }),

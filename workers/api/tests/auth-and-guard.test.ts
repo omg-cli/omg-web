@@ -562,6 +562,19 @@ describe('POST /api/auth/verify-code', () => {
     expect((await readLatestStoredCode()).used).toBe(0);
   });
 
+  it('sweeps malformed OTP expiration on the next issuance', async () => {
+    await sendCodeWithTestMailer();
+    await env.DB.prepare("UPDATE auth_codes SET expires_at = 'bad-date' WHERE email = ?")
+      .bind(TEST_EMAIL)
+      .run();
+    await sendCodeWithTestMailer();
+    const rows = await env.DB.prepare('SELECT COUNT(*) AS n FROM auth_codes WHERE email = ?')
+      .bind(TEST_EMAIL)
+      .first('n');
+    expect(rows).toBe(1);
+    expect((await readLatestStoredCode()).used).toBe(0);
+  });
+
   it.each(['expired ISO', 'now ISO', 'malformed', 'future ISO', 'future SQLite'])(
     'enforces session expiry for %s',
     async variant => {
@@ -756,26 +769,21 @@ describe('admin handler authorization', () => {
       .run();
   });
 
-  it('allows an admin session but denies an authenticated non-admin session', async () => {
-    const userContext = createExecutionContext();
-    const userResponse = await worker.fetch(
-      getPath('/api/admin/health', userToken),
-      env,
-      userContext
-    );
-    await waitOnExecutionContext(userContext);
+  it.each(['/api/admin/health', '/api/docs/analytics/dashboard'])(
+    'allows an admin session but denies an authenticated non-admin on %s',
+    async path => {
+      const userContext = createExecutionContext();
+      const userResponse = await worker.fetch(getPath(path, userToken), env, userContext);
+      await waitOnExecutionContext(userContext);
 
-    const adminContext = createExecutionContext();
-    const adminResponse = await worker.fetch(
-      getPath('/api/admin/health', adminToken),
-      env,
-      adminContext
-    );
-    await waitOnExecutionContext(adminContext);
+      const adminContext = createExecutionContext();
+      const adminResponse = await worker.fetch(getPath(path, adminToken), env, adminContext);
+      await waitOnExecutionContext(adminContext);
 
-    expect(userResponse.status).toBe(403);
-    expect(adminResponse.status).toBe(200);
-  });
+      expect(userResponse.status).toBe(403);
+      expect(adminResponse.status).toBe(200);
+    }
+  );
 
   it('allows only the Svelte Service Binding to poll the internal firehose', async () => {
     const previousSecret = env.SVELTE_BFF_SECRET;

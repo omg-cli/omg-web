@@ -1,10 +1,76 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Node.js runs JavaScript and TypeScript tools, web apps, and scripts outside your browser—and comes with npm built in. Install the recommended release with one command and let OMG switch versions for you automatically.',
+      focus: [
+        'One-command setup with omg use node lts (includes node, npm, and npx)',
+        'Checking your active version with node --version and omg which node',
+        'Pinning a project version in .node-version so OMG switches automatically',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Work cleanly across repositories using .node-version, .nvmrc, .tool-versions, and package.json pins while keeping npm and pnpm dependency management separate from runtime switching.',
+      focus: [
+        'Version-file lookup order across .node-version, .nvmrc, .tool-versions, and package.json',
+        'Runtime ownership versus npm, pnpm, and lockfile responsibilities',
+        'Running package.json scripts directly with omg run <script>',
+      ],
+    },
+    expert: {
+      summary:
+        'Inspect OMG’s pure-Rust Node.js pipeline: HTTPS index resolution, in-memory SHASUMS256.txt verification, streaming .tar.xz extraction, zero-shim PATH prepending, CI pinning, and PATH conflict diagnostics.',
+      focus: [
+        'In-memory SHASUMS256.txt verification and atomic staging into versions/node/<version>',
+        'Zero-shim direct PATH prepending and deterministic alias resolution for CI pinning',
+        'Diagnosing conflicting nvm shims or system Node.js installations on PATH',
+      ],
+    },
+  },
   sections: [
+    {
+      id: 'quick-start',
+      heading: 'Quick start: install Node.js in one command',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Node.js lets you run JavaScript and TypeScript on your machine—whether you are building a website, running a build tool, or executing scripts. Every Node.js release installed by OMG includes npm and npx automatically, with no extra setup or sudo required.',
+            'If you are not sure which version to pick, start with lts (Long-Term Support). It is the stable release recommended for most projects.',
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            {
+              text: 'Download and activate the current LTS release of Node.js.',
+              command: 'omg use node lts',
+            },
+            {
+              text: 'Confirm that node and npm are ready in your terminal.',
+              command: 'node --version && npm --version',
+            },
+            {
+              text: 'Optionally save a version pin inside your project folder so OMG switches to it automatically whenever you cd into the folder.',
+              command: 'echo "22" > .node-version',
+            },
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'OMG stores Node.js inside your user directory and leaves any system-installed Node.js untouched, so trying OMG is safe and reversible.',
+        },
+      ],
+    },
     {
       id: 'install',
       heading: 'Pure Rust Node.js installation without external processes',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -36,6 +102,7 @@ export const content: LearningContent = {
     {
       id: 'version-files',
       heading: 'Project version pin resolution order',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -70,6 +137,7 @@ export const content: LearningContent = {
     {
       id: 'npm-boundary',
       heading: 'Runtime ownership vs package management',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -88,12 +156,13 @@ export const content: LearningContent = {
     {
       id: 'troubleshooting',
       heading: 'Diagnosing PATH precedence and conflicting shims',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
           paragraphs: [
             'A previously activated nvm, system installation, or another version manager can appear earlier in PATH. Review the shell profile and enable only the manager intended for this project. Keep the old installation until the new workflow works.',
-            'OMG is approaching beta. These instructions are reviewed against the linked source documentation, not a claim of execution on every supported platform. Consult the runtime handbook for verification, storage, and version-file details.',
+            'Consult the runtime handbook for complete verification, storage, CI pinning, and version-file precedence details.',
           ],
         },
         {

@@ -1,5 +1,6 @@
 import { reportError } from '../observability';
 import { Effect, Exit } from 'effect';
+import type * as Schema from 'effect/Schema';
 import { SITE_HOSTNAME } from '../../../../shared/public-site';
 import { type Env, jsonResponse, errorResponse, enforceRateLimit, rateLimitClientIp } from '../api';
 import { validateContentLength } from './telemetry';
@@ -67,6 +68,16 @@ const MAX_EVENT_NAME_LENGTH = 128;
 const MAX_SESSION_ID_LENGTH = 64;
 const MAX_PATH_LENGTH = 256;
 
+type DailySalt = Schema.Schema.Type<typeof AnalyticsSaltRowSchema>['salt'];
+
+/** Isolate-local cache for the daily UTC visitor-hash salt, keyed by `YYYY-MM-DD`. */
+let cachedDailySalt: { readonly utcDate: string; readonly salt: DailySalt } | null = null;
+
+/** Reset the isolate-local daily salt cache (for deterministic unit tests). */
+export function resetDailySaltCache(): void {
+  cachedDailySalt = null;
+}
+
 /**
  * Ingest a batch of marketing-site tracking events (POST /api/site/analytics/track).
  *
@@ -122,50 +133,58 @@ export async function handleTrackEvent(request: Request, env: Env): Promise<Resp
     } else if (/edge|edg/i.test(userAgent)) {
       browser = 'Edge';
     }
-    if (/windows/i.test(userAgent)) {
+    if (/android/i.test(userAgent)) {
+      os = 'Android';
+    } else if (/ios|iphone|ipad/i.test(userAgent)) {
+      os = 'iOS';
+    } else if (/windows/i.test(userAgent)) {
       os = 'Windows';
     } else if (/mac os/i.test(userAgent)) {
       os = 'macOS';
     } else if (/linux/i.test(userAgent)) {
       os = 'Linux';
-    } else if (/android/i.test(userAgent)) {
-      os = 'Android';
-    } else if (/ios|iphone|ipad/i.test(userAgent)) {
-      os = 'iOS';
     }
 
     const now = Date.now();
-    const dayStart = Date.UTC(
-      new Date(now).getUTCFullYear(),
-      new Date(now).getUTCMonth(),
-      new Date(now).getUTCDate()
-    );
-    // One batched round-trip establishes or reads the single salt for the UTC day.
-    // D1 serializes writes, so concurrent cold starts either create the row or
-    // observe the winner instead of fragmenting visitor identity.
-    const proposedSalt = crypto.getRandomValues(new Uint8Array(16)).buffer;
-    const [insertedSaltRes, selectedSaltRes] = await env.DB.batch([
-      env.DB.prepare(
-        `INSERT INTO analytics_salts (salt, inserted_at)
-         SELECT ?, ?
-         WHERE NOT EXISTS (SELECT 1 FROM analytics_salts WHERE inserted_at >= ?)
-         RETURNING salt`
-      ).bind(proposedSalt, now, dayStart),
-      env.DB.prepare(
-        `SELECT salt FROM analytics_salts WHERE inserted_at >= ? ORDER BY inserted_at ASC LIMIT 1`
-      ).bind(dayStart),
-    ]);
-    const saltResult = insertedSaltRes?.results[0] ?? selectedSaltRes?.results[0] ?? null;
-    const saltLookup = await readOptionalExtraRow(
-      AnalyticsSaltRowSchema,
-      'Analytics salt row has an invalid shape',
-      saltResult
-    );
-    if (saltLookup._tag !== 'present') {
-      reportError('Analytics salt row has an invalid shape');
-      return errorResponse('Failed to process events', 500);
+    const nowDate = new Date(now);
+    const utcDate = nowDate.toISOString().slice(0, 10);
+    let salt: DailySalt;
+    if (cachedDailySalt !== null && cachedDailySalt.utcDate === utcDate) {
+      salt = cachedDailySalt.salt;
+    } else {
+      const dayStart = Date.UTC(
+        nowDate.getUTCFullYear(),
+        nowDate.getUTCMonth(),
+        nowDate.getUTCDate()
+      );
+      // One batched round-trip establishes or reads the single salt for the UTC day.
+      // D1 serializes writes, so concurrent cold starts either create the row or
+      // observe the winner instead of fragmenting visitor identity.
+      const proposedSalt = crypto.getRandomValues(new Uint8Array(16)).buffer;
+      const [insertedSaltRes, selectedSaltRes] = await env.DB.batch([
+        env.DB.prepare(
+          `INSERT INTO analytics_salts (salt, inserted_at)
+           SELECT ?, ?
+           WHERE NOT EXISTS (SELECT 1 FROM analytics_salts WHERE inserted_at >= ?)
+           RETURNING salt`
+        ).bind(proposedSalt, now, dayStart),
+        env.DB.prepare(
+          `SELECT salt FROM analytics_salts WHERE inserted_at >= ? ORDER BY inserted_at ASC LIMIT 1`
+        ).bind(dayStart),
+      ]);
+      const saltResult = selectedSaltRes?.results[0] ?? insertedSaltRes?.results[0] ?? null;
+      const saltLookup = await readOptionalExtraRow(
+        AnalyticsSaltRowSchema,
+        'Analytics salt row has an invalid shape',
+        saltResult
+      );
+      if (saltLookup._tag !== 'present') {
+        reportError('Analytics salt row has an invalid shape');
+        return errorResponse('Failed to process events', 500);
+      }
+      salt = saltLookup.value.salt;
+      cachedDailySalt = { utcDate, salt };
     }
-    const salt = saltLookup.value.salt;
 
     const visitorKey = await crypto.subtle.importKey(
       'raw',
@@ -544,7 +563,7 @@ async function loadVitalPercentile(
        WHERE event_name = 'core_web_vitals'
          AND date(created_at / 1000, 'unixepoch') >= ?
          AND typeof(json_extract(properties, ?)) IN ('real', 'integer')
-     )
+     ) AS ranked
      WHERE rn = ((total * 3 + 3) / 4)`
   )
     .bind(path, path, startDate, path)

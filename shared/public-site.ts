@@ -1,5 +1,6 @@
 export const SITE_HOSTNAME = 'getomg.dev';
 export const SITE_ORIGIN = `https://${SITE_HOSTNAME}`;
+export const SECURITY_ORIGIN = `https://security.${SITE_HOSTNAME}`;
 
 export const SOCIAL_CARD = {
   path: '/og/omg-social-20261118.png',

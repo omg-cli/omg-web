@@ -194,6 +194,7 @@ describe('durable scheduled health', () => {
     await scheduled();
     const response = await health();
     expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
     expect(await response.json()).toMatchObject({ status: 'ok' });
   });
 

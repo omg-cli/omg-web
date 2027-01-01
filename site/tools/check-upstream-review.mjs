@@ -242,7 +242,10 @@ function integrity(manifest, registry, guides) {
 }
 
 function git(clonePath, args) {
+  if (!['rev-parse', 'cat-file', 'show', 'diff'].includes(args[0]))
+    throw new Error('Source review only reads committed Git objects');
   return execFileSync('git', ['-C', clonePath, ...args], {
+    env: { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_OPTIONAL_LOCKS: '0' },
     maxBuffer: 16 * 1024 * 1024,
     timeout: 10_000,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -314,6 +317,8 @@ export function checkUpstreamReview(
     '--name-only',
     '-z',
     '--no-renames',
+    '--no-ext-diff',
+    '--no-textconv',
     commit,
     selected,
     '--',

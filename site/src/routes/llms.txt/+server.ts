@@ -1,5 +1,6 @@
-import { SITE_ORIGIN } from '../../../../shared/public-site';
+import { SECURITY_ORIGIN, SITE_ORIGIN } from '../../../../shared/public-site';
 import { agentResponse, documentationEntries } from '../../lib/docs/documentation.server';
+import { release } from '../../lib/docs/source-review.json';
 import type { RequestHandler } from './$types';
 
 export const prerender = false;
@@ -11,9 +12,11 @@ export const GET: RequestHandler = async () => {
       '',
       '> OMG manages system packages and language versions on supported x86_64 Linux and Apple Silicon macOS, including Linux inside WSL2. Native Windows is not supported.',
       '',
-      'The handbook and new operational guides describe released v0.2.0. Development-only changes are labeled. Each page provides its reviewed sources and date. Source review does not certify execution on every host. Compare a guide’s own sources before assuming version-specific behavior.',
+      `The handbook and new operational guides describe released ${release.version}. Development-only changes are labeled. Each page provides its reviewed sources and date. Source review does not certify execution on every host. Compare a guide’s own sources before assuming version-specific behavior.`,
       '',
       'npm, pnpm, and Bun retain ownership of JavaScript dependency installation and lockfiles. Environment capture and drift checks are available on Arch, Debian, and Ubuntu and do not capture application dependency graphs or system package versions.',
+      '',
+      'Docs, guides, runtimes, and comparison pages support Beginner, Intermediate, and Expert reading tracks via the `?level=` query parameter (`?level=beginner`, `?level=intermediate`, `?level=expert`).',
       '',
       '## Machine-readable entry points',
       `- [Documentation MCP server](${SITE_ORIGIN}/mcp): Connect with Streamable HTTP to search public guides and read individual sections or code examples.`,
@@ -21,6 +24,11 @@ export const GET: RequestHandler = async () => {
       `- [Documentation manifest](${SITE_ORIGIN}/docs/manifest.json): Page URLs, Markdown URLs, release scope, dates, sources, and section anchors.`,
       `- [Complete documentation](${SITE_ORIGIN}/llms-full.txt): Full text of all published handbook and guide pages.`,
       `- [Search](${SITE_ORIGIN}/docs/search.json?q=env%20capture): Public JSON search. Use q with 2–160 characters. Results link directly to matching sections.`,
+      `- [API catalog](${SITE_ORIGIN}/.well-known/api-catalog): RFC 9727 Linkset catalog of public documentation, search, and agent endpoints.`,
+      `- [MCP server card](${SITE_ORIGIN}/.well-known/mcp/server-card.json): Machine-readable metadata for the OMG documentation MCP server.`,
+      `- [Agent card](${SITE_ORIGIN}/.well-known/agent-card.json): A2A agent discovery card describing OMG capabilities and endpoints.`,
+      `- [Agent skills index](${SITE_ORIGIN}/.well-known/agent-skills/index.json): Discoverable agent skills for working with OMG.`,
+      `- [Security and compliance portal](${SECURITY_ORIGIN}): Trust, security posture, advisories, and compliance documentation.`,
       '',
       ...['Handbook', 'Guides', 'Runtime guides', 'Comparisons'].flatMap(category => [
         `## ${category}`,
@@ -33,7 +41,7 @@ export const GET: RequestHandler = async () => {
         '',
       ]),
       '## Source',
-      '- [Released source](https://github.com/omg-cli/omg/tree/395d1846350897945be7a5dda444f8ba3fbcad27)',
+      `- [Released source](https://github.com/omg-cli/omg/tree/${release.commit})`,
       '- [Releases](https://github.com/omg-cli/omg/releases)',
       '',
     ].join('\n'),

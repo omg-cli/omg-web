@@ -32,7 +32,7 @@
   button {
     padding: 0.6rem 0.8rem;
     border: 1px solid var(--rule-strong);
-    border-radius: 6px;
+    border-radius: var(--radius-control, 2px);
     background: var(--paper);
     color: var(--ink);
     cursor: pointer;
