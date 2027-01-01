@@ -11,6 +11,8 @@
     modifiedTime,
     robots = 'index, follow, max-image-preview:large',
     markdownPath,
+    ogLocale = 'en_US',
+    hreflangs,
   }: {
     title: string;
     description: string;
@@ -24,6 +26,8 @@
     modifiedTime?: string | undefined;
     robots?: string;
     markdownPath?: string;
+    ogLocale?: string;
+    hreflangs?: ReadonlyArray<{ readonly hreflang: string; readonly href: string }>;
   } = $props();
 
   const canonical = $derived(`${SITE_ORIGIN}${path}`);
@@ -49,12 +53,17 @@
     href={`${SITE_ORIGIN}/feed.xml`}
   />
   <link rel="canonical" href={canonical} />
+  {#if hreflangs}
+    {#each hreflangs as alt (alt.hreflang)}
+      <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
+    {/each}
+  {/if}
   <meta property="og:type" content={type} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
   <meta property="og:site_name" content="OMG Package Manager" />
-  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale" content={ogLocale} />
   <meta property="og:image" content={imageUrl} />
   <meta property="og:image:secure_url" content={imageUrl} />
   <meta property="og:image:width" content={String(SOCIAL_CARD.width)} />

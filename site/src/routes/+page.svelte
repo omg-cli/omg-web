@@ -10,6 +10,7 @@
   import HomeFeatureGrid from '../lib/components/home/HomeFeatureGrid.svelte';
   import HomeHero from '../lib/components/home/HomeHero.svelte';
   import HomeInstallation from '../lib/components/home/HomeInstallation.svelte';
+  import { homeHreflangs } from '../lib/i18n/locales';
 
   const canonicalUrl = `${SITE_ORIGIN}/`;
   const homeFaqs = [
@@ -164,6 +165,7 @@
   title="OMG — Package & Runtime Manager for Linux and macOS"
   description="Manage system packages and language versions with OMG. Supports JavaScript, Python, Go, Rust, Ruby, Java, Zig, Erlang, PHP, and Swift."
   path="/"
+  hreflangs={homeHreflangs()}
   {structuredData}
 />
 

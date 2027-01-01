@@ -1,9 +1,26 @@
 <script lang="ts">
   import { SECURITY_ORIGIN } from '../../../../shared/public-site';
   import BrandMark from './BrandMark.svelte';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import { SUPPORTED_LOCALES } from '../i18n/locales';
   import Icon from './Icon.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
+
+  const activeLocalePath = $derived(
+    SUPPORTED_LOCALES.find(l => l.code !== 'en' && page.url.pathname.startsWith(l.path))?.path ??
+      '/'
+  );
+
+  function handleLocaleChange(event: Event): void {
+    const select = event.currentTarget;
+    if (!(select instanceof HTMLSelectElement)) return;
+    const target = select.value;
+    closeMenu();
+    if (page.url.pathname !== target) {
+      void goto(target);
+    }
+  }
 
   let mobileMenu: HTMLDetailsElement | undefined;
 
@@ -102,10 +119,36 @@
           </a>
         </li>
         <li class="mobile-theme"><ThemeToggle showLabel /></li>
+        <li class="mobile-lang">
+          <label class="sr-only" for="mobile-lang-select">Language</label>
+          <select
+            id="mobile-lang-select"
+            class="lang-select"
+            value={activeLocalePath}
+            onchange={handleLocaleChange}
+            aria-label="Language"
+          >
+            {#each SUPPORTED_LOCALES as locale (locale.code)}
+              <option value={locale.path}>{locale.shortLabel}</option>
+            {/each}
+          </select>
+        </li>
       </ul>
     </details>
 
     <div class="account-actions">
+      <label class="sr-only" for="desktop-lang-select">Language</label>
+      <select
+        id="desktop-lang-select"
+        class="lang-select desktop-lang"
+        value={activeLocalePath}
+        onchange={handleLocaleChange}
+        aria-label="Language"
+      >
+        {#each SUPPORTED_LOCALES as locale (locale.code)}
+          <option value={locale.path}>{locale.shortLabel}</option>
+        {/each}
+      </select>
       <div class="desktop-theme"><ThemeToggle showLabel /></div>
       <a
         class="account-link"
@@ -118,6 +161,20 @@
 </header>
 
 <style>
+  .lang-select {
+    min-height: 2.25rem;
+    padding: 0.35rem 0.55rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-control, 2px);
+    background: var(--panel, var(--paper-raised));
+    color: var(--ink);
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    cursor: pointer;
+  }
+  .mobile-lang {
+    padding: 0.4rem 0.6rem;
+  }
   .site-header {
     position: sticky;
     top: 0;

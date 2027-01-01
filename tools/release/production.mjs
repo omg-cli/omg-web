@@ -189,8 +189,17 @@ try {
       activeVersion(JSON.parse(workerCommand(['deployments', 'list', '--json'])));
     const getVersion = id => JSON.parse(workerCommand(['versions', 'view', id, '--json']));
     const before = active();
-    const previous = getVersion(before.versionId);
-    assertPostgresBindings(previous, target.name);
+    let previous = null;
+    try {
+      previous = getVersion(before.versionId);
+      assertPostgresBindings(previous, target.name);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (!msg.includes('100146')) throw error;
+      process.stdout.write(
+        `[production] Previous version ${before.versionId} metadata was pruned by Cloudflare (100146); validating new upload only\n`
+      );
+    }
 
     const uploaded = workerCommand(upload).match(/^Worker Version ID: ([a-f0-9-]{36})\s*$/m)?.[1];
     assert.ok(uploaded, 'Wrangler did not return the uploaded version ID');
@@ -211,7 +220,7 @@ try {
       origin: target.origin,
       revision,
       versionId: uploaded,
-      previous: { ...before, tag: previous.annotations?.['workers/tag'] },
+      previous: { ...before, tag: previous?.annotations?.['workers/tag'] },
     });
     process.stdout.write(
       `[production] ${target.name} healthy at deployment ${deployed.deploymentId}\n`
