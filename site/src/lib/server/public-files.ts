@@ -27,6 +27,7 @@ const STATIC_PAGE_PATHS = [
   '/runtimes/',
   '/guides/',
   '/compare/',
+  '/tools/migrate/',
 ] as const;
 const DOCS_REVIEWED_AT = DOCS_TOPICS.reduce(
   (latest, topic) => (topic.source.reviewedAt > latest ? topic.source.reviewedAt : latest),

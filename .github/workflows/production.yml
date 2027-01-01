@@ -95,16 +95,16 @@ jobs:
             if [ "$PUBLISH" = true ]; then mode=--deploy; fi
             npm run release:production -- --target "$TARGET" --ci-run "$CI_RUN" "$mode"
           fi
-      - name: Notify IndexNow for changed public pages
-        if: inputs.target == 'site' && inputs.publish && inputs.indexnow_urls != ''
+      - name: Notify IndexNow for published public pages
+        if: inputs.target == 'site' && inputs.publish
         env:
           INDEXNOW_KEY: ${{ secrets.INDEXNOW_KEY }}
           INDEXNOW_URLS: ${{ inputs.indexnow_urls }}
         run: |
-          if [ -z "$INDEXNOW_KEY" ]; then
-            echo "INDEXNOW_KEY secret is not configured; skipping IndexNow notification."
-            exit 0
-          fi
           npm ci --audit=false --prefix site
-          # shellcheck disable=SC2086
-          npm run seo:indexnow --prefix site -- --submit $INDEXNOW_URLS
+          if [ -n "$INDEXNOW_URLS" ]; then
+            # shellcheck disable=SC2086
+            npm run seo:indexnow --prefix site -- --submit $INDEXNOW_URLS
+          else
+            npm run seo:indexnow --prefix site -- --submit --sitemap
+          fi
