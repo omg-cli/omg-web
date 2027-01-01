@@ -2,7 +2,7 @@ import { pathToFileURL } from 'node:url';
 
 const origin = 'https://getomg.dev';
 const publicPath =
-  /^\/(?:$|(?:docs|updates|security|privacy|terms|runtimes|guides|compare)\/(?:[a-z0-9-]+\/)?)$/u;
+  /^\/(?:$|(?:docs|updates|security|privacy|terms|runtimes|guides|compare|tools)\/(?:[a-z0-9-]+\/)?)$/u;
 
 /**
  * Notify only explicitly selected, published canonical pages. A dry run never
@@ -81,9 +81,19 @@ export async function notifyIndexNow({ urls, key, submit }, fetcher = fetch) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const args = process.argv.slice(2);
   const submit = args.includes('--submit');
-  const urls = args.filter(arg => arg !== '--submit');
+  const fromSitemap = args.includes('--sitemap');
+  let urls = args.filter(arg => arg !== '--submit' && arg !== '--sitemap');
+  const key = process.env['INDEXNOW_KEY']?.trim() || 'omg-indexnow-8f3c9a2e4b7d1065';
   try {
-    const result = await notifyIndexNow({ urls, key: process.env['INDEXNOW_KEY'] ?? '', submit });
+    if (fromSitemap && urls.length === 0) {
+      const sitemap = await fetch(`${origin}/sitemap.xml`, {
+        redirect: 'error',
+        signal: AbortSignal.timeout(15000),
+      });
+      if (sitemap.status !== 200) throw new Error('Cannot read the live sitemap.');
+      urls = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/gu)].map(match => match[1]);
+    }
+    const result = await notifyIndexNow({ urls, key, submit });
     process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
     if (result.submitted)
       process.stdout.write(

@@ -16,6 +16,7 @@
           <li><a href="/runtimes/">Runtimes</a></li>
           <li><a href="/guides/">Guides</a></li>
           <li><a href="/compare/">Comparisons</a></li>
+          <li><a href="/tools/migrate/">Config Converter</a></li>
           <li><a href="/docs/">Docs</a></li>
           <li><a href="/updates/">Updates</a></li>
           <li>

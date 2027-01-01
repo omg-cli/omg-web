@@ -44,6 +44,29 @@
         (href.startsWith('/docs/') ? 'OMG ' + href.split('/')[2] + ' reference' : href),
     }))
   );
+  const competitorName = $derived.by(() => {
+    if (meta.category !== 'compare') return null;
+    const match = /^OMG(?:\s+Security)?\s+vs\s+([^:]+)/iu.exec(meta.title);
+    return match?.[1]?.trim() ?? null;
+  });
+
+  const shortVerdict = $derived(
+    meta.category === 'compare' ? (content.tracks?.beginner?.summary ?? meta.description) : null
+  );
+
+  const choosingSummary = $derived.by(() => {
+    if (meta.category !== 'compare') return null;
+    const choosing = content.sections.find(entry => entry.id === 'choosing');
+    if (!choosing) return null;
+    const items: string[] = [];
+    for (const block of choosing.blocks) {
+      if (block.kind === 'bullets') {
+        items.push(...block.items);
+      }
+    }
+    return items.length > 0 ? items.join(' ') : null;
+  });
+
   const structuredData = $derived(
     serializeJsonLd({
       '@context': 'https://schema.org',
@@ -74,6 +97,36 @@
           },
           mainEntityOfPage: `${SITE_ORIGIN}${path}`,
         },
+        ...(meta.category === 'compare' && competitorName && shortVerdict
+          ? [
+              {
+                '@type': 'FAQPage',
+                '@id': `${SITE_ORIGIN}${path}#faq`,
+                mainEntity: [
+                  {
+                    '@type': 'Question',
+                    name: `How does OMG compare to ${competitorName}?`,
+                    acceptedAnswer: {
+                      '@type': 'Answer',
+                      text: shortVerdict,
+                    },
+                  },
+                  ...(choosingSummary
+                    ? [
+                        {
+                          '@type': 'Question',
+                          name: `When should I choose OMG over ${competitorName}?`,
+                          acceptedAnswer: {
+                            '@type': 'Answer',
+                            text: choosingSummary,
+                          },
+                        },
+                      ]
+                    : []),
+                ],
+              },
+            ]
+          : []),
       ],
     })
   );
@@ -107,6 +160,12 @@
           <span>updated <time datetime={meta.modified}>{meta.modified}</time></span>
         </p>
         <DocActions markdownHref={`/markdown/${meta.category}/${meta.slug}/`} />
+        {#if shortVerdict}
+          <aside class="geo-verdict" aria-label="Short verdict">
+            <span class="geo-verdict-kicker">Short verdict</span>
+            <p>{shortVerdict}</p>
+          </aside>
+        {/if}
         <DocsAudienceBar value={audience.activeLevel} onchange={audience.select} {counts} />
       </header>
       <DocsTrackBrief level={audience.activeLevel} tracks={content.tracks} />
@@ -224,6 +283,30 @@
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.75rem;
+    line-height: 1.6;
+  }
+  .geo-verdict {
+    margin: 1.25rem 0 0;
+    padding: 0.9rem 1.05rem;
+    border: 1px solid color-mix(in oklab, var(--signal) 35%, var(--rule));
+    border-left: 3px solid var(--signal);
+    border-radius: var(--radius-card, 2px);
+    background: var(--panel, var(--paper-raised));
+  }
+  .geo-verdict-kicker {
+    display: block;
+    margin-bottom: 0.35rem;
+    color: var(--signal);
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .geo-verdict p {
+    margin: 0;
+    color: var(--ink);
+    font-size: 0.9rem;
     line-height: 1.6;
   }
   article {
