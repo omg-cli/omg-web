@@ -349,6 +349,7 @@
       gap: 0.75rem;
     }
     .account-link,
+    .desktop-lang,
     .desktop-theme,
     .primary-nav {
       display: none;
