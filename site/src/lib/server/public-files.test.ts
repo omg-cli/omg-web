@@ -1,6 +1,7 @@
 import { MARKDOWN_DOCUMENTS } from '../docs/markdown-documents.server';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import * as Schema from 'effect/Schema';
 import { describe, expect, it } from 'vitest';
 import { DOCS_TOPICS } from '../docs/topics';
 import { LEARNING_PAGES } from '../learn/catalog';
@@ -19,11 +20,18 @@ const htmlResponse = () =>
 const EDGE_CACHE_POLICY =
   'public, max-age=0, must-revalidate, s-maxage=600, stale-while-revalidate=86400';
 
-import installerDigests from '../../../../tools/installer-digest.json';
-
 describe('public file endpoints', () => {
+  it('retains the reviewed install.sh artifact matching the shared digest', async () => {
+    const manifest = Schema.decodeUnknownSync(Schema.Struct({ 'install.sh': Schema.String }))(
+      JSON.parse(
+        await readFile(new URL('../../../../tools/installer-digest.json', import.meta.url), 'utf8')
+      )
+    );
+    const bytes = await readFile(new URL('../../../static/install.sh', import.meta.url));
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(manifest['install.sh']);
+  });
+
   it.each([
-    ['install.sh', installerDigests['install.sh']],
     ['install.ps1', 'cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462'],
     [
       '.well-known/omg-license-ed25519-v1.pem',
