@@ -1,8 +1,34 @@
 <script lang="ts">
   import SeoHead from '../../../lib/components/SeoHead.svelte';
   import DocsReader from '../../../lib/components/docs/DocsReader.svelte';
+  import { serializeJsonLd, SITE_ORIGIN } from '../../../../../shared/public-site';
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
+  const structuredData = serializeJsonLd({
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'OMG', item: `${SITE_ORIGIN}/` },
+          { '@type': 'ListItem', position: 2, name: 'Docs', item: `${SITE_ORIGIN}/docs/` },
+          {
+            '@type': 'ListItem',
+            position: 3,
+            name: 'Search',
+            item: `${SITE_ORIGIN}/docs/search/`,
+          },
+        ],
+      },
+      {
+        '@type': 'SearchResultsPage',
+        name: 'Search OMG Documentation',
+        url: `${SITE_ORIGIN}/docs/search/`,
+        description:
+          'Search OMG commands, language guides, configuration, and troubleshooting.',
+      },
+    ],
+  });
 </script>
 
 <SeoHead
@@ -10,6 +36,7 @@
   description="Search OMG commands, language guides, configuration, and troubleshooting."
   path="/docs/search/"
   robots="noindex, follow"
+  {structuredData}
 />
 <DocsReader query={data.query}>
   <section class="search-page">

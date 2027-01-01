@@ -16,7 +16,14 @@
   <section class="hero home-shell" aria-labelledby="hero-title">
     <div class="intro">
       <p class="eyebrow">
-        {#if latestRelease.version}{latestRelease.version} &middot; {/if}Native package backends &middot; 13+ runtimes &middot; Linux &amp; macOS
+        {#if latestRelease.version}<span>{latestRelease.version}</span><span
+            class="eyebrow-sep"
+            aria-hidden="true">·</span
+          >{/if}<span>Native package backends</span><span class="eyebrow-sep" aria-hidden="true"
+          >·</span
+        ><span>13+ runtimes</span><span class="eyebrow-sep" aria-hidden="true">·</span><span
+          >Linux &amp; macOS</span
+        >
       </p>
       <h1 id="hero-title">
         <span class="tools"
@@ -59,13 +66,7 @@
 <style>
   .hero-stage {
     border-bottom: 1px solid var(--rule);
-    background:
-      radial-gradient(
-        ellipse at 76% 96%,
-        color-mix(in oklab, var(--signal) 12%, transparent),
-        transparent 62%
-      ),
-      var(--paper);
+    background: transparent;
   }
   .hero {
     display: grid;
@@ -76,6 +77,10 @@
     min-width: 0;
   }
   .eyebrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
     margin: 0 0 0.85rem;
     color: var(--signal);
     font-family: var(--font-mono);
@@ -83,6 +88,9 @@
     font-weight: 500;
     letter-spacing: 0.04em;
     text-transform: uppercase;
+  }
+  .eyebrow-sep {
+    color: var(--ink-muted);
   }
   h1 {
     max-width: 24ch;

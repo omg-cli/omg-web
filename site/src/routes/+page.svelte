@@ -21,7 +21,7 @@
         url: canonicalUrl,
         logo: `${SITE_ORIGIN}/icons/icon-512.png`,
         description:
-          'OMG is a free open-source CLI for system packages and language runtimes on supported x86_64 Linux distributions and Apple Silicon macOS, including Linux inside WSL2.',
+          'OMG is a free open-source CLI for system packages and language runtimes on x86_64 Linux, WSL2, and Apple Silicon macOS.',
         sameAs: ['https://github.com/omg-cli/omg', SECURITY_ORIGIN],
       },
       {
@@ -174,12 +174,12 @@
 
   .home {
     overflow: clip;
-    background: var(--paper);
+    background: transparent;
   }
 
   .scope-band {
     border-bottom: 1px solid var(--rule);
-    background: var(--paper);
+    background: var(--panel);
   }
 
   .scope-grid {

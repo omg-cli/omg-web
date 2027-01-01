@@ -35,7 +35,7 @@ export const LEARNING_PAGES = [
     navLabel: 'Node.js',
     title: 'Manage Node.js versions with OMG',
     description:
-      'Install Node.js in pure Rust without external subprocesses, verify official SHA-256 digests, switch project versions with .node-version or .nvmrc, and diagnose PATH conflicts.',
+      'Install Node.js in pure Rust, verify official SHA-256 digests, switch versions with .node-version or .nvmrc, and resolve PATH conflicts.',
     modified: '2026-11-11',
   },
   {
@@ -53,7 +53,7 @@ export const LEARNING_PAGES = [
     navLabel: 'Python',
     title: 'Manage Python versions and virtual environments',
     description:
-      'Download precompiled standalone CPython with SHA-256 validation, detect pyproject.toml and .python-version pins, and isolate dependencies in virtual environments.',
+      'Download standalone CPython with SHA-256 checks, detect pyproject.toml and .python-version pins, and isolate packages in virtual environments.',
     modified: '2026-11-11',
   },
   {
@@ -95,7 +95,7 @@ export const LEARNING_PAGES = [
     slug: 'node-npm-pnpm',
     title: 'Use Node.js, npm, and pnpm with OMG',
     description:
-      'Separate runtime selection from dependency installation. Use an OMG-managed Node.js with npm or pnpm and let the OMG task runner execute project scripts across tools.',
+      'Separate runtime selection from dependency installs. Use OMG-managed Node.js with npm or pnpm and run project scripts with omg run.',
     modified: '2026-09-22',
   },
   {
@@ -125,9 +125,9 @@ export const LEARNING_PAGES = [
   {
     category: 'compare',
     slug: 'omg-vs-yay',
-    title: 'OMG vs yay: Arch Linux packages, sandboxed AUR builds, and system security',
+    title: 'OMG vs yay: Arch packages and sandboxed AUR builds',
     description:
-      'Compare OMG and yay for Arch Linux package and AUR management: direct libalpm C bindings, pure-Rust PKGBUILD parsing, Bubblewrap build sandboxing, and runtime orchestration.',
+      'Compare OMG and yay on Arch Linux: direct libalpm bindings, pure-Rust PKGBUILD parsing, Bubblewrap AUR sandboxing, and managed runtimes.',
     modified: '2026-09-22',
   },
   {
