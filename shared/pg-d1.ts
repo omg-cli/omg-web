@@ -27,7 +27,7 @@ interface UnsafePendingQuery extends PromiseLike<UnsafeQueryResult> {
 interface UnsafeRunner {
   unsafe(query: string, parameters?: SqlParam[]): UnsafePendingQuery;
 }
-interface PgD1Client extends UnsafeRunner {
+export interface PgD1Client extends UnsafeRunner {
   begin<T>(cb: (sql: UnsafeRunner) => Promise<T> | T): Promise<T>;
   end(options?: { timeout?: number }): Promise<void>;
 }
@@ -369,7 +369,7 @@ const NON_READONLY_SQL_KEYWORDS = new Set([
  * Returns true when `sql` is a single read-only `SELECT` or `WITH ... SELECT`
  * statement with no write, DDL, locking, or multi-statement clauses.
  */
-function isReadOnlySelectSql(sql: string): boolean {
+export function isReadOnlySelectSql(sql: string): boolean {
   let parenDepth = 0;
   let firstKeyword: string | null = null;
   let prevKeyword: string | null = null;
@@ -588,7 +588,7 @@ export function createPgD1(
 /**
  * Wraps an existing PostgreSQL client in a D1Database-compatible adapter.
  */
-function createPgD1FromClient(client: PgD1Client, tags?: PgQueryTags): PgD1Handle {
+export function createPgD1FromClient(client: PgD1Client, tags?: PgQueryTags): PgD1Handle {
   const commentSuffix = formatCommenterSuffix(tags);
 
   const internals = new WeakMap<D1PreparedStatement, PreparedQuery>();

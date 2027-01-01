@@ -28,9 +28,9 @@
     <div class="exports">
       <a
         href={data.action !== ''
-          ? `/admin/exports/audit?action=${encodeURIComponent(data.action)}`
-          : '/admin/exports/audit'}>Audit CSV</a
-      ><a href="/admin/exports/users">Users CSV</a><a href="/admin/exports/usage">Usage CSV</a>
+          ? `/admin/exports/audit/?action=${encodeURIComponent(data.action)}`
+          : '/admin/exports/audit/'}>Audit CSV</a
+      ><a href="/admin/exports/users/">Users CSV</a><a href="/admin/exports/usage/">Usage CSV</a>
     </div>
   </header>
 

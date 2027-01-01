@@ -13,6 +13,7 @@ import {
   NonEmptyString,
   RoleRowSchema,
   SessionResponseSchema,
+  type LicensingBoundaryInput,
 } from './schemas.server';
 import {
   fetchWorkerPayload,
@@ -20,6 +21,7 @@ import {
   loadPrivateWorkerPayload,
   parseLicensingInput,
   parseWorkerPayload,
+  sendPrivateWorkerPayload,
   type LicensingServiceSession,
   type LicensingSummaryEnvironment,
   type LicensingSummaryIdentity,
@@ -138,6 +140,23 @@ export function loadUserPrivateWorkerPayload<S extends Schema.Top>(
   return loadUserServiceSession(identity, env).pipe(
     Effect.flatMap(session =>
       loadPrivateWorkerPayload(env, session, path, operation, limit, schema)
+    )
+  );
+}
+
+/** Mint a user Worker session and send one bounded private POST payload. */
+export function sendUserPrivateWorkerPayload<S extends Schema.Top>(
+  identity: LicensingSummaryIdentity,
+  env: LicensingSummaryEnvironment,
+  path: `/${string}`,
+  operation: LicensingServiceOperation,
+  limit: number,
+  schema: S,
+  body: LicensingBoundaryInput
+): Effect.Effect<S['Type'], LicensingSummaryError, S['DecodingServices']> {
+  return loadUserServiceSession(identity, env).pipe(
+    Effect.flatMap(session =>
+      sendPrivateWorkerPayload(env, session, path, operation, limit, schema, body)
     )
   );
 }
