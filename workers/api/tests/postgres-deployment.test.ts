@@ -43,7 +43,15 @@ describe('production API PostgreSQL selection', () => {
         connectionStringReads += 1;
         return 'postgres://unused.invalid/db';
       },
-    } as unknown as Hyperdrive;
+      host: 'unused.invalid',
+      port: 5432,
+      user: 'unused',
+      password: 'unused',
+      database: 'db',
+      connect() {
+        throw new Error('Hyperdrive connect should not be called');
+      },
+    } satisfies Hyperdrive;
     const environment = {
       ...env,
       DEPLOYMENT_STAGE: 'prod',

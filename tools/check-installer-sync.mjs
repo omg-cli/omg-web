@@ -7,7 +7,7 @@ const digestManifest = JSON.parse(
   await readFile(new URL('./installer-digest.json', import.meta.url), 'utf8')
 );
 const expected = digestManifest['install.sh'];
-if (typeof expected !== 'string' || !/^[0-9a-f]{64}$/u.test(expected)) {
+if (!/^[0-9a-f]{64}$/u.test(String(expected ?? ''))) {
   throw new Error('tools/installer-digest.json must define a 64-char hex sha256 for install.sh');
 }
 const installed = await readFile(new URL('../site/static/install.sh', import.meta.url));

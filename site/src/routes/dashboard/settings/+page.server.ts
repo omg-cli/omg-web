@@ -69,19 +69,18 @@ export const load: PageServerLoad = async event => {
     }
   }
 
-  const result: {
-    readonly dashboard: typeof context.dashboard;
-    readonly telemetryOptOut?: boolean | null;
-  } = {
+  return {
     dashboard: context.dashboard,
     telemetryOptOut,
   };
-  return result;
 };
 
 export const actions = {
   updateProfile: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     const formExit = await Effect.runPromiseExit(
       readBoundedUrlEncodedForm(event.request, SETTINGS_FORM_LIMIT)
     );
@@ -118,7 +117,10 @@ export const actions = {
   },
 
   updateTelemetry: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     if (!identity.user.emailVerified) {
       return fail(403, {
         kind: 'telemetry-error' as const,
@@ -178,7 +180,10 @@ export const actions = {
   },
 
   exportData: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     if (!identity.user.emailVerified) {
       return fail(403, {
         kind: 'export-error' as const,
@@ -224,7 +229,10 @@ export const actions = {
   },
 
   deleteAccount: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     if (!identity.user.emailVerified) {
       return fail(403, {
         kind: 'delete-error' as const,
@@ -270,7 +278,8 @@ export const actions = {
     if (Exit.isFailure(deleteExit)) {
       return fail(503, {
         kind: 'delete-error' as const,
-        message: 'Could not process account deletion right now. Please contact support@latham.cloud.',
+        message:
+          'Could not process account deletion right now. Please contact support@latham.cloud.',
       });
     }
 

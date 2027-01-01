@@ -265,7 +265,7 @@ describe('GET /api/dashboard', () => {
     expect(batchSizes).toEqual([10]);
     expect(payload.user.id).toBe(account.customerId);
     expect(payload.license.id).toBe(account.licenseId);
-    expect('license_key' in (rawJson as { license: Record<string, unknown> }).license).toBe(false);
+    expect(JSON.stringify(rawJson)).not.toContain('"license_key"');
     expect(JSON.stringify(rawJson)).not.toContain(account.licenseKey);
     expect(payload.is_admin).toBe(false);
     expect(payload.machines.map(machine => machine.hostname)).toEqual(['My laptop']);

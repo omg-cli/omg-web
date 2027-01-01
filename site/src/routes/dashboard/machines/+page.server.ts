@@ -58,7 +58,10 @@ export const actions = {
       });
     }
 
-    let machineRow: unknown = null;
+    interface MachineIdRow {
+      readonly machineId?: string;
+    }
+    let machineRow: MachineIdRow | null = null;
     try {
       machineRow = await env.DB.prepare(
         `SELECT m.machine_id AS "machineId"
@@ -72,7 +75,7 @@ export const actions = {
          LIMIT 1`
       )
         .bind(identity.user.email, firstSeenAt, hostname, hostname)
-        .first();
+        .first<MachineIdRow>();
     } catch {
       return fail(503, {
         kind: 'machine-error' as const,
