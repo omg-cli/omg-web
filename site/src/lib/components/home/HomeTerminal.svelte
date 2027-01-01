@@ -302,10 +302,11 @@
   }
   .quick-bar {
     display: flex;
-    flex-wrap: wrap;
     flex-shrink: 0;
     align-items: center;
     gap: 0.4rem;
+    overflow-x: auto;
+    scrollbar-width: none;
     padding: 0.45rem clamp(0.875rem, 2.2vw, 1.35rem);
     border-bottom: 1px solid var(--terminal-rule);
     background: #131313;

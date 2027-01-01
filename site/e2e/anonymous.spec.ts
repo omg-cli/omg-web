@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { gotoHydrated } from './helpers';
 import { Schema } from 'effect';
 import { SITE_ORIGIN } from '../../shared/public-site';
 import { docsSourceHref, docsTopicMeta } from '../src/lib/docs/topics';
@@ -79,7 +80,7 @@ test.describe('Svelte public surfaces', () => {
       });
     });
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/', { waitUntil: 'load' });
+    await gotoHydrated(page, '/');
 
     await page
       .getByRole('navigation', { name: 'Homepage introduction' })
@@ -105,7 +106,7 @@ test.describe('Svelte public surfaces', () => {
     context,
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/#install', { waitUntil: 'load' });
+    await gotoHydrated(page, '/#install');
     const linuxCopy = page.getByRole('button', { name: 'Copy install command', exact: true });
     await linuxCopy.focus();
     await linuxCopy.press('Enter');
@@ -142,7 +143,7 @@ test.describe('Svelte public surfaces', () => {
           configurable: true,
         });
       }, failure);
-      await page.goto('/#install', { waitUntil: 'load' });
+      await gotoHydrated(page, '/#install');
       const copy = page.getByRole('button', { name: 'Copy install command', exact: true });
       await copy.click();
       await expect(page.getByRole('status')).toHaveText(
@@ -156,7 +157,7 @@ test.describe('Svelte public surfaces', () => {
   }
 
   test('does not expose homepage checkout or promotional offer actions', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, '/');
     for (const action of ['startCheckout', 'claimOffer']) {
       const response = await page.request.post(`/?/${action}`, {
         headers: { Origin: new URL(page.url()).origin },
@@ -208,7 +209,7 @@ test.describe('Svelte public surfaces', () => {
   });
 
   test('publishes canonical crawl and sharing metadata', async ({ page }) => {
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, '/');
 
     await expect(page).toHaveTitle('OMG — Package & Runtime Manager for Linux and macOS');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', `${SITE_ORIGIN}/`);
@@ -249,7 +250,7 @@ test.describe('Svelte public surfaces', () => {
 
   test('keeps the complete home surface reachable on a compact viewport', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, '/');
 
     await expect(
       page.getByRole('heading', {
@@ -396,7 +397,7 @@ test.describe('Svelte public surfaces', () => {
       }
     });
 
-    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await gotoHydrated(page, '/');
     await page.waitForTimeout(500);
     await page
       .getByRole('navigation', { name: 'Homepage introduction' })
@@ -422,7 +423,7 @@ test.describe('Svelte public surfaces', () => {
         { key: preference, value: preference === 'globalPrivacyControl' ? true : '1' }
       );
 
-      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await gotoHydrated(page, '/');
       await page.waitForTimeout(500);
       await page
         .getByRole('navigation', { name: 'Homepage introduction' })
@@ -440,7 +441,7 @@ test.describe('Svelte public surfaces', () => {
       reports.push(...decodeTimingBatch(route.request().postData() ?? '').events);
       await route.fulfill({ status: 204 });
     });
-    await page.goto('/', { waitUntil: 'load' });
+    await gotoHydrated(page, '/');
     const originalDocument = await page.evaluate(() => performance.timeOrigin);
     await page
       .getByRole('navigation', { name: 'Primary navigation' })
@@ -486,7 +487,7 @@ test.describe('Svelte public surfaces', () => {
       }
       await route.fulfill({ status: 204 });
     });
-    await page.goto('/', { waitUntil: 'load' });
+    await gotoHydrated(page, '/');
     const expectedTtfb = await page.evaluate(() => {
       const entry = performance.getEntriesByType('navigation')[0];
       if (!(entry instanceof PerformanceNavigationTiming))
@@ -573,7 +574,7 @@ test.describe('deployed Svelte authorization surfaces', () => {
   });
 
   test('renders the complete login entry surface', async ({ page }) => {
-    await page.goto('/login/', { waitUntil: 'load' });
+    await gotoHydrated(page, '/login/');
 
     await expect(page.getByLabel(AUTH_FIELDS.emailLabel)).toBeVisible();
     await expect(page.getByLabel(AUTH_FIELDS.passwordLabel)).toBeVisible();
@@ -582,7 +583,7 @@ test.describe('deployed Svelte authorization surfaces', () => {
   });
 
   test('rejects invalid credentials without revealing account existence', async ({ page }) => {
-    await page.goto('/login/', { waitUntil: 'load' });
+    await gotoHydrated(page, '/login/');
     await page.getByLabel(AUTH_FIELDS.emailLabel).fill('e2e-invalid@example.com');
     await page.getByLabel(AUTH_FIELDS.passwordLabel).fill('definitely-not-the-password');
     await page.getByRole('button', { name: AUTH_FIELDS.signInButton }).click();

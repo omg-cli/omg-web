@@ -17,7 +17,10 @@
   $effect(() => {
     initAnalytics();
   });
-  onMount(() => registerWebMcpTools());
+  onMount(() => {
+    document.documentElement.dataset['hydrated'] = 'true';
+    return registerWebMcpTools();
+  });
 </script>
 
 <svelte:head>
