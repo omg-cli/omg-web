@@ -6,6 +6,7 @@
   import SiteFooter from '../lib/components/SiteFooter.svelte';
   import SiteHeader from '../lib/components/SiteHeader.svelte';
   import { initAnalytics, trackAnalyticsNavigation } from '../lib/site-analytics.svelte';
+  import { applyClientLocale, detectLocaleFromPath, SUPPORTED_LOCALES } from '../lib/i18n/locales';
   import { registerWebMcpTools } from '../lib/webmcp';
   import '../app.css';
 
@@ -13,12 +14,27 @@
   let isAdminRoute = $derived(page.url.pathname.startsWith('/admin'));
   let isWorkspaceRoute = $derived(isAdminRoute);
 
-  afterNavigate(() => trackAnalyticsNavigation());
+  function syncLocale(): void {
+    const locale = detectLocaleFromPath(page.url.pathname);
+    if (locale) {
+      const meta = SUPPORTED_LOCALES.find(item => item.code === locale);
+      if (meta) document.documentElement.lang = meta.hreflang;
+      applyClientLocale(document.body, locale);
+    } else {
+      document.documentElement.lang = 'en';
+    }
+  }
+
+  afterNavigate(() => {
+    trackAnalyticsNavigation();
+    syncLocale();
+  });
   $effect(() => {
     initAnalytics();
   });
   onMount(() => {
     document.documentElement.setAttribute('data-hydrated', 'true');
+    syncLocale();
     return registerWebMcpTools();
   });
 </script>

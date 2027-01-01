@@ -4,6 +4,7 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import { withPublicHtmlCache, withSiteHeaders } from './lib/server/public-files';
 import { documentationResponse } from './lib/server/documentation-response';
 import { headSafeFetch } from './lib/server/website-response';
+import { detectLocaleFromPath, localizeHtmlDocument } from './lib/i18n/locales';
 
 const AUTH_PATH_PREFIX = '/api/auth/';
 const ORGANIZATION_PLUGIN_PATH_PREFIX = '/api/auth/organization/';
@@ -16,17 +17,24 @@ const PRIVATE_ORGANIZATION_ROUTE_HEADERS = {
 const handleSite: Handle = async ({ event, resolve }) => {
   const platform = event.platform;
   const isAuthPath = event.url.pathname.startsWith(AUTH_PATH_PREFIX);
+  const detectedLocale = detectLocaleFromPath(event.url.pathname);
+  const resolveLocalized = () =>
+    detectedLocale
+      ? resolve(event, {
+          transformPageChunk: ({ html }) => localizeHtmlDocument(html, detectedLocale),
+        })
+      : resolve(event);
   let response: Response;
 
   if (building) {
-    response = await resolve(event);
+    response = await resolveLocalized();
   } else if (platform === undefined) {
     response = isAuthPath
       ? Response.json(
           { error: 'Authentication service unavailable' },
           { headers: AUTH_UNAVAILABLE_HEADERS, status: 503 }
         )
-      : await resolve(event);
+      : await resolveLocalized();
   } else if (event.url.pathname.startsWith(ORGANIZATION_PLUGIN_PATH_PREFIX)) {
     response = Response.json(
       { error: 'Not found' },
@@ -49,7 +57,7 @@ const handleSite: Handle = async ({ event, resolve }) => {
       response = await svelteKitHandler({ event, resolve, auth, building });
     }
   } else {
-    response = await resolve(event);
+    response = await resolveLocalized();
   }
 
   const securedResponse = withSiteHeaders(response, platform?.env.DEPLOYMENT_STAGE);

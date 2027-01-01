@@ -1,5 +1,5 @@
 import { error } from '@sveltejs/kit';
-import { getLocalizedHomeCopy, isNonDefaultLocale } from '../../lib/i18n/locales';
+import { getLocalizedHomeSeo, isNonDefaultLocale } from '../../lib/i18n/locales';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = ({ params }) => {
@@ -7,6 +7,7 @@ export const load: PageLoad = ({ params }) => {
     error(404, 'Not found');
   }
   return {
-    copy: getLocalizedHomeCopy(params.locale),
+    locale: params.locale,
+    seo: getLocalizedHomeSeo(params.locale),
   };
 };
