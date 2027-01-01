@@ -113,7 +113,7 @@ export const AccountDashboardResponseSchema = Schema.Struct({
   }),
 });
 
-export type AccountDashboardResponse = Schema.Schema.Type<typeof AccountDashboardResponseSchema>;
+type AccountDashboardResponse = Schema.Schema.Type<typeof AccountDashboardResponseSchema>;
 
 /** The customer has no license row. */
 class LicenseNotFoundError extends Error {
