@@ -11,6 +11,58 @@
   import HomeInstallation from '../lib/components/home/HomeInstallation.svelte';
 
   const canonicalUrl = `${SITE_ORIGIN}/`;
+  const homeFaqs = [
+    {
+      question: 'What is OMG?',
+      answer:
+        'OMG is a free, MIT-licensed CLI that unifies native system package managers (pacman/AUR, APT, DNF, and Homebrew) with zero-shim language runtime version management for Node.js, Bun, Deno, Python, Go, Rust, Ruby, Java, Zig, .NET, Erlang, PHP, and Swift.',
+      href: '/docs/getting-started/',
+      linkLabel: 'Start with the quickstart guide',
+    },
+    {
+      question: 'Which operating systems and WSL2 environments does OMG support?',
+      answer:
+        'OMG supports x86_64 Linux distributions (Arch Linux, Debian, Ubuntu, and Fedora) and Apple Silicon macOS. On Windows, OMG runs inside supported x86_64 Linux distributions on WSL2.',
+      href: '/docs/installation/',
+      linkLabel: 'Check platform support and install options',
+    },
+    {
+      question: 'Does OMG require an account or paid subscription?',
+      answer:
+        'No. The OMG CLI is open source under the MIT license, free forever, and works locally without an account or login.',
+      href: '/docs/cli/',
+      linkLabel: 'Browse the CLI reference',
+    },
+    {
+      question: 'How do OMG install-time CVE and behavioral security checks work?',
+      answer: `OMG integrates with OMG Security (security.${SITE_HOSTNAME}) to check packages against live CVE advisories and behavioral malware verdicts before they land, and provides omg audit for SBOM generation, secret scans, and license checks.`,
+      href: SECURITY_ORIGIN,
+      linkLabel: `Explore security.${SITE_HOSTNAME}`,
+      external: true,
+    },
+    {
+      question: 'How does OMG compare to pacman, apt, dnf, brew, nvm, Volta, pyenv, and mise?',
+      answer:
+        'OMG delegates system packages to your native package manager (pacman, apt, dnf, or Homebrew) so system databases stay clean, while replacing single-language or shim-based managers like nvm, Volta, and pyenv with direct PATH activation and automatic .nvmrc, .node-version, .python-version, and .tool-versions detection.',
+      href: '/compare/',
+      linkLabel: 'Compare OMG with mise, asdf, nvm, pyenv, Volta, and yay',
+    },
+    {
+      question: 'How does OMG isolate Arch Linux AUR builds?',
+      answer:
+        'On Arch Linux, OMG parses PKGBUILD metadata in Rust and builds AUR packages inside an unprivileged Bubblewrap sandbox by default with isolated build directories and no access to your home folder or SSH keys.',
+      href: '/compare/omg-vs-yay/',
+      linkLabel: 'Read the OMG vs yay security comparison',
+    },
+    {
+      question: 'How does OMG generate CycloneDX SBOMs and verify Sigstore provenance?',
+      answer:
+        'Run omg audit sbom to export CycloneDX inventories and omg audit slsa to verify release tarballs offline against published Sigstore provenance bundles.',
+      href: '/docs/security/',
+      linkLabel: 'Read the CLI security model',
+    },
+  ] as const;
+
   const structuredData = serializeJsonLd({
     '@context': 'https://schema.org',
     '@graph': [
@@ -77,48 +129,14 @@
         url: canonicalUrl,
         isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
         about: { '@id': `${SITE_ORIGIN}/#software` },
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'What is OMG?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'OMG is a free, MIT-licensed CLI that unifies native system package managers (pacman/AUR, APT, DNF, and Homebrew) with zero-shim language runtime version management for Node.js, Bun, Deno, Python, Go, Rust, Ruby, Java, Zig, .NET, Erlang, PHP, and Swift.',
-            },
+        mainEntity: homeFaqs.map(item => ({
+          '@type': 'Question',
+          name: item.question,
+          acceptedAnswer: {
+            '@type': 'Answer',
+            text: item.answer,
           },
-          {
-            '@type': 'Question',
-            name: 'Which operating systems and WSL2 environments does OMG support?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'OMG supports x86_64 Linux distributions (Arch Linux, Debian, Ubuntu, and Fedora) and Apple Silicon macOS. On Windows, OMG runs inside supported x86_64 Linux distributions on WSL2.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'Does OMG require an account or paid subscription?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'No. The OMG CLI is open source under the MIT license, free forever, and works locally without an account or login.',
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'How do OMG install-time CVE and behavioral security checks work?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: `OMG integrates with OMG Security (security.${SITE_HOSTNAME}) to check packages against live CVE advisories and behavioral malware verdicts before they land, and provides omg audit for SBOM generation, secret scans, and license checks.`,
-            },
-          },
-          {
-            '@type': 'Question',
-            name: 'How does OMG compare to pacman, apt, dnf, brew, nvm, and mise?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'OMG delegates system packages to your native package manager (pacman, apt, dnf, or Homebrew) so system databases stay clean, while replacing single-language or shim-based managers like nvm with direct PATH activation and automatic .nvmrc, .node-version, .python-version, and .tool-versions detection.',
-            },
-          },
-        ],
+        })),
       },
     ],
   });
@@ -165,6 +183,37 @@
 
   <HomeFeatureGrid />
   <HomeInstallation />
+
+  <section class="faq-band" aria-labelledby="faq-title">
+    <div class="faq-inner home-shell">
+      <div class="faq-header">
+        <p class="faq-kicker">03 / Frequently asked questions</p>
+        <h2 id="faq-title">Packages, runtimes, and security admission</h2>
+      </div>
+      <div class="faq-list">
+        {#each homeFaqs as item, index (item.question)}
+          <details class="faq-item" open={index === 0}>
+            <summary>{item.question}</summary>
+            <div class="faq-answer">
+              <p>{item.answer}</p>
+              <a
+                class="faq-link"
+                href={item.href}
+                rel={'external' in item && item.external ? 'noopener noreferrer' : undefined}
+              >
+                {item.linkLabel}
+                {#if 'external' in item && item.external}
+                  <span aria-hidden="true">↗</span><span class="sr-only"> (external site)</span>
+                {:else}
+                  <span aria-hidden="true">→</span>
+                {/if}
+              </a>
+            </div>
+          </details>
+        {/each}
+      </div>
+    </div>
+  </section>
 </main>
 
 <style>
@@ -248,6 +297,94 @@
   .scope-link:hover {
     text-decoration: underline;
     text-underline-offset: 0.25em;
+  }
+
+  .faq-band {
+    border-top: 1px solid var(--rule);
+    background: var(--panel);
+  }
+
+  .faq-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+    gap: 2rem clamp(2rem, 5vw, 4rem);
+    padding-block: clamp(2.5rem, 5vw, 4rem);
+    align-items: start;
+  }
+
+  .faq-kicker {
+    margin: 0 0 0.5rem;
+    color: var(--signal);
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .faq-header h2 {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: clamp(1.5rem, 2.4vw, 2rem);
+    font-weight: 640;
+    letter-spacing: -0.03em;
+    line-height: 1.18;
+    text-wrap: balance;
+  }
+
+  .faq-list {
+    border-top: 1px solid var(--rule);
+  }
+
+  .faq-item {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .faq-item summary {
+    padding-block: 1rem;
+    color: var(--ink);
+    font-family: var(--font-display);
+    font-size: 0.975rem;
+    font-weight: 600;
+    cursor: pointer;
+    list-style-position: outside;
+  }
+
+  .faq-item summary:hover {
+    color: var(--signal);
+  }
+
+  .faq-answer {
+    padding: 0 0 1.15rem;
+  }
+
+  .faq-answer p {
+    margin: 0 0 0.65rem;
+    color: var(--ink-body);
+    font-size: 0.9rem;
+    line-height: 1.65;
+  }
+
+  .faq-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--signal);
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .faq-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  @media (max-width: 56rem) {
+    .faq-inner {
+      grid-template-columns: 1fr;
+    }
   }
 
   @media (max-width: 60rem) {

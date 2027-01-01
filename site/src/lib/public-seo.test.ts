@@ -86,7 +86,7 @@ describe('public discovery contracts', () => {
     expect(head).toContain('"operatingSystem":"Linux, macOS, WSL2"');
     expect(head).toContain('"@id":"https://getomg.dev/#faq"');
     expect(head).toContain('"@type":"FAQPage"');
-    expect(head.match(/"@type":"Question"/gu)).toHaveLength(5);
+    expect(head.match(/"@type":"Question"/gu)).toHaveLength(7);
   });
 
   it('serves CSP-safe speculation rules with private paths excluded and advertises them on HTML', async () => {
