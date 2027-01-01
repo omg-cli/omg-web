@@ -66,7 +66,7 @@ test.use({ contextOptions: { reducedMotion: 'reduce' } });
 test.describe('Svelte public surfaces', () => {
   test('guides a visitor from install intent to a first command', async ({ page, context }) => {
     const recordedCtas: string[] = [];
-    await page.route('**/api/analytics/site/', async route => {
+    await page.route('**/api/analytics/site*', async route => {
       const batch = decodeCtaBatch(route.request().postData() ?? '{"events":[]}');
       for (const event of batch.events) {
         if (event.event_type === 'cta_click' && event.properties?.cta_type) {
@@ -392,7 +392,7 @@ test.describe('Svelte public surfaces', () => {
   test('emits one anonymous analytics batch without a browser privacy signal', async ({ page }) => {
     let analyticsRequests = 0;
     page.on('request', request => {
-      if (new URL(request.url()).pathname === '/api/analytics/site/') {
+      if (/^\/api\/analytics\/site\/?$/.test(new URL(request.url()).pathname)) {
         analyticsRequests += 1;
       }
     });
@@ -412,7 +412,7 @@ test.describe('Svelte public surfaces', () => {
     test(`honors ${preference} before analytics begins`, async ({ page }) => {
       let analyticsRequests = 0;
       page.on('request', request => {
-        if (new URL(request.url()).pathname === '/api/analytics/site/') {
+        if (/^\/api\/analytics\/site\/?$/.test(new URL(request.url()).pathname)) {
           analyticsRequests += 1;
         }
       });
@@ -437,7 +437,7 @@ test.describe('Svelte public surfaces', () => {
 
   test('keeps document vitals on the initial page across client navigation', async ({ page }) => {
     const reports: Array<ReturnType<typeof decodeTimingBatch>['events'][number]> = [];
-    await page.route('**/api/analytics/site/', async route => {
+    await page.route('**/api/analytics/site*', async route => {
       reports.push(...decodeTimingBatch(route.request().postData() ?? '').events);
       await route.fulfill({ status: 204 });
     });
@@ -480,7 +480,7 @@ test.describe('Svelte public surfaces', () => {
 
   test('reports TTFB from the native browser navigation entry', async ({ page }) => {
     const metrics: Array<number | undefined> = [];
-    await page.route('**/api/analytics/site/', async route => {
+    await page.route('**/api/analytics/site*', async route => {
       const batch = decodeTimingBatch(route.request().postData() ?? '');
       for (const event of batch.events) {
         if (event.event_type === 'web_vitals') metrics.push(event.properties.ttfb);

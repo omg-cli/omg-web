@@ -208,7 +208,7 @@
     --terminal-accent: #ff936e;
     display: flex;
     flex-direction: column;
-    height: 31rem;
+    height: min(31rem, calc(100dvh - 5.5rem));
     min-width: 0;
     border: 1px solid color-mix(in oklab, var(--signal) 26%, var(--rule-strong));
     border-radius: var(--radius-panel, 12px);
