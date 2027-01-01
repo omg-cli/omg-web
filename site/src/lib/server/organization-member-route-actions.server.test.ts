@@ -48,7 +48,7 @@ function database(options: MemberDatabaseOptions = {}): AuthEnvironment['DB'] {
     usedSeats: 2,
   };
   const db: AuthEnvironment['DB'] = {
-    batch: async statements => {
+    batch: async (statements: Parameters<AuthEnvironment['DB']['batch']>[0]) => {
       const result = {
         meta: {
           changed_db: true,
