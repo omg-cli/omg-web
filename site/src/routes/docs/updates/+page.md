@@ -4,12 +4,12 @@ description: Update a standalone OMG binary pair, restart omgd, and understand o
 navLabel: Updates
 section: Guides
 order: 80
-release: v0.2.1
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/update-notices.md
-  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
-  reviewedAt: '2026-12-26'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/cli/self_update.rs
   - src/cli/update_notice.rs
@@ -53,7 +53,7 @@ The updater resolves `gh` from trusted fixed locations rather than arbitrary pro
 To request one specific release:
 
 ```bash
-omg self-update --version 0.2.1
+omg self-update --version 0.1.224
 ```
 
 An equal version returns success without replacement. An older requested version fails unless `--force` is present. `--force` allows reinstallation or downgrade without turning off archive verification.
@@ -61,7 +61,7 @@ An equal version returns success without replacement. An older requested version
 To reinstall the same release:
 
 ```bash
-omg self-update --version 0.2.1 --force
+omg self-update --version 0.1.224 --force
 ```
 
 Read the selected release's notes before a downgrade. Restoring old executable files does not automatically restore package state, installed runtimes, or configuration formats.

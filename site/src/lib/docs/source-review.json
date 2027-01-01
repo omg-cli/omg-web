@@ -4,11 +4,11 @@
   "scope": "source-review",
   "execution": "not-run",
   "release": {
-    "version": "v0.2.1",
-    "commit": "b30fea266fb21df51f671892000a1b19e37039f3",
-    "publishedAt": "2026-12-04"
+    "version": "v0.2.0",
+    "commit": "395d1846350897945be7a5dda444f8ba3fbcad27",
+    "publishedAt": "2026-12-01"
   },
-  "reviewedAt": "2026-12-26",
+  "reviewedAt": "2026-12-01",
   "topics": [
     {
       "slug": "installation",
@@ -339,8 +339,8 @@
     },
     {
       "path": "Cargo.toml",
-      "gitBlob": "be0ca72650369a2f222d64a32bc7d68f66335c32",
-      "sha256": "286aab8532d7ad0f6066e9cc4c3c7c26e76f1b9df4f736ddce71f9379ce82097"
+      "gitBlob": "2364f89f08dc6fa926835eef7599aa1073946ab2",
+      "sha256": "317d9ac796bdbfd3a58d6d9c48b24d155793a5013fef91dcc0a54627263641ac"
     },
     {
       "path": "docs/architecture.md",
@@ -349,8 +349,8 @@
     },
     {
       "path": "docs/cli.md",
-      "gitBlob": "c928e7506e6dca3a314cae0b27217ad6c0ef22d4",
-      "sha256": "eb9feb6bd49540f932765734fbe94599557c5d12461219848c8733119f9d9e91"
+      "gitBlob": "0e524d129c8826085e5115c8e6dc445fa23b5f7f",
+      "sha256": "b63f8810e4675ae96d18d6e1cd5999ae31511825992e040a7ce269c251524301"
     },
     {
       "path": "docs/configuration.md",
@@ -374,13 +374,13 @@
     },
     {
       "path": "docs/getting-started.md",
-      "gitBlob": "bddb52d5e2f431c1fcf6a85d1ce225c373a1ee70",
-      "sha256": "5b149b5f55820bd5c0942b7c03bc4ad69c8e24a1776c0516a3de0ff8c1820487"
+      "gitBlob": "4c1dc34bf5173f105eaeb1d0cbf55d18cb4e29c5",
+      "sha256": "339d899c548a7d44942addbb541d0e77a1ac96d83fb10d687ef331aa735662cf"
     },
     {
       "path": "docs/installation.md",
-      "gitBlob": "83b299b9060b644a3f949d27b913062d8ad1c629",
-      "sha256": "0de0dcc86463b2d2f875b66af838431aece3095485b8e0fe04e8e98ff9e8d1b7"
+      "gitBlob": "4933acdb4268f379aca3939279a6a446aa8c1bb4",
+      "sha256": "48d7bb3d23b538a14fe82bc89e57202c2ffdbafe8bbf0f51cb32a41b9ca4fff7"
     },
     {
       "path": "docs/packages.md",
@@ -429,8 +429,8 @@
     },
     {
       "path": "src/cli/args.rs",
-      "gitBlob": "10ea18593ca3da4c2783b09096e4c60a257ecc4c",
-      "sha256": "b9f3eabeadf248ae94f309b70ba9a2497a4641ea88e8a5b942d9b0121f2ef7cc"
+      "gitBlob": "cec9b42f9e86afa737211f3b057d3aa00111f5e5",
+      "sha256": "633b310c382c4b5c5f0c80be6f1a88c5e819839e97bf1172f41dbd692e9eff99"
     },
     {
       "path": "src/cli/ci.rs",
@@ -519,8 +519,8 @@
     },
     {
       "path": "src/cli/tool.rs",
-      "gitBlob": "afb566acfdae2daba19b8cc91ad122f0ee1300dc",
-      "sha256": "f5576a54d6335d995a70677650dd6cd88b6d05a7a680d0ee9ba484ad35b4fb4d"
+      "gitBlob": "e7a416e38cfb1e01465c79532ffb3c0318fde191",
+      "sha256": "9431d42c8b199b2cdf1054aff9bff2c33a8c3f317ecd3b211e950c6b140ea4ed"
     },
     {
       "path": "src/cli/update_notice.rs",
@@ -634,8 +634,8 @@
     },
     {
       "path": "src/core/security/vulnerability.rs",
-      "gitBlob": "dec7331804ab0a75cc3142e9a9ec9408327d4ec9",
-      "sha256": "669a75aef78413fc66ea2ab174ef955fa6716dc53e44e6d28f2c1b7aebc66770"
+      "gitBlob": "75a27b1fcdf929a9a68d6149b4ffe8a399372a92",
+      "sha256": "69c1d0fc85143b11c1b19db827f16c39fbd8382d0af7e73031be28aa9ba21b6b"
     },
     {
       "path": "src/core/task_runner.rs",

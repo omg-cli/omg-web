@@ -4,12 +4,12 @@ description: Run detected project tasks, choose an ecosystem, forward arguments,
 navLabel: Project tasks
 section: Guides
 order: 60
-release: v0.2.1
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/task-runner.md
-  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
-  reviewedAt: '2026-12-26'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/core/task_runner.rs
   - src/config/mise_env.rs

@@ -164,7 +164,7 @@ describe('Stripe subscription recovery', () => {
       throw new Error(`Unexpected Stripe path ${url.pathname}`);
     });
     const response = await handleAdminStripeSync(
-      new Request('https://getomg.xyz/api/admin/stripe/sync', {
+      new Request('https://getomg.dev/api/admin/stripe/sync', {
         method: 'POST',
         headers: { Authorization: 'Bearer recovery-admin-token' },
       }),

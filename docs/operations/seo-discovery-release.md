@@ -42,11 +42,11 @@ The configuration uses documented [Cloudflare Single Redirects](https://develope
 ## Search-account follow-up — September 14, 2026
 
 The initial deployment did not change search accounts. A subsequent signed-in
-browser check confirmed access to the existing `getomg.xyz` Google domain property.
+browser check confirmed access to the existing `[retired hostname]` Google domain property.
 Its performance, indexing-summary, experience and enhancement reports are still
 processing; no traffic baseline is available yet.
 
-- Submitted `https://getomg.xyz/sitemap.xml` to Google. The submission was accepted,
+- Submitted the former website sitemap to Google. The submission was accepted,
   but the report then showed **Couldn't fetch / Sitemap could not be read**, with
   no detailed HTTP error. This is unresolved, not a successful sitemap crawl.
 - Google's homepage inspection says **URL is on Google**, with a successful
@@ -60,11 +60,11 @@ processing; no traffic baseline is available yet.
   its crawl. Cloudflare's bot-fight setting is off, and no custom firewall ruleset
   appeared in the zone list. These checks do not establish why Google's fetch
   failed. No security protection was disabled to work around the report.
-- Added and verified `https://getomg.xyz/` in the existing Bing Webmaster account
+- Added and verified `[retired hostname]/` in the existing Bing Webmaster account
   using DNS, without granting Google-account import permissions. Submitted the
   same sitemap; Bing lists it as **Processing**, not yet crawled/indexed.
 
-Bing verification uses a DNS-only, non-flattened CNAME in the `getomg.xyz` zone:
+Bing verification uses a DNS-only, non-flattened CNAME in the `[retired hostname]` zone:
 record ID `d05eaf11d354daf46d95f32b6e51aac6`, created `2026-09-15T02:15:52Z`.
 Only the verification hostname was added; apex routing, email and other records
 were untouched. Both Cloudflare and Google public DNS resolvers returned the
@@ -111,7 +111,7 @@ command arguments. Publish and verify the key file before submitting. See the
 From the repository root, preview only the pages changed by a release:
 
 ```sh
-npm run seo:indexnow --prefix site -- https://getomg.xyz/runtimes/node/ https://getomg.xyz/guides/node-npm-pnpm/
+npm run seo:indexnow --prefix site -- https://getomg.dev/runtimes/node/ https://getomg.dev/guides/node-npm-pnpm/
 ```
 
 After deployment and ownership verification, add `--submit`. A 200 confirms receipt;
@@ -147,7 +147,7 @@ The shared image is `site/static/og/omg-discovery-2026.png` (1731 × 909), creat
 the built-in image tool and visually checked. Final prompt: preserve the existing
 black/orange editorial card and OMG wordmark; headline “Packages & runtimes. One
 command.”; subtitle “Node.js, Bun, Python, and system packages. One free CLI.”;
-footer “LINUX · APPLE SILICON MACOS · WSL”; retain `getomg.xyz` and `omg env check`.
+footer “LINUX · APPLE SILICON MACOS · WSL”; retain `getomg.dev` and `omg env check`.
 The older asset remains available for existing externally cached links.
 
 Duplicate public metadata and stale constants were removed. Existing escaped docs
@@ -190,9 +190,9 @@ follow-up is recorded above; deployment does not imply ranking or traffic improv
 ### Edge-delivery findings fixed during verification
 
 The first deployment exposed a cached old sitemap. Purged only
-`https://getomg.xyz/sitemap.xml` in zone `fb74005c3f17bc04cff822a8117643ea`, then
-verified the ordinary, query-free URL lists all 24 pages. Repeat this targeted
-purge after future sitemap changes; deploying a Worker does not invalidate every
+the former website sitemap, then
+verified the ordinary, query-free URL lists all 24 pages. Use https://getomg.dev/sitemap.xml in the current website zone
+for a targeted purge after future sitemap changes; deploying a Worker does not invalidate every
 independently cached response.
 
 The adapter discarded custom headers for prerendered text endpoints. Markdown and

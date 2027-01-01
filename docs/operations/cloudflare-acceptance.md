@@ -89,7 +89,7 @@ HTTP checks. This does not establish that the broader managed WAF is enforcing.
   observation found no scheduled events with live health controls. Cause and
   permanent cessation remain unproven; Cloudflare case `02369828` remains the
   follow-up record, rather than a reason to stop other work.
-- Registrar and `getomg.xyz` DNSSEC work is explicitly deferred by the user. No
+- Registrar and `[retired hostname]` DNSSEC work is explicitly deferred by the user. No
   Spaceship sign-in or registrar change is required for this acceptance scope.
 - Paid purchase, licensing and paid CLI activation are deferred to future tiers.
 

@@ -12,7 +12,7 @@
 
 - Preserve existing user changes and work on codex/seo-discovery-cleanup.
 - No new runtime dependencies, invented benchmarks, reviews, support claims, or ranking promises.
-- Public canonical origin remains https://getomg.xyz; trailing slashes remain canonical.
+- Public canonical origin remains https://getomg.dev; trailing slashes remain canonical.
 - New guide provenance distinguishes source review from execution on supported platforms.
 - Infrastructure changes must preserve private/API/installer behavior. Search Console ownership and reports require actual account access.
 

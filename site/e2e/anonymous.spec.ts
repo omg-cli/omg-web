@@ -171,9 +171,9 @@ test.describe('Svelte public surfaces', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/docs/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('link', { name: 'release v0.1.224' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'release v0.2.0' })).toHaveAttribute(
       'href',
-      'https://github.com/omg-cli/omg/releases/tag/v0.1.224'
+      'https://github.com/omg-cli/omg/releases/tag/v0.2.0'
     );
     await page.getByRole('link', { name: 'Browse project updates' }).click();
     await expect(page).toHaveURL(/\/updates\/$/);
@@ -188,7 +188,7 @@ test.describe('Svelte public surfaces', () => {
     if (olderReleaseData === undefined) {
       throw new Error('Release note navigation requires an older release');
     }
-    const olderRelease = page.locator('.updates-shell details').nth(1);
+    const olderRelease = page.locator(`.updates-shell details[id="${olderReleaseData.version}"]`);
     const notesLink = olderRelease.getByRole('link', {
       name: `Full ${olderReleaseData.version} release notes`,
     });

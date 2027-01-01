@@ -18,8 +18,8 @@ interface DocsTopicMeta {
   readonly source: DocsSourceProvenance;
 }
 
-const reviewedCommit = 'b30fea266fb21df51f671892000a1b19e37039f3';
-const reviewedAt = '2026-12-26';
+const reviewedCommit = '395d1846350897945be7a5dda444f8ba3fbcad27';
+const reviewedAt = '2026-12-01';
 
 const REGISTRY = {
   installation: {

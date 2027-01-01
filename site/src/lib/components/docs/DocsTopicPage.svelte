@@ -3,21 +3,22 @@
   import { serializeJsonLd } from '../../../../../shared/public-site';
   import { SITE_ORIGIN, SOCIAL_CARD } from '../../../../../shared/public-site';
   import type { DocsTopic } from '../../docs/topic';
-  import { docsSourceHref } from '../../docs/topics';
-  import { release as sourceRelease } from '../../docs/source-review.json';
+  import { DOCS_TOPICS, docsTopicHref, docsSourceHref } from '../../docs/topics';
   import DocsBlocks from './DocsBlocks.svelte';
   import DocsReader from './DocsReader.svelte';
   import DocsOutline from './DocsOutline.svelte';
-  import DocsPagination from './DocsPagination.svelte';
   import DocActions from './DocActions.svelte';
 
   let { topic }: { topic: DocsTopic } = $props();
+
+  const position = $derived(DOCS_TOPICS.findIndex(entry => entry.slug === topic.slug));
+  const previous = $derived(position > 0 ? DOCS_TOPICS[position - 1] : undefined);
+  const next = $derived(DOCS_TOPICS[position + 1]);
 
   const canonical = $derived(`${SITE_ORIGIN}/docs/${topic.slug}/`);
   const pageTitle = $derived(`${topic.title} - OMG Package Manager`);
   const sourceHref = $derived(docsSourceHref(topic.source));
   const shortCommit = $derived(topic.source.reviewedCommit.slice(0, 7));
-  const releaseVersion = sourceRelease.version;
 
   const structuredData = $derived(
     serializeJsonLd({
@@ -75,7 +76,7 @@
         <h1>{topic.title}</h1>
         <p class="topic-summary">{topic.summary}</p>
         <p class="applicability">
-          <span>{releaseVersion}</span>
+          <span>v0.2.0</span>
           <span aria-hidden="true">&middot;</span>
           <span
             >reviewed <time datetime={topic.source.reviewedAt}>{topic.source.reviewedAt}</time
@@ -109,10 +110,16 @@
           Source-reviewed against <a href={sourceHref} target="_blank" rel="noopener noreferrer"
             >{topic.source.repo}/{topic.source.path}</a
           >
-          (<code>{shortCommit}</code>).
+          (<code>{shortCommit}</code>); examples are not executed on every host.
         </p>
       </footer>
-      <DocsPagination />
+      <nav class="continue-reading" aria-label="Continue reading">
+        {#if previous}<a href={docsTopicHref(previous.slug)}
+            ><span class="dir">&larr; Previous</span>{previous.navLabel}</a
+          >{/if}{#if next}<a class="next" href={docsTopicHref(next.slug)}
+            ><span class="dir">Next &rarr;</span>{next.navLabel}</a
+          >{/if}
+      </nav>
     </div>
     <div class="desktop-outline">
       <DocsOutline
@@ -156,34 +163,22 @@
   .breadcrumbs ol {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
     color: var(--ink-muted);
-    font-family: var(--font-mono);
     font-size: 0.75rem;
-  }
-  .breadcrumbs li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
   }
   .breadcrumbs li + li::before {
     content: '/';
-    color: var(--rule-strong);
+    margin-right: 0.5rem;
   }
   .breadcrumbs a {
-    color: var(--ink-muted);
     text-decoration: none;
   }
-  .breadcrumbs [aria-current='page'] {
-    color: var(--ink);
-  }
   .topic-header {
-    padding: 1.5rem 0 1.25rem;
-    border-bottom: 1px solid var(--rule);
+    padding-top: 1.5rem;
   }
   h1 {
     margin: 0;
@@ -192,7 +187,6 @@
     letter-spacing: -0.035em;
     line-height: 1.1;
     text-wrap: balance;
-    overflow-wrap: break-word;
   }
   .topic-summary {
     max-width: 62ch;
@@ -211,7 +205,6 @@
     color: var(--ink-muted);
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    line-height: 1.6;
   }
   .applicability a {
     color: var(--ink-muted);
@@ -239,6 +232,34 @@
     font-size: 0.75rem;
     line-height: 1.7;
     overflow-wrap: break-word;
+  }
+  .continue-reading {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--rule);
+  }
+  .continue-reading a {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .continue-reading .dir {
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  .continue-reading .next {
+    margin-left: auto;
+    text-align: right;
   }
   a:hover {
     color: var(--signal);

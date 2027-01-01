@@ -33,11 +33,9 @@ export const Website = Cloudflare.Website.SvelteKit(
         stage === 'prod'
           ? {
               name: SITE_HOSTNAME,
-              // Preserve account sessions and the existing OAuth callback during migration.
-              aliases: ['getomg.xyz', 'www.getomg.xyz'],
               redirects: [WWW_SITE_HOSTNAME],
             }
-          : { name: 'staging.getomg.xyz' },
+          : { name: 'staging.getomg.dev' },
       env: {
         CF_VERSION_METADATA: Cloudflare.Workers.VersionMetadata(),
         AUTH_RATE_LIMITER: Cloudflare.RateLimit('AUTH_RATE_LIMITER', {

@@ -37,21 +37,19 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'In v0.2.1, omg audit scan prefers a running omgd and falls back to direct package-backend scanning when the daemon is unavailable. It combines native distribution advisories (Arch, Fedora DNF, Debian/Ubuntu OSV) with live behavioral and advisory checks via security.getomg.dev. A scan with no findings is not proof that every package is safe. Findings are reported without failing by default; use omg audit scan --fail-on-findings for a nonzero exit when vulnerabilities are found.',
-            'Before installing packages, runtimes, or developer tools, OMG screens candidate versions through live advisory and behavioral admission (/v2/packages/assess/local with OSV fallback) across Arch, Debian/Ubuntu (including simulated APT transitive dependencies), Fedora, Homebrew, managed runtimes, and pinned RubyGems tools. Findings or unknown coverage require explicit foreground-terminal confirmation; --yes never bypasses security findings or unknown coverage. Run omg audit check <ecosystem> <name> <version> to inspect a single candidate ahead of time.',
+            'In v0.2.0 (public beta), omg audit scan prefers a running omgd and falls back to direct package-backend scanning when the daemon is unavailable. Package admission and advisory scans use the batch POST /v2/packages/assess/local endpoint (up to 32 coordinates per batch, with Cache-Control: no-cache on admission) returning deterministic policy_verdict values (reject_malware, reject_exploited, warn_vulnerable, warn_partial, allow) alongside zero-day, CISA KEV, EUVD, and EPSS signals, with automatic OSV fallback. Debian and Ubuntu installs simulate full transitive changes via apt-get -s before PackageReview, and macOS Homebrew installs screen DistributionPackage coordinates through PackageReview. A scan with no findings is not proof that every package is safe. Findings are reported without failing by default; use omg audit scan --fail-on-findings for a nonzero exit when vulnerabilities are found.',
           ],
         },
         {
           kind: 'note',
           tone: 'info',
-          text: 'Live advisory freshness, zero-storage YARA-X firehose telemetry, and public SLA checks are published continuously at security.getomg.dev/status and security.getomg.dev/detections.',
+          text: 'Scan coverage depends on the advisory source and its freshness. This website has not verified continuously up-to-date production CVE ingestion. GitHub security commits are a record of code changes, not a live vulnerability-database status check.',
         },
         {
           kind: 'commands',
           title: 'Scan and report',
           commands: [
             'omg audit',
-            'omg audit check npm lodash 4.17.21',
             'omg audit scan --fail-on-findings',
             'omg audit log --severity error',
             'omg audit eol',
@@ -113,8 +111,8 @@ export const securityTopic: DocsTopic = {
           items: [
             'Runtime installers and self-update compare downloaded bytes with the expected SHA-256 digest when that digest is available.',
             'AUR key preparation invokes gpg to inspect and import keys required by a build.',
-            'omg audit slsa verifies a Sigstore hashedrekord artifact signature and Rekor signed entry timestamp (SET) against the pinned log key, or verifies an offline Sigstore bundle (such as omg-release.sigstore.json) when --bundle <PATH> is provided.',
-            'Supply both an independently trusted publisher email or OIDC URI with `--certificate-identity` and the expected OIDC issuer with `--certificate-oidc-issuer`. Both options are required; choosing an identity from the untrusted artifact itself does not establish trust.',
+            'omg audit slsa verifies a Sigstore hashedrekord artifact signature and Rekor signed entry timestamp (SET) against the pinned log key. It does not independently verify a Merkle inclusion proof or checkpoint.',
+            'Supply an independently trusted publisher email or OIDC URI with `--certificate-identity`. The v0.2.0 parser requires this option; choosing an identity from the untrusted artifact itself does not establish trust.',
             'The current hashedrekord check does not establish build provenance or assign a SLSA level. It is a standalone audit and does not gate installation.',
           ],
         },
@@ -122,8 +120,7 @@ export const securityTopic: DocsTopic = {
           kind: 'commands',
           title: 'Verify a downloaded artifact',
           commands: [
-            'omg audit slsa artifacts/package.pkg.tar.zst --certificate-identity "$EXPECTED_SIGNER_IDENTITY" --certificate-oidc-issuer "$EXPECTED_OIDC_ISSUER"',
-            'omg audit slsa artifacts/omg-v0.2.1-x86_64-linux-arch.tar.gz --bundle omg-release.sigstore.json --certificate-identity "$EXPECTED_SIGNER_IDENTITY" --certificate-oidc-issuer "https://token.actions.githubusercontent.com"',
+            'omg audit slsa artifacts/package.pkg.tar.zst --certificate-identity "$EXPECTED_SIGNER_IDENTITY"',
           ],
         },
       ],
@@ -162,7 +159,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'In v0.2.1, the CLI writes a CycloneDX 1.5 system-package SBOM on Arch, Debian, Ubuntu, and Fedora when inventory and advisory data are available; Homebrew is unsupported. The SBOM contains installed package identities and matched findings, not application dependency graphs. An inventory or advisory failure stops default generation. If the installed inventory changes during collection, generation also fails rather than combining inconsistent snapshots.',
+            'In v0.2.0, the CLI writes a CycloneDX 1.5 system-package SBOM on Arch, Debian, Ubuntu, and Fedora when inventory and advisory data are available; Homebrew is unsupported. The SBOM contains installed package identities and matched findings, not application dependency graphs. An inventory or advisory failure stops default generation. If the installed inventory changes during collection, generation also fails rather than combining inconsistent snapshots.',
           ],
         },
         {
@@ -173,7 +170,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'info',
-          text: 'Use omg audit sbom --inventory-only -o inventory.json when you need package inventory without advisory matching. v0.2.1 labels that omission in the SBOM; the result cannot be read as a clean vulnerability scan. Inventory failures still stop generation. The default command requires advisory matching.',
+          text: 'Use omg audit sbom --inventory-only -o inventory.json when you need package inventory without advisory matching. v0.2.0 labels that omission in the SBOM; the result cannot be read as a clean vulnerability scan. Inventory failures still stop generation. The default command requires advisory matching.',
         },
       ],
     },
@@ -193,7 +190,7 @@ export const securityTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'The installed-package license report and automatic vulnerability fix require the Arch backend. On Debian, Ubuntu, Fedora, and macOS they return an unsupported-backend error. In v0.2.1, --check-policy evaluates the complete installed Arch inventory and exits nonzero on violations, even when --filter narrows the displayed report. A successful check only establishes that the configured local license restrictions were satisfied. omg audit fix upgrades affected Arch packages when updates are available; review the dry run first.',
+            'The installed-package license report and automatic vulnerability fix require the Arch backend. On Debian, Ubuntu, Fedora, and macOS they return an unsupported-backend error. In v0.2.0, --check-policy evaluates the complete installed Arch inventory and exits nonzero on violations, even when --filter narrows the displayed report. A successful check only establishes that the configured local license restrictions were satisfied. omg audit fix upgrades affected Arch packages when updates are available; review the dry run first.',
           ],
         },
         {

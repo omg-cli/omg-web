@@ -8,7 +8,7 @@ export const targets = [
   {
     name: 'omg-saas-staging',
     config: 'workers/api/wrangler.staging.jsonc',
-    origin: 'https://staging-api.getomg.xyz',
+    origin: 'https://staging-api.getomg.dev',
     secrets: ['JWT_SECRET', 'JWT_PRIVATE_KEY', 'ADMIN_API_SECRET', 'SVELTE_BFF_SECRET'],
     rates: {
       ADMIN_RATE_LIMITER: '3001',
@@ -21,7 +21,7 @@ export const targets = [
   {
     name: 'omgsveltesite-website-shadow-bfrqe2m2mfps2gu6',
     config: 'site/wrangler.staging.jsonc',
-    origin: 'https://staging.getomg.xyz',
+    origin: 'https://staging.getomg.dev',
     secrets: ['BETTER_AUTH_SECRET', 'SVELTE_BFF_SECRET', 'OAUTH_PROXY_SECRET'],
     rates: { AUTH_RATE_LIMITER: '4001', ADMIN_LIVE_RATE_LIMITER: '4002' },
     services: [{ name: 'LICENSING_API', service: 'omg-saas-staging' }],

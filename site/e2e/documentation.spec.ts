@@ -27,7 +27,7 @@ test('every manifest page has matching readable HTML, Markdown and section ancho
   const response = await request.get('/docs/manifest.json');
   expect(response.status()).toBe(200);
   const manifest = decodeManifest(await response.json());
-  expect(manifest.releaseBaseline).toBe('v0.1.224');
+  expect(manifest.releaseBaseline).toBe('v0.2.0');
   expect(manifest.pages).toHaveLength(43);
   const index = await (await request.get('/llms.txt')).text();
   const full = await (await request.get('/llms-full.txt')).text();
@@ -185,7 +185,7 @@ test('copy controls use the visible code and full canonical Markdown, with a rec
     'Page copied as Markdown.'
   );
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    'Release baseline: v0.1.224'
+    'Release baseline: v0.2.0'
   );
   await page.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', {
