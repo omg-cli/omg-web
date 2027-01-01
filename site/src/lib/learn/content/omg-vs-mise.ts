@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Pick between OMG and mise in plain English: stay with mise for full machine bootstrapping and native Windows, or add OMG when inspecting and securing OS packages is part of your routine.',
+      focus: [
+        'Which tool fits your priority: daily OS package operations vs full machine bootstrap',
+        'Why you can evaluate OMG alongside an existing mise setup without changing project files',
+        'Platform fit: OMG on Linux/WSL and Apple Silicon macOS vs mise native Windows support',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Compare practical daily workflows: investigating installed OS packages, previewing dry-run plans, checking history and advisories, and reading existing mise.toml files.',
+      focus: [
+        'End-to-end package inspection with omg search, info, why, --dry-run, history, and audit scan',
+        'Trying OMG on one real package problem without removing mise from your repositories',
+        'CycloneDX system-package inventory vs mise plugins, lockfiles, and deeper task features',
+      ],
+    },
+    expert: {
+      summary:
+        'Examine the Arch AUR security boundary: OMG runs its own unprivileged Bubblewrap sandbox, archive inspection, and attended security gates rather than delegating to yay or paru.',
+      focus: [
+        'OMG built-in AUR review, offline Bubblewrap build isolation, and byte-for-byte rebuild checks',
+        'Attended confirmation gates for privileged archive content that --yes cannot bypass',
+        'Trust-boundary differences versus mise delegating AUR installs to external helpers',
+      ],
+    },
+  },
   sections: [
     {
       id: 'case',
       heading: 'If mise already works for you, why try OMG?',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -19,6 +49,7 @@ export const content: LearningContent = {
     {
       id: 'package-work',
       heading: 'Follow a package beyond installation',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -50,6 +81,7 @@ export const content: LearningContent = {
     {
       id: 'aur',
       heading: 'On Arch, the AUR path is materially different',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -72,6 +104,7 @@ export const content: LearningContent = {
     {
       id: 'comparison',
       heading: 'Pick the strength your setup needs',
+      level: 'beginner',
       blocks: [
         {
           kind: 'table',
@@ -105,6 +138,7 @@ export const content: LearningContent = {
     {
       id: 'try',
       heading: 'Give OMG one real package problem',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',

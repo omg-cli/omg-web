@@ -31,7 +31,7 @@ test('protection tab (/protection) explains install-time enforcement, audit comm
   assert.ok(html.includes('How OMG protects installs'));
   assert.ok(html.includes('Install-time enforcement flow'));
   assert.ok(html.includes('13 managed runtimes covered'));
-  assert.ok(html.includes('v0.1.232'));
+  assert.ok(html.includes('v0.2.1'));
 });
 
 test('sources tab (/sources) renders feed health, intake chart, and full source attribution catalog', () => {

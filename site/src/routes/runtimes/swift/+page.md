@@ -16,6 +16,25 @@ implementation:
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
   - src/core/security/pgp.rs
+tracks:
+  beginner:
+    summary: 'Install an official Swift.org toolchain on Ubuntu 22.04 or 24.04, verify swift --version, and pin .swift-version.'
+    focus:
+      - 'Confirm you are on Ubuntu 22.04 or 24.04 (macOS and other Linux distros are not supported by this provider)'
+      - 'Install a stable toolchain with omg use swift latest and check swift --version and swiftc --version'
+      - "Pin your project's toolchain in .swift-version and run swift build and swift test normally"
+  intermediate:
+    summary: 'Pin Swift toolchains across Ubuntu projects, check disk space for large toolchains, and switch or uninstall releases.'
+    focus:
+      - 'Use .swift-version (precedes .tool-versions and mise layers) for automatic usr/bin hook activation'
+      - 'Check available space under omg config get data_dir before downloading multiple Swift toolchains'
+      - 'Switch away from the active toolchain before running omg use swift VERSION --uninstall'
+  expert:
+    summary: 'Audit Sequoia-OpenPGP detached .sig verification, pinned release fingerprints, and host library requirements.'
+    focus:
+      - 'Rely on mandatory Sequoia-OpenPGP .sig verification against pinned Swift release keys (requires the pgp feature)'
+      - 'Note OMG preserves vendor usr/bin layout and runs a swift version smoke check before activation'
+      - 'Inspect /etc/os-release and Swift.org host-library prerequisites separately from archive signature authenticity'
 ---
 
 ## Check the Ubuntu requirement first

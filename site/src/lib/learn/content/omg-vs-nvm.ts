@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Decide between OMG and nvm in plain English: pick OMG if you want Node.js plus other languages and OS packages in one tool, or keep nvm if you only need Node.js and it already works for you.',
+      focus: [
+        'Which one to pick for JavaScript-only vs multi-language development',
+        'Testing OMG safely without removing or modifying your existing ~/.nvm directory',
+        'Automatic .nvmrc version switching without writing custom shell scripts',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Compare practical Node.js workflow differences: version file coverage (.nvmrc, .node-version, .tool-versions, package.json), shell support, and verifying active versions.',
+      focus: [
+        'Capability comparison across Bash, Zsh, Fish, and POSIX shells',
+        'Checking .nvmrc resolution in existing repositories with omg which node',
+        'Managing Node.js alongside Python, Go, Rust, and native OS packages in one CLI',
+      ],
+    },
+    expert: {
+      summary:
+        'Understand the shell integration architecture: OMG’s compiled Rust prompt hook mutating PATH directly versus sourcing nvm’s POSIX shell functions at startup.',
+      focus: [
+        'Compiled binary prompt hook vs shell-sourced functions and manual nvm use invocation',
+        'Zero-shim direct PATH adjustment for installed runtime directories',
+        'Tradeoffs when existing automation depends on nvm internal shell functions',
+      ],
+    },
+  },
   sections: [
     {
       id: 'summary',
       heading: 'Node.js shell integration and multi-language scope',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -19,6 +49,7 @@ export const content: LearningContent = {
     {
       id: 'differences',
       heading: 'Documented differences between OMG and nvm',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -52,6 +83,7 @@ export const content: LearningContent = {
     {
       id: 'choose',
       heading: 'When to choose OMG over nvm',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -70,6 +102,7 @@ export const content: LearningContent = {
     {
       id: 'workflow',
       heading: 'Reusing your existing .nvmrc with OMG',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',

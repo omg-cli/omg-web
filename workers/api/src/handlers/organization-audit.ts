@@ -25,6 +25,7 @@ import {
   resolveOrganizationEntitlement,
 } from '../organization-context';
 import { casesHandled } from '../prelude';
+import { queryAll } from '../store/d1-query';
 
 const PRIVATE_BODY_LIMIT = 8 * 1024;
 const PAGE_SIZE = 25;
@@ -58,24 +59,6 @@ type OrganizationAuditError =
   | OrganizationNotFound
   | OrganizationContextStoreUnavailable
   | OrganizationAuditStoreUnavailable;
-
-type QueryParameter = string | number;
-
-function queryAll(
-  database: D1Database,
-  sql: string,
-  params: ReadonlyArray<QueryParameter>,
-  operation: string
-) {
-  return Effect.tryPromise({
-    try: () =>
-      database
-        .prepare(sql)
-        .bind(...params)
-        .all(),
-    catch: cause => new OrganizationAuditStoreUnavailable(operation, cause),
-  });
-}
 
 function decodeRows<S extends Schema.Schema.AnyNoContext>(
   schema: S,
@@ -156,7 +139,7 @@ function loadOrganizationAudit(
 ORDER BY created_at DESC, id DESC
 LIMIT ? OFFSET ?`,
       [context.billingCustomerId, PAGE_SIZE + 1, offset],
-      'events'
+      cause => new OrganizationAuditStoreUnavailable('events', cause)
     );
     const rows = yield* decodeRows(
       OrganizationAuditRowSchema,

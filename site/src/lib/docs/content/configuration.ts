@@ -7,15 +7,46 @@ import { docsTopicMeta } from '../topics';
 
 export const configurationTopic: DocsTopic = {
   ...docsTopicMeta('configuration'),
+  tracks: {
+    beginner: {
+      summary:
+        'Learn where OMG stores personal settings versus safety rules, what the safe defaults already do, and how to inspect or update options with omg config.',
+      focus: [
+        'Where config.toml, policy.toml, and local data live on Linux, WSL, and macOS',
+        'Safe out-of-the-box defaults with zero required setup',
+        'Inspecting, changing, and validating settings with omg config get, set, and validate',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Tune AUR build caching and concurrency, share project version files across a team, configure environment overrides, and run the optional omgd daemon.',
+      focus: [
+        'Build caching and compiler-cache settings such as cache_builds = true',
+        'Project version files and team-shared environment patterns',
+        'Environment variables, systemd user service setup, and configuration recovery',
+      ],
+    },
+    expert: {
+      summary:
+        'Enforce hardened policy.toml rules and aur.security_profile = "hardened", gate CI with strict omg config validate exit codes, and reason about override precedence.',
+      focus: [
+        'Security grades, policy.toml evaluation order, and backend enforcement boundaries',
+        'Hardened versus standard AUR build isolation profiles',
+        'Precedence rules for unprivileged overrides versus root, and strict CI validation',
+      ],
+    },
+  },
   sections: [
     {
       id: 'locations',
-      heading: 'File locations',
+      heading: 'Where OMG stores config',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
           paragraphs: [
-            'On Linux, OMG follows the XDG base directory specification. macOS uses its Application Support directory. An empty configuration is valid. Every setting has a default, so most machines need no configuration.',
+            'OMG splits your settings into two plain TOML files so everyday preferences stay separate from security rules. Use config.toml for personal preferences such as telemetry and AUR build speed, and policy.toml for package safety rules. Everything else OMG installs or records, such as runtimes, tools, and history, lives in a separate local data folder.',
+            'An empty configuration is completely valid. Every setting has a safe built-in default, so most machines need no manual edits before you start using OMG. On Linux and WSL, OMG follows the XDG base directory specification; on macOS, it uses ~/Library/Application Support/omg.',
           ],
         },
         {
@@ -25,11 +56,11 @@ export const configurationTopic: DocsTopic = {
           rows: [
             [
               '~/.config/omg/config.toml',
-              'General settings such as telemetry and AUR build tuning',
+              'Personal preferences such as telemetry and AUR build tuning',
             ],
             [
               '~/.config/omg/policy.toml',
-              'Package policy enforced against prepared Arch transactions',
+              'Package safety policy enforced against prepared Arch transactions',
             ],
             ['~/.local/share/omg/versions/', 'Installed runtime versions'],
             ['~/.local/share/omg/tools/', 'CLI tools installed with omg tool'],
@@ -47,8 +78,8 @@ export const configurationTopic: DocsTopic = {
               'Your home folder holds the settings you edit and the data OMG keeps. Nothing in the figure is created until you ask for it.',
             nodes: [
               { id: 'home', label: 'Home folder', detail: 'the tilde, ~' },
-              { id: 'config', label: 'config.toml', detail: 'general settings' },
-              { id: 'policy', label: 'policy.toml', detail: 'security policy' },
+              { id: 'config', label: 'config.toml', detail: 'personal preferences' },
+              { id: 'policy', label: 'policy.toml', detail: 'safety rules' },
               { id: 'data', label: 'Local data', detail: 'runtimes and history' },
             ],
             edges: [
@@ -61,19 +92,53 @@ export const configurationTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'info',
-          text: 'For ordinary Linux users, the daemon normally keeps its socket and omg.status prompt snapshot in the session runtime directory, with validated fallbacks when needed. Root uses /var/lib/omg for data and daemon state and /var/cache/omg for caches. It ignores caller-supplied OMG storage, configuration, daemon, and socket overrides; existing user state is not imported automatically.',
+          text: 'The table shows unprivileged Linux and WSL defaults. On macOS, data and configuration default to ~/Library/Application Support/omg. Run omg config path and omg config get data_dir to see the exact paths active on your machine before editing any file.',
+        },
+      ],
+    },
+    {
+      id: 'starter-defaults',
+      heading: 'Safe starter defaults and omg config',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Out of the box, OMG chooses conservative defaults: runtime telemetry is off (telemetry_enabled = false), AUR builds run inside a bubblewrap sandbox with network access disabled, PKGBUILD review is required before building, and built packages are cached locally so rebuilds stay fast.',
+            'You do not need to edit TOML files by hand for common preferences. Use omg config list to inspect active values, omg config get to read one key, omg config set to update a supported key, and omg config validate to verify your files have no syntax or schema errors.',
+          ],
         },
         {
-          kind: 'note',
-          tone: 'info',
-          text: 'The table shows unprivileged Linux and WSL defaults. On macOS, data and configuration default to ~/Library/Application Support/omg. XDG data and config variables apply on Linux. Unprivileged OMG path overrides apply across supported platforms. Use omg config path and omg config get data_dir to inspect the active locations before changing files.',
+          kind: 'commands',
+          title: 'Inspect, update, and validate starter settings',
+          commands: [
+            'omg config path',
+            'omg config list',
+            'omg config get data_dir',
+            'omg config set telemetry.enabled false',
+            'omg config set aur.build_concurrency 4',
+            'omg config validate',
+          ],
+        },
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'The TOML telemetry key is telemetry_enabled, while omg config get and omg config set use telemetry.enabled. In v0.2.1, writable CLI keys are telemetry.enabled, aur.security_profile, aur.build_concurrency, aur.enable_ccache, aur.enable_sccache, aur.secure_makepkg, and aur.makeflags. The data_dir and socket keys are read-only. Edit the file printed by omg config path for any other supported TOML setting.',
+          ],
         },
       ],
     },
     {
       id: 'config-toml',
-      heading: 'General settings in config.toml',
+      heading: 'Cache and build settings in config.toml',
+      level: 'intermediate',
       blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Workstations that build AUR packages frequently benefit from enabling build caching, parallel builds, and compiler caches. Keeping cache_builds = true reuses previously built packages, while enable_ccache and enable_sccache accelerate repeated C, C++, and Rust builds.',
+          ],
+        },
         {
           kind: 'commands',
           title: 'Developer workstation example',
@@ -83,8 +148,9 @@ export const configurationTopic: DocsTopic = {
             '',
             '[aur]',
             'build_concurrency = 8',
-            'enable_ccache = true',
             'cache_builds = true',
+            'enable_ccache = true',
+            'enable_sccache = true',
           ],
         },
         {
@@ -128,81 +194,20 @@ export const configurationTopic: DocsTopic = {
             ['telemetry_enabled', 'false by default; runtime telemetry is strictly opt-in'],
           ],
         },
-        {
-          kind: 'commands',
-          title: 'Read and change settings from the CLI',
-          commands: [
-            'omg config list',
-            'omg config get data_dir',
-            'omg config set aur.build_concurrency 8',
-            'omg config set telemetry.enabled false',
-            'omg config validate',
-          ],
-        },
-        {
-          kind: 'paragraphs',
-          paragraphs: [
-            'The TOML telemetry key is telemetry_enabled, while config get and config set use telemetry.enabled. In v0.2.1, writable CLI keys are telemetry.enabled, aur.security_profile, aur.build_concurrency, aur.enable_ccache, aur.enable_sccache, aur.secure_makepkg, and aur.makeflags. The data_dir and socket keys are read-only. Edit the file printed by omg config path for other supported TOML settings.',
-            'omg config validate checks config.toml and policy.toml and returns a nonzero exit status when configuration errors or issues are found. Unknown current-schema keys and invalid values also fail settings loading in commands that consume them. Configuration files larger than 1 MiB are rejected.',
-          ],
-        },
-      ],
-    },
-    {
-      id: 'policy-toml',
-      heading: 'Security policy in policy.toml',
-      blocks: [
-        {
-          kind: 'table',
-          title: 'Security grades from lowest to highest',
-          columns: ['Grade', 'Meaning'],
-          rows: [
-            ['Risk', 'The configured vulnerability scanner found a known vulnerability'],
-            ['Community', 'AUR or another nonofficial package source'],
-            ['Verified', 'Official repository metadata identifies the package'],
-            [
-              'Locked',
-              'Reserved for provenance evidence that automatic grading does not yet assign',
-            ],
-          ],
-        },
-        {
-          kind: 'steps',
-          steps: [
-            { text: 'Package grading. Every candidate gets a grade from the table above.' },
-            { text: 'Grade check. The grade must meet minimum_grade.' },
-            { text: 'AUR check. AUR packages are rejected when allow_aur is false.' },
-            { text: 'Trust check. Grades below Verified are rejected when require_pgp is true.' },
-            {
-              text: 'License check. Licenses outside allowed_licenses are rejected when the list is set.',
-            },
-            { text: 'Ban check. Packages in banned_packages are always rejected.' },
-          ],
-        },
-        {
-          kind: 'commands',
-          title: 'Corporate style policy',
-          language: 'toml',
-          commands: [
-            'minimum_grade = "Verified"',
-            'allow_aur = false',
-            'require_pgp = true',
-            'allowed_licenses = ["Apache-2.0", "MIT", "BSD-3-Clause"]',
-            'banned_packages = []',
-          ],
-        },
-        {
-          kind: 'paragraphs',
-          paragraphs: [
-            'The default policy uses a minimum_grade of Community. It allows AUR packages and does not require the Verified grade. Tighten minimum_grade, allow_aur, require_pgp, allowed_licenses, and banned_packages when the machine needs stricter controls. Explicit policy is enforced against prepared Arch transactions, including dependencies. Native APT, DNF, and Homebrew mutations refuse explicit policy because a precheck cannot guarantee their final transactions.',
-          ],
-        },
       ],
     },
     {
       id: 'version-files',
-      heading: 'Version files OMG reads',
+      heading: 'Project version files and team-shared configuration',
+      level: 'intermediate',
       blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Keep config.toml personal to each developer machine and share project requirements through version-controlled files in the repository. OMG reads standard language version files automatically when you enter a project directory, so teams do not need a proprietary config format.',
+            'For multi-machine alignment on Arch, Debian, and Ubuntu, commit your runtime version files alongside omg.lock generated by omg env capture. Teammates run omg env check to spot drift without modifying their machines, and can use omg env export with .omg.toml when planning portable environments across targets.',
+          ],
+        },
         {
           kind: 'table',
           title: 'Detected version files',
@@ -238,7 +243,14 @@ export const configurationTopic: DocsTopic = {
     {
       id: 'environment-variables',
       heading: 'Environment variables',
+      level: 'intermediate',
       blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Unprivileged users can override storage, cache, config, telemetry, and logging behavior through environment variables. These overrides are especially useful in CI runners, containers, and isolated test shells.',
+          ],
+        },
         {
           kind: 'table',
           title: 'Variables OMG respects',
@@ -300,6 +312,7 @@ export const configurationTopic: DocsTopic = {
     {
       id: 'daemon-service',
       heading: 'Running the daemon with systemd',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -330,6 +343,7 @@ export const configurationTopic: DocsTopic = {
     {
       id: 'problems',
       heading: 'When configuration misbehaves',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -367,6 +381,130 @@ export const configurationTopic: DocsTopic = {
           kind: 'note',
           tone: 'warning',
           text: 'On macOS, configuration and runtime data share ~/Library/Application Support/omg. Moving that directory resets both. Back it up before making changes.',
+        },
+      ],
+    },
+    {
+      id: 'policy-toml',
+      heading: 'Hardened policy.toml and AUR security profiles',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Use policy.toml to enforce organization-wide package admission rules and combine it with aur.security_profile = "hardened" in config.toml when stricter AUR build isolation is required. The default "standard" profile already enables bubblewrap sandboxing, PKGBUILD review, and secure_makepkg; switching to "hardened" enforces stricter AUR build isolation and verification controls on top of those defaults.',
+            'The default policy uses a minimum_grade of Community, allows AUR packages, and does not require the Verified grade. Tighten minimum_grade, allow_aur, require_pgp, allowed_licenses, and banned_packages for managed or high-assurance machines.',
+          ],
+        },
+        {
+          kind: 'table',
+          title: 'Security grades from lowest to highest',
+          columns: ['Grade', 'Meaning'],
+          rows: [
+            ['Risk', 'The configured vulnerability scanner found a known vulnerability'],
+            ['Community', 'AUR or another nonofficial package source'],
+            ['Verified', 'Official repository metadata identifies the package'],
+            [
+              'Locked',
+              'Reserved for provenance evidence that automatic grading does not yet assign',
+            ],
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            { text: 'Package grading. Every candidate gets a grade from the table above.' },
+            { text: 'Grade check. The grade must meet minimum_grade.' },
+            { text: 'AUR check. AUR packages are rejected when allow_aur is false.' },
+            { text: 'Trust check. Grades below Verified are rejected when require_pgp is true.' },
+            {
+              text: 'License check. Licenses outside allowed_licenses are rejected when the list is set.',
+            },
+            { text: 'Ban check. Packages in banned_packages are always rejected.' },
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Hardened policy.toml example',
+          language: 'toml',
+          commands: [
+            'minimum_grade = "Verified"',
+            'allow_aur = false',
+            'require_pgp = true',
+            'allowed_licenses = ["Apache-2.0", "MIT", "BSD-3-Clause"]',
+            'banned_packages = []',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Enable the hardened AUR profile via CLI',
+          commands: [
+            'omg config set aur.security_profile hardened',
+            'omg config set aur.secure_makepkg true',
+            'omg config validate',
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'warning',
+          text: 'Explicit policy.toml rules are enforced against prepared Arch transactions, including transitive dependencies. Native APT, DNF, and Homebrew mutations refuse explicit policy because a precheck cannot guarantee their final transactions.',
+        },
+      ],
+    },
+    {
+      id: 'precedence-and-ci',
+      heading: 'Override precedence and strict CI validation',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Understanding precedence prevents surprises in automated environments. For unprivileged users, explicit OMG path overrides (OMG_CONFIG_DIR, OMG_DATA_DIR, OMG_CACHE_DIR, OMG_SOCKET_PATH, OMG_DAEMON_DATA_DIR) take priority over XDG environment variables on Linux, which in turn override platform defaults. OMG_CONFIG_DIR must be an absolute path; relative values are ignored with a warning.',
+            'Root follows a strict isolation boundary: it stores data and daemon state in /var/lib/omg and caches in /var/cache/omg, ignores caller-supplied OMG storage, configuration, daemon, and socket overrides, and never imports existing user state automatically.',
+          ],
+        },
+        {
+          kind: 'table',
+          title: 'Configuration precedence and validation rules',
+          columns: ['Layer or rule', 'Behavior'],
+          rows: [
+            [
+              'Unprivileged OMG_* path variables',
+              'Highest path priority across supported platforms; OMG_CONFIG_DIR requires an absolute path',
+            ],
+            [
+              'XDG_* variables (Linux and WSL)',
+              'Applied when OMG_* path overrides are unset; ignored on macOS',
+            ],
+            [
+              'Platform defaults',
+              '~/.config/omg and ~/.local/share/omg on Linux/WSL; ~/Library/Application Support/omg on macOS',
+            ],
+            [
+              'Root process boundary',
+              'Uses /var/lib/omg and /var/cache/omg; ignores caller-supplied OMG_* path and socket overrides',
+            ],
+            [
+              'Telemetry runtime env overrides',
+              'OMG_TELEMETRY=0 or OMG_DISABLE_TELEMETRY=1 disables telemetry regardless of config.toml',
+            ],
+            [
+              'File size and schema limits',
+              'Files larger than 1 MiB, unknown current-schema keys, and invalid values fail validation and command loading',
+            ],
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Fail-fast CI configuration gate',
+          commands: [
+            'OMG_CONFIG_DIR=/etc/omg-ci OMG_NO_UPDATE_CHECK=1 OMG_TELEMETRY=0 omg config validate',
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'omg config validate checks both config.toml and policy.toml and exits with a nonzero status whenever syntax errors, unknown current-schema keys, invalid values, or oversized files are detected. Run it as an early CI gate before any package or runtime installation step.',
         },
       ],
     },

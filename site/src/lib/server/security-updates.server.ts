@@ -100,6 +100,14 @@ interface FeedCacheRuntime {
   readonly ctx: { waitUntil(task: Promise<unknown>): void };
 }
 
+export function securityFeedRuntime(
+  origin: string,
+  caches: { open(name: string): FeedCacheRuntime['cache'] },
+  ctx: FeedCacheRuntime['ctx']
+): FeedCacheRuntime {
+  return { origin, cache: caches.open('omg-security-feed-v1'), ctx };
+}
+
 const decodeCachedFeed = Schema.decodeUnknownSync(
   Schema.Struct({ feed: SecurityFeedSchema, refreshAfter: Schema.Number })
 );

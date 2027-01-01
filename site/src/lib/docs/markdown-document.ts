@@ -7,6 +7,17 @@ const Source = Schema.Struct({
   reviewedAt: Schema.String,
 });
 
+const TrackBrief = Schema.Struct({
+  summary: Schema.String,
+  focus: Schema.Array(Schema.String),
+});
+
+const Tracks = Schema.Struct({
+  beginner: TrackBrief,
+  intermediate: TrackBrief,
+  expert: TrackBrief,
+});
+
 const Metadata = Schema.Struct({
   title: Schema.String,
   description: Schema.String,
@@ -16,6 +27,7 @@ const Metadata = Schema.Struct({
   release: Schema.String,
   source: Source,
   implementation: Schema.Array(Schema.String),
+  tracks: Schema.optional(Tracks),
 });
 
 export type MarkdownDocumentMetadata = typeof Metadata.Type;

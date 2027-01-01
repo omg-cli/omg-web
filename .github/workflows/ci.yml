@@ -43,6 +43,8 @@ jobs:
       - run: npm ci --audit=false --prefix workers/api
       # The deploy dry-run inside check builds the site after cheap deterministic gates.
       - run: npm run check
+      - name: Check built website responses
+        run: node --test tools/website/built-response.test.mjs
 
   postgres-integration:
     runs-on: ubuntu-24.04

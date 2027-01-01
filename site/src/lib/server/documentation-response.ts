@@ -72,8 +72,11 @@ export async function documentationResponse(
       headers,
     });
   }
+  headers.set('Content-Signal', 'search=yes, ai-input=yes, ai-train=yes');
   const indexLink = '</llms.txt>; rel="describedby"; type="text/plain"';
   if (!headers.get('Link')?.includes(indexLink)) headers.append('Link', indexLink);
+  const apiCatalogLink = '</.well-known/api-catalog>; rel="api-catalog"';
+  if (!headers.get('Link')?.includes(apiCatalogLink)) headers.append('Link', apiCatalogLink);
   if (raw || alias || negotiated) {
     const canonical = section === null ? path : `${path}#${encodeURIComponent(section)}`;
     const canonicalLink = `<${canonical}>; rel="canonical"`;

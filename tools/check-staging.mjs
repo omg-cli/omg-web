@@ -15,12 +15,26 @@ for (const worker of [site, api, productionSite, productionApi]) {
   assert.equal(worker.observability.redact_query_string, true);
 }
 for (const worker of [productionSite, productionApi]) {
+  const { logs, traces } = worker.observability;
+  assert.equal(worker.observability.enabled, true);
+  assert.equal(logs.enabled, true);
+  assert.equal(logs.invocation_logs, true);
+  assert.equal(logs.persist, true);
+  assert.equal(logs.head_sampling_rate, 1);
+  assert.equal(traces.enabled, true);
+  assert.equal(traces.persist, true);
+  assert.equal(traces.head_sampling_rate, 0.01);
   assert.equal(
     worker.observability.issues?.enabled,
     true,
     'production issue automations require detection enabled on the Worker'
   );
 }
+const analyticsLimit = productionApi.ratelimits.find(
+  binding => binding.name === 'API_RATE_LIMITER'
+);
+assert.equal(analyticsLimit?.simple.limit, 100);
+assert.equal(analyticsLimit.simple.period, 60);
 const databaseId = '0f059202-7042-4588-a89f-ce0ae3f6deba';
 const productionDatabaseIds = new Set(
   [...productionSite.d1_databases, ...productionApi.d1_databases].map(
@@ -34,8 +48,8 @@ const productionNamespaces = new Set(
 );
 
 for (const [staging, production, hostname] of [
-  [site, productionSite, 'staging.getomg.xyz'],
-  [api, productionApi, 'staging-api.getomg.xyz'],
+  [site, productionSite, 'staging.getomg.dev'],
+  [api, productionApi, 'staging-api.getomg.dev'],
 ]) {
   assert.notEqual(staging.name, production.name, 'staging must not overwrite a production Worker');
   assert.equal(staging.vars.DEPLOYMENT_STAGE, 'staging');

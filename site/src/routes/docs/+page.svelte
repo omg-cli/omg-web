@@ -8,6 +8,8 @@
   import Icon from '../../lib/components/Icon.svelte';
   import DocsCode from '../../lib/components/docs/DocsCode.svelte';
   import { DOCS_TOPICS, docsTopicHref } from '../../lib/docs/topics';
+  import { DOCS_AUDIENCES } from '../../lib/docs/audience';
+  import type { DocsAudience } from '../../lib/docs/topic';
   import { release, repository } from '../../lib/docs/source-review.json';
 
   const canonicalUrl = `${SITE_ORIGIN}/docs/`;
@@ -39,6 +41,27 @@
       },
     ],
   });
+
+  const trackLinks = {
+    beginner: [
+      ['Installation', '/docs/installation/?level=beginner'],
+      ['CLI reference', '/docs/cli/?level=beginner'],
+      ['Runtimes', '/docs/runtimes/?level=beginner'],
+      ['Workflows', '/docs/workflows/?level=beginner'],
+    ],
+    intermediate: [
+      ['Workflows', '/docs/workflows/?level=intermediate'],
+      ['Configuration', '/docs/configuration/?level=intermediate'],
+      ['Security', '/docs/security/?level=intermediate'],
+      ['CLI reference', '/docs/cli/?level=intermediate'],
+    ],
+    expert: [
+      ['Security', '/docs/security/?level=expert'],
+      ['Architecture', '/docs/architecture/?level=expert'],
+      ['Configuration', '/docs/configuration/?level=expert'],
+      ['Troubleshooting', '/docs/troubleshooting/?level=expert'],
+    ],
+  } satisfies Record<DocsAudience, readonly (readonly [string, string])[]>;
 
   const tasks = [
     [
@@ -75,6 +98,30 @@
       <a href="#agents">Use docs with an agent <Icon name="down" size={14} /></a>
     </nav>
   </header>
+
+  <section id="tracks" class="tracks-section" aria-labelledby="tracks-heading">
+    <h2 id="tracks-heading">Choose your learning track</h2>
+    <p class="tracks-intro">
+      Pick a starting track to filter handbook sections and surface an orientation brief on each
+      topic page.
+    </p>
+    <div class="tracks-grid">
+      {#each DOCS_AUDIENCES as audience (audience.id)}
+        <article class="track-card" data-level={audience.id}>
+          <p class="track-eyebrow">{audience.label}</p>
+          <h3>{audience.tagline}</h3>
+          <p class="track-description">{audience.description}</p>
+          <ul class="track-links">
+            {#each trackLinks[audience.id] as [label, href] (href)}
+              <li>
+                <a {href}><span>{label}</span><Icon name="right" size={14} /></a>
+              </li>
+            {/each}
+          </ul>
+        </article>
+      {/each}
+    </div>
+  </section>
 
   <div class="first-run">
     <section id="install">
@@ -265,6 +312,98 @@
   }
   section :global(.docs-code) {
     margin-block: 0.875rem 0;
+  }
+  .tracks-intro {
+    margin-top: 0.55rem;
+  }
+  .tracks-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+    margin-top: 1.25rem;
+  }
+  @media (min-width: 56rem) {
+    .tracks-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 1.15rem;
+    }
+  }
+  .track-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 1.25rem;
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-card, 10px);
+    background: var(--panel, var(--paper-raised));
+  }
+  .track-eyebrow {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.06em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+  .track-card[data-level='beginner'] .track-eyebrow {
+    color: var(--ok);
+  }
+  .track-card[data-level='intermediate'] .track-eyebrow {
+    color: var(--signal);
+  }
+  .track-card[data-level='expert'] .track-eyebrow {
+    color: var(--warning);
+  }
+  .track-card h3 {
+    margin: 0.45rem 0 0;
+    font-family: var(--font-display);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+  .track-description {
+    margin: 0.55rem 0 1rem;
+    color: var(--ink-muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
+  .track-links {
+    list-style: none;
+    margin: auto 0 0;
+    padding: 0.75rem 0 0;
+    border-top: 1px solid var(--rule);
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .track-links a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding-block: 0.4rem;
+    min-height: 2.25rem;
+    font-size: 0.84rem;
+    font-weight: 550;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .track-links a :global(svg) {
+    color: var(--ink-muted);
+    flex-shrink: 0;
+  }
+  .track-links a:hover {
+    color: var(--signal);
+  }
+  .track-links a:hover span {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  .track-links a:hover :global(svg) {
+    color: var(--signal);
   }
   :global(.docs-reader) section :global(.docs-code pre) {
     white-space: pre-wrap;

@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install prebuilt Erlang/OTP without compiling from source, check erl is ready, and pin your project version in .tool-versions.'
+    focus:
+      - 'Install a ready-to-run OTP build with omg list erlang --available and omg use erlang latest'
+      - 'Verify installation with omg which erlang and which -a erl'
+      - "Pin your project's Erlang version in .tool-versions (OMG has no separate .erlang-version file)"
+  intermediate:
+    summary: 'Manage multiple OTP releases across BEAM projects, compare OTP release IDs, and uninstall older builds cleanly.'
+    focus:
+      - 'Add an exact erlang line to .tool-versions while preserving other entries like Elixir or Node'
+      - 'Use omg which erlang alongside erl -noshell to compare full managed versions with otp_release'
+      - 'Switch to another installed OTP release before running omg use erlang VERSION --uninstall'
+  expert:
+    summary: 'Audit Hex bob / erlef publisher checksums, Linux Install -minimal execution, and Ubuntu glibc compatibility fallbacks.'
+    focus:
+      - 'Rely on mandatory archive SHA-256 verification (source-commit hashes are rejected) and post-install erl smoke checks'
+      - "Note Linux runs OTP's bundled Install -minimal in the final version directory to record absolute paths"
+      - 'Use OMG_ERLANG_UBUNTU_RELEASE only to select a real compatible Ubuntu build series when investigating glibc failures'
 ---
 
 ## Choose an Erlang/OTP prebuilt

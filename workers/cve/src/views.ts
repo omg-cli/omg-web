@@ -32,8 +32,8 @@ const siteSecurityDocs = `${SITE_ORIGIN}/docs/security/`;
 const siteSecurityUpdates = `${SITE_ORIGIN}/security/`;
 const kevCatalog = 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog';
 const githubAdvisories = 'https://github.com/advisories';
-const release = `${project}/releases/tag/v0.1.232`;
-const releaseSbom = `${project}/releases/download/v0.1.232/omg-v0.1.232.cdx.json`;
+const release = `${project}/releases/tag/v0.2.1`;
+const releaseSbom = `${project}/releases/download/v0.2.1/omg-v0.2.1.cdx.json`;
 const number = new Intl.NumberFormat('en-US');
 const date = new Intl.DateTimeFormat('en-GB', {
   day: 'numeric',
@@ -554,7 +554,7 @@ function installCoverageSection() {
 <div class="coverage-grid audit-row">
 <article><h3><code>omg audit scan</code></h3><p>Matches installed versions against native distro trackers and OSV with backport version ordering. Reports coverage gaps explicitly.</p><a class="text-link" href="${projectSecurity}#vulnerability-scanning">Audit behavior ↗</a></article>
 <article><h3><code>omg audit sbom</code></h3><p>Exports a CycloneDX inventory with vulnerability matches on supported systems.</p><a class="text-link" href="${projectSecurity}#sbom-generation">SBOM format ↗</a></article>
-<article><h3>OMG release verification</h3><p>Checksums, source dependency SBOM, and signed build provenance for v0.1.232.</p><a class="text-link" href="${release}">Release artifacts ↗</a> <a class="text-link" href="${releaseSbom}">CycloneDX SBOM ↗</a></article>
+<article><h3>OMG release verification</h3><p>Checksums, source dependency SBOM, and signed build provenance for v0.2.1.</p><a class="text-link" href="${release}">Release artifacts ↗</a> <a class="text-link" href="${releaseSbom}">CycloneDX SBOM ↗</a></article>
 </div>
 </section>`;
 }

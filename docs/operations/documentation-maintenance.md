@@ -5,19 +5,7 @@ The public handbook targets **OMG v0.1.224**, release commit
 was performed on 2026-11-11. These are separate dates: deployment or a successful
 integrity check does not constitute another source review.
 
-The review record is `site/src/lib/docs/source-review.json`. Schema version 2
-maps the eight handbook topics and eighteen authored native Markdown guides to their primary
-upstream Markdown and relevant implementation files. Shared inputs have one
-source record, with a Git blob ID and SHA-256 of the bytes at the release commit.
-`site/src/lib/docs/topics.ts` owns the displayed source commit, review date and primary Markdown paths; the checker requires those
-fields to agree with the record. Each `guides` entry records its public `href`,
-local frontmatter `metadataPath`, primary `documentationPath` and
-`implementationPaths`. The checker discovers authored `+page.md` files under
-`site/src/routes/docs/*/` and `site/src/routes/runtimes/*/`, parses their YAML using
-the same metadata validator as the site, and requires exact inventory, release,
-source pin, review date and implementation-list agreement with the manifest.
-Adding, deleting or changing the provenance of a guide requires updating this
-record after review; otherwise the offline check fails.
+The source review record is `site/src/lib/docs/source-review.json`.
 
 The scope is **source review, with platform execution not run**. The record names
 inputs to review; it does not certify every line of every file, runtime download,
@@ -35,19 +23,7 @@ npm run check:docs --prefix site
 npm run test:docs-tools --prefix site
 ```
 
-`check:docs` runs the existing handbook inventory check and the offline source
-review check. `check:docs:source` runs only the latter. The normal site `npm test`
-command runs the thirteen Node fixture tests before Vitest, so the root
-`npm run test:site` and ordinary CI test path also include them. An upstream
-clone is never required by these default checks.
-
-The default check is entirely offline. It validates the record's schema, real
-calendar dates, release/review chronology, unique topic and file paths, required
-hashes, complete evidence references, agreement with the topic registry and
-authored-guide frontmatter inventory. Native guide titles, descriptions and
-other required metadata also pass the site metadata validator.
-It does not contact GitHub, read a CLI checkout, compare current upstream code or
-prove that stored hashes match source bytes. A green result means the record is
+The default check runs offline. A green result means the record is
 internally consistent; it does not mean upstream has not changed.
 
 The existing `site/tools/check-docs-freshness.mjs` checks a different contract:
@@ -63,32 +39,13 @@ node site/tools/check-upstream-review.mjs --clone /path/to/omg
 node site/tools/check-upstream-review.mjs --clone /path/to/omg --revision v0.1.224
 ```
 
-The clone must contain the pinned commit and release tag. The checker verifies
-that the tag resolves to the recorded commit, then reads each file with
-`git show <commit>:<path>`, checks that it is a blob, and compares both hashes.
-The second command also confirms no recorded source files differ at that release.
-No clone is inferred from a sibling directory. These commands never fetch,
-checkout, reset, stage, commit or read dirty working-file contents.
-
 For an intentional drift review, select the comparison revision explicitly:
 
 ```sh
 node site/tools/check-upstream-review.mjs --clone /path/to/omg --revision origin/main
 ```
 
-Changed recorded Markdown **or implementation** paths produce a nonzero exit and
-list the affected topics and public guide hrefs. An implementation change
-requires review even if its Markdown did not change. Unchanged recorded inputs produce a zero exit; unrecorded
-files and newly introduced dependencies still need human assessment. A moved or
-missing tag, missing blob or mismatched stored hash is an integrity failure to
-investigate, not permission to refresh the record automatically.
-
-The fixture tests cover missing hashes, duplicate paths, registry/date mismatch,
-released blobs in a dirty checkout, changed implementation with unchanged docs,
-missing release tags and the explicit-clone requirement. Guide fixtures also
-cover added/missing pages, malformed YAML, missing implementation metadata,
-release/implementation mismatches and guide-only implementation drift with no
-Markdown changes.
+Review changed implementation files even when their Markdown is unchanged. Assess unrecorded inputs and new dependencies separately. Investigate tag or hash mismatches before updating the record. See the [source-review fixtures](../../site/tools/check-upstream-review.node-test.mjs).
 
 ## Release, main and local changes
 
@@ -173,7 +130,7 @@ required for the offline review workflow.
 
 ## Verify a published correction
 
-Check representation selection on the same canonical URL in sequence. Request HTML, then Markdown, then HTML again. The negotiated response varies on `Accept`. Clients with fixed headers can fetch the corresponding `.md` URL. Search JSON returns a `markdownHref` for each result. Fetch it directly and compare its canonical heading with the HTML result. An unknown section ID must return 404.
+Check the published URL and section that changed. The [browser probes](../../site/e2e/discovery.spec.ts) exercise the local representation contract.
 
 ```sh
 curl -fsS -H 'Accept: text/html' https://getomg.dev/docs/environments/

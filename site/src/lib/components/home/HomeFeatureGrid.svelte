@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { SECURITY_ORIGIN } from '../../../../../shared/public-site';
+  import { SECURITY_ORIGIN, SITE_HOSTNAME } from '../../../../../shared/public-site';
   import Icon from '../Icon.svelte';
 
   const backends = [
@@ -45,8 +45,8 @@
         <h3>Use your project’s version files</h3>
         <p>
           OMG reads <code>.nvmrc</code>, <code>.node-version</code>, <code>.python-version</code>,
-          and <code>.tool-versions</code> with direct PATH activation and zero shims. Keep using npm
-          or pnpm for JavaScript dependencies.
+          and <code>.tool-versions</code> with direct PATH activation and zero shims. Keep using npm or
+          pnpm for JavaScript dependencies.
         </p>
         <a href="/runtimes/">Browse runtime guides <Icon name="right" size={15} /></a>
       </article>
@@ -55,8 +55,9 @@
         <span class="card-kicker">Environment lockfiles</span>
         <h3>Capture and verify machine drift</h3>
         <p>
-          On Arch, Debian, and Ubuntu, <code>omg.lock</code> records selected runtimes and explicitly
-          installed packages. Run <code>omg env check</code> to verify another machine for drift.
+          On Arch, Debian, and Ubuntu, <code>omg.lock</code> records selected runtimes and
+          explicitly installed packages. Run <code>omg env check</code> to verify another machine for
+          drift.
         </p>
         <a href="/docs/environments/">Environment guide <Icon name="right" size={15} /></a>
       </article>
@@ -71,7 +72,7 @@
         <div class="card-links">
           <a href="/docs/security/">CLI security docs <Icon name="right" size={15} /></a>
           <a href={SECURITY_ORIGIN} rel="noopener noreferrer">
-            security.getomg.dev <span aria-hidden="true">↗</span><span class="sr-only">
+            security.{SITE_HOSTNAME} <span aria-hidden="true">↗</span><span class="sr-only">
               (external site)</span
             >
           </a>

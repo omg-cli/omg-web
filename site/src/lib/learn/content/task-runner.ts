@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Use one simple command — omg run <task> — to build, test, or start almost any project without memorizing npm, cargo, poetry, or make syntax.',
+      focus: [
+        'Running common tasks with omg run build, omg run test, and omg run dev',
+        'Letting OMG detect the project runner automatically instead of guessing commands',
+        'Passing extra flags safely with -- when you need a custom port or option',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Forward arguments cleanly to underlying compilers and test frameworks, and work fluidly across polyglot repositories with npm, Cargo, Python, Go Task, and Make.',
+      focus: [
+        'Forwarding tool-specific flags after -- without shell quoting surprises',
+        'Choosing an explicit runner with --using <ecosystem> when a repo has multiple tools',
+        'Understanding mutually exclusive flags (--watch, --parallel, --using, --all)',
+      ],
+    },
+    expert: {
+      summary:
+        'Control deterministic monorepo resolution via OMG’s compiled priority hierarchy, .omg.toml [scripts] tie-breakers, CI non-interactive behavior, and native mise.toml task execution.',
+      focus: [
+        'Compiled ecosystem priority order (Rust 100 down to Make 40) and non-interactive tie failures',
+        'Disambiguating multi-ecosystem tasks with .omg.toml [scripts] or --using',
+        'Running supported mise.toml [tasks.*] natively in Rust and auditing shell-executed scripts',
+      ],
+    },
+  },
   sections: [
     {
       id: 'overview',
       heading: 'Run project tasks through one command',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -27,8 +57,31 @@ export const content: LearningContent = {
       ],
     },
     {
+      id: 'argument-forwarding',
+      heading: 'Argument forwarding and environment passthrough',
+      level: 'intermediate',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'OMG passes arguments directly to the underlying tool using the standard `--` separator. All flags following `--` are forwarded untouched to the underlying compiler, test framework, or script.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Forwarding arguments to underlying tasks',
+          commands: [
+            'omg run test -- --nocapture',
+            'omg run build -- --release',
+            'omg run lint -- --fix',
+          ],
+        },
+      ],
+    },
+    {
       id: 'priority-hierarchy',
       heading: 'Ecosystem detection priority',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -80,29 +133,9 @@ export const content: LearningContent = {
       ],
     },
     {
-      id: 'argument-forwarding',
-      heading: 'Argument forwarding and environment passthrough',
-      blocks: [
-        {
-          kind: 'paragraphs',
-          paragraphs: [
-            'OMG passes arguments directly to the underlying tool using the standard `--` separator. All flags following `--` are forwarded untouched to the underlying compiler, test framework, or script.',
-          ],
-        },
-        {
-          kind: 'commands',
-          title: 'Forwarding arguments to underlying tasks',
-          commands: [
-            'omg run test -- --nocapture',
-            'omg run build -- --release',
-            'omg run lint -- --fix',
-          ],
-        },
-      ],
-    },
-    {
       id: 'mise-parity',
       heading: 'Native execution of mise.toml tasks',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',

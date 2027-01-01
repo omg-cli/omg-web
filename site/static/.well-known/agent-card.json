@@ -1,0 +1,68 @@
+{
+  "name": "OMG Package Manager Documentation & Security Portal",
+  "description": "Machine-readable documentation, CLI reference, installation guidance, and security advisory portal for OMG Package Manager (v0.2.1).",
+  "url": "https://getomg.dev",
+  "version": "0.2.1",
+  "provider": {
+    "organization": "OMG Package Manager",
+    "url": "https://getomg.dev"
+  },
+  "documentationUrl": "https://getomg.dev/docs/",
+  "defaultInputModes": ["text/plain", "application/json"],
+  "defaultOutputModes": ["text/markdown", "text/plain", "application/json"],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "skills": [
+    {
+      "id": "search-docs",
+      "name": "Search Documentation",
+      "description": "Search OMG handbook topics, operational guides, runtime guides, and comparisons via the JSON search index or MCP server.",
+      "tags": ["docs", "search", "cli", "runtimes"],
+      "examples": [
+        "Search OMG documentation for environment lockfiles and drift checks",
+        "Find CLI flags for omg audit scan and omg install"
+      ]
+    },
+    {
+      "id": "read-docs-markdown",
+      "name": "Read Documentation Markdown",
+      "description": "Fetch canonical Markdown representations of OMG documentation pages using Accept: text/markdown, .md URLs, /llms.txt, or /llms-full.txt.",
+      "tags": ["docs", "markdown", "llms-txt"],
+      "examples": [
+        "Read the OMG installation guide in Markdown",
+        "Fetch /llms.txt to inspect all published documentation entry points"
+      ]
+    },
+    {
+      "id": "install-omg",
+      "name": "Install OMG",
+      "description": "Provide verified installation instructions for OMG on supported x86_64 Linux (Arch, Debian, Ubuntu, Fedora), Linux in WSL2, and Apple Silicon macOS.",
+      "tags": ["install", "linux", "macos", "wsl2", "sigstore"],
+      "examples": [
+        "Install OMG v0.2.1 on Ubuntu x86_64 with checksum and Sigstore verification",
+        "Check whether native Windows is supported"
+      ]
+    },
+    {
+      "id": "security-advisories",
+      "name": "Security Advisories",
+      "description": "Inspect OMG security posture, package admission policies, and live security advisory feeds.",
+      "tags": ["security", "advisories", "cve", "sbom", "slsa"],
+      "examples": [
+        "Read the OMG security advisory feed at /security/feed.json",
+        "Review OMG security and compliance documentation at security.getomg.dev"
+      ]
+    }
+  ],
+  "links": {
+    "mcp": "https://getomg.dev/mcp",
+    "llmsTxt": "https://getomg.dev/llms.txt",
+    "apiCatalog": "https://getomg.dev/.well-known/api-catalog",
+    "mcpServerCard": "https://getomg.dev/.well-known/mcp/server-card.json",
+    "agentSkills": "https://getomg.dev/.well-known/agent-skills/index.json",
+    "securityPortal": "https://security.getomg.dev/"
+  }
+}

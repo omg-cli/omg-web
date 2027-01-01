@@ -1,18 +1,23 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import Icon from '../Icon.svelte';
   import { InstallationView } from '../../installation.svelte';
+  import { LatestReleaseView } from '../../latest-release.svelte';
   import { trackInstallCommandCopied } from '../../site-analytics.svelte';
   import HomeTerminal from './HomeTerminal.svelte';
 
   const quickInstall = new InstallationView(trackInstallCommandCopied);
+  const latestRelease = new LatestReleaseView();
+  onMount(() => latestRelease.load());
   onDestroy(() => quickInstall.dispose());
 </script>
 
 <div class="hero-stage">
   <section class="hero home-shell" aria-labelledby="hero-title">
     <div class="intro">
-      <p class="eyebrow">Native package backends · 13+ runtimes · Linux &amp; macOS</p>
+      <p class="eyebrow">
+        {#if latestRelease.version}{latestRelease.version} &middot; {/if}Native package backends &middot; 13+ runtimes &middot; Linux &amp; macOS
+      </p>
       <h1 id="hero-title">
         <span class="tools"
           ><code>pacman</code> · <code>apt</code> · <code>dnf</code> · <code>brew</code> ·
@@ -47,7 +52,7 @@
         <a class="btn-secondary" href="/docs/">Read the docs <Icon name="right" size={16} /></a>
       </nav>
     </div>
-    <HomeTerminal />
+    <HomeTerminal latestVersion={latestRelease.version} />
   </section>
 </div>
 

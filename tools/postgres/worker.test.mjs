@@ -69,8 +69,32 @@ before(async () => {
   });
   for (const file of ['001_docs_utm_nullable_index.sql', '002_docs_utm_nullable_cutover.sql']) {
     const migration = await readFile(new URL(`migrations/${file}`, import.meta.url), 'utf8');
+    if (file === '002_docs_utm_nullable_cutover.sql') {
+      const blocked = postgres(connectionString, { max: 1, connect_timeout: 5 });
+      try {
+        await pg.begin(async lock => {
+          await lock`LOCK TABLE docs_analytics_utm_daily IN ACCESS SHARE MODE`;
+          await assert.rejects(blocked.unsafe(migration).simple(), { code: '55P03' });
+          await blocked.unsafe('ROLLBACK').simple();
+          const [original] = await lock`SELECT count(*)::int AS count FROM pg_constraint
+            WHERE conrelid = 'docs_analytics_utm_daily'::regclass AND contype = 'p'`;
+          assert.equal(original.count, 1);
+        });
+      } finally {
+        await blocked.end();
+      }
+    }
     await pg.unsafe(migration).simple();
   }
+  const dimensions = await pg`SELECT column_name, is_nullable FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'docs_analytics_utm_daily'
+      AND column_name IN ('date','utm_source','utm_medium','utm_campaign')`;
+  assert.deepEqual(Object.fromEntries(dimensions.map(row => [row.column_name, row.is_nullable])), {
+    date: 'NO',
+    utm_source: 'NO',
+    utm_medium: 'YES',
+    utm_campaign: 'YES',
+  });
   await server.listen();
 });
 

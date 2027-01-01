@@ -28,6 +28,7 @@ import {
   resolveOrganizationEntitlement,
 } from '../organization-context';
 import { casesHandled } from '../prelude';
+import { queryAll, queryFirst } from '../store/d1-query';
 
 const PRIVATE_BODY_LIMIT = 8 * 1024;
 const MAX_MEMBER_ROWS = 100;
@@ -96,38 +97,6 @@ type OrganizationUsageError =
   | OrganizationUsageParseError
   | OrganizationUsageStoreUnavailable;
 
-function queryAll(
-  database: D1Database,
-  sql: string,
-  params: ReadonlyArray<string | number>,
-  operation: string
-) {
-  return Effect.tryPromise({
-    try: () =>
-      database
-        .prepare(sql)
-        .bind(...params)
-        .all(),
-    catch: cause => new OrganizationUsageStoreUnavailable(operation, cause),
-  });
-}
-
-function queryFirst(
-  database: D1Database,
-  sql: string,
-  params: ReadonlyArray<string>,
-  operation: string
-) {
-  return Effect.tryPromise({
-    try: () =>
-      database
-        .prepare(sql)
-        .bind(...params)
-        .first(),
-    catch: cause => new OrganizationUsageStoreUnavailable(operation, cause),
-  });
-}
-
 function loadOrganizationUsage(
   request: Request,
   env: Env
@@ -156,20 +125,25 @@ function loadOrganizationUsage(
           env.DB,
           ORGANIZATION_MEMBER_USAGE_QUERY,
           [context.licenseId, context.organizationId],
-          'members'
+          cause => new OrganizationUsageStoreUnavailable('members', cause)
         ),
         queryFirst(
           env.DB,
           ORGANIZATION_UNATTRIBUTED_QUERY,
           [context.organizationId, context.licenseId],
-          'unattributed'
+          cause => new OrganizationUsageStoreUnavailable('unattributed', cause)
         ),
-        queryFirst(env.DB, ORGANIZATION_FLEET_QUERY, [context.licenseId], 'fleet'),
+        queryFirst(
+          env.DB,
+          ORGANIZATION_FLEET_QUERY,
+          [context.licenseId],
+          cause => new OrganizationUsageStoreUnavailable('fleet', cause)
+        ),
         queryAll(
           env.DB,
           ORGANIZATION_VERSION_QUERY,
           [context.licenseId, MAX_VERSION_ROWS + 1],
-          'versions'
+          cause => new OrganizationUsageStoreUnavailable('versions', cause)
         ),
       ],
       { concurrency: 'unbounded' }

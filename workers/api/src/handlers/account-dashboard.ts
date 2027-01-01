@@ -1,9 +1,14 @@
 import * as Schema from 'effect/Schema';
 import { Effect } from 'effect';
-import { D1Number, NullableStringSchema } from '../../../../shared/d1-rows';
+import { D1Number } from '../../../../shared/d1-rows';
+import {
+  type LicensingDashboard,
+  LicensingDashboardSchema,
+} from '../../../../shared/licensing-dashboard';
 import { type Env, errorResponse, respondFromEffect, ACHIEVEMENTS, TIER_FEATURES } from '../api';
 import { isAdminCustomer, requireSession, type SessionUnauthorizedError } from '../admin-auth';
 import { casesHandled } from '../prelude';
+import { queryFirst } from '../store/d1-query';
 import {
   AccountDashboardParseError,
   AchievementUnlockRowSchema,
@@ -37,83 +42,9 @@ const PercentileCohortRowSchema = Schema.Struct({
 });
 
 /** Account dashboard wire schema without raw `license_key` credential material. */
-export const AccountDashboardResponseSchema = Schema.Struct({
-  user: Schema.Struct({
-    id: Schema.String,
-    email: Schema.String,
-    name: NullableStringSchema,
-    avatar_url: NullableStringSchema,
-    created_at: Schema.String,
-  }),
-  license: Schema.Struct({
-    id: Schema.String,
-    tier: Schema.String,
-    status: Schema.String,
-    max_machines: Schema.Number,
-    expires_at: NullableStringSchema,
-    features: Schema.Array(Schema.String),
-  }),
-  machines: Schema.Array(DashboardMachineRowSchema),
-  usage: Schema.Struct({
-    total_commands: Schema.Number,
-    total_packages_installed: Schema.Number,
-    total_packages_searched: Schema.Number,
-    total_runtimes_switched: Schema.Number,
-    total_sbom_generated: Schema.Number,
-    total_vulnerabilities_found: Schema.Number,
-    total_time_saved_ms: Schema.Number,
-    current_streak: Schema.Number,
-    longest_streak: Schema.Number,
-    daily: Schema.Array(
-      Schema.Struct({
-        date: Schema.String,
-        commands_run: Schema.Number,
-        time_saved_ms: Schema.Number,
-      })
-    ),
-    breakdown: Schema.Struct({
-      installed: Schema.Number,
-      searched: Schema.Number,
-      switched: Schema.Number,
-      sbom: Schema.Number,
-      vulns: Schema.Number,
-    }),
-  }),
-  achievements: Schema.Array(
-    Schema.Struct({
-      id: Schema.String,
-      emoji: Schema.String,
-      name: Schema.String,
-      description: Schema.String,
-      unlocked: Schema.Boolean,
-      unlocked_at: NullableStringSchema,
-    })
-  ),
-  subscription: Schema.Union(
-    Schema.Null,
-    Schema.Struct({
-      status: Schema.String,
-      current_period_start: NullableStringSchema,
-      current_period_end: NullableStringSchema,
-      cancel_at_period_end: Schema.Number,
-    })
-  ),
-  invoices: Schema.Array(Schema.Unknown),
-  is_admin: Schema.Boolean,
-  leaderboard: Schema.Array(
-    Schema.Struct({
-      user: Schema.String,
-      time_saved: Schema.Number,
-    })
-  ),
-  global_stats: Schema.Struct({
-    top_package: Schema.NullOr(Schema.String),
-    top_runtime: Schema.NullOr(Schema.String),
-    percentile: Schema.NullOr(Schema.Number),
-  }),
-});
+export const AccountDashboardResponseSchema = LicensingDashboardSchema;
 
-export type AccountDashboardResponse = Schema.Schema.Type<typeof AccountDashboardResponseSchema>;
+type AccountDashboardResponse = LicensingDashboard;
 
 /** The customer has no license row. */
 class LicenseNotFoundError extends Error {
@@ -132,22 +63,6 @@ class DashboardStoreUnavailable extends Error {
   ) {
     super(`Dashboard store unavailable during ${operation}`);
   }
-}
-
-function queryFirst(
-  db: D1Database,
-  sql: string,
-  params: ReadonlyArray<string | number>,
-  operation: string
-) {
-  return Effect.tryPromise({
-    try: () =>
-      db
-        .prepare(sql)
-        .bind(...params)
-        .first(),
-    catch: cause => new DashboardStoreUnavailable(operation, cause),
-  });
 }
 
 function queryDashboardReads(db: D1Database, customerId: string, licenseId: string) {
@@ -310,7 +225,7 @@ function getAccountDashboard(
       `SELECT id, tier, status, max_seats, max_machines, expires_at
        FROM licenses WHERE customer_id = ?`,
       [user.id],
-      'findLicense'
+      cause => new DashboardStoreUnavailable('findLicense', cause)
     );
     if (licenseRow === null) {
       return yield* Effect.fail(new LicenseNotFoundError());
@@ -457,7 +372,7 @@ function getAccountDashboard(
          GROUP BY license_id
        ) AS ranked_licenses`,
       [usageStats.total_commands],
-      'percentileRank'
+      cause => new DashboardStoreUnavailable('percentileRank', cause)
     );
     const cohort =
       cohortRow === null

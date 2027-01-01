@@ -15,6 +15,10 @@
 
 <svelte:head>
   <title>Sign up - OMG Package Manager</title>
+  <meta
+    name="description"
+    content="Create an optional OMG CLI account with GitHub to sync linked workstations, track 30-day CLI stats, and manage team seats."
+  />
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
@@ -62,6 +66,12 @@
     <p class="auth-footnote">
       Signing up with GitHub keeps your account passwordless and ready to link with
       <code>omg login</code>.
+    </p>
+    <p class="auth-footnote">
+      Looking for the free 60 req/min Security API, 14-tool MCP, or GitHub Actions gate?
+      <a href="https://security.getomg.dev/account?mode=signup" rel="noopener noreferrer"
+        >Create an OMG Security account &#8599;</a
+      >
     </p>
   </section>
 </main>
@@ -164,7 +174,9 @@
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
   }
 
   .github-primary-button:hover:not(:disabled) {

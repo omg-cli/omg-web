@@ -1,10 +1,76 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Rust is a systems language designed for speed and memory safety, shipping with the rustc compiler and Cargo package manager. Install the stable toolchain with one command—no rustup setup required.',
+      focus: [
+        'One-command setup with omg use rust stable (includes rustc and cargo)',
+        'Verifying your toolchain with rustc --version and cargo --version',
+        'Pinning a project toolchain in rust-toolchain.toml for automatic switching',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Manage stable, beta, nightly, and exact Rust toolchains per repository with rust-toolchain.toml, keep Cargo.lock in charge of crates, and install precompiled Rust CLI tools without compiling from source.',
+      focus: [
+        'Channel, profile, component, and target pins via rust-toolchain and rust-toolchain.toml',
+        'Keeping Cargo.lock responsible for crate resolution while OMG manages the toolchain',
+        'Installing precompiled Rust CLIs (ripgrep, starship) with omg install or omg tool install',
+      ],
+    },
+    expert: {
+      summary:
+        'Inspect OMG’s native static.rust-lang.org manifest pipeline, SHA-256 verification, serialized .mutation.lock integrity locking, zero-shim PATH activation, and coexisting with existing rustup setups.',
+      focus: [
+        'SHA-256 verification against upstream manifests and staged component publishing',
+        'Serialized .mutation.lock safety and compiler-release matching for incremental components',
+        'Zero-shim PATH precedence over ~/.cargo/bin and reproducible CI toolchain pinning',
+      ],
+    },
+  },
   sections: [
+    {
+      id: 'quick-start',
+      heading: 'Quick start: install Rust in one command',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Rust lets you build fast, memory-safe command-line tools, web services, and systems software. Every Rust toolchain includes both the compiler (rustc) and Cargo (cargo), which creates projects, downloads libraries, and runs tests.',
+            'With OMG, you do not need a separate rustup installer—one command downloads and activates the official stable toolchain in your user directory.',
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            {
+              text: 'Install and activate the official stable Rust toolchain.',
+              command: 'omg use rust stable',
+            },
+            {
+              text: 'Verify that both rustc and cargo are ready.',
+              command: 'rustc --version && cargo --version',
+            },
+            {
+              text: 'See which Rust toolchains are installed and active.',
+              command: 'omg list rust && omg which rust',
+            },
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'If you already have rustup installed, OMG leaves ~/.cargo and ~/.rustup untouched on disk so you can test OMG without disrupting your existing setup.',
+        },
+      ],
+    },
     {
       id: 'start',
       heading: 'Install Rust toolchains without rustup',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -34,6 +100,7 @@ export const content: LearningContent = {
     {
       id: 'project',
       heading: 'Pin toolchains with rust-toolchain.toml',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -56,6 +123,7 @@ export const content: LearningContent = {
     {
       id: 'mutations',
       heading: 'Serialized mutations and integrity locking',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -74,6 +142,7 @@ export const content: LearningContent = {
     {
       id: 'packages',
       heading: 'Precompiled developer tools versus Cargo compilation',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -92,6 +161,7 @@ export const content: LearningContent = {
     {
       id: 'troubleshooting',
       heading: 'When commands resolve to an existing rustup installation',
+      level: 'expert',
       blocks: [
         {
           kind: 'commands',

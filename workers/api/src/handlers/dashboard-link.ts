@@ -6,6 +6,7 @@ import {
 } from '../../../../shared/dashboard-link';
 import { type Env, errorResponse, respondFromEffect } from '../api';
 import { requireSession, SessionUnauthorizedError } from '../admin-auth';
+import { queryFirst } from '../store/d1-query';
 
 /** The CLI pastes only ASCII alphanumeric and "-", at most 128 characters. */
 const LINK_KEY_BYTES = 32;
@@ -23,31 +24,9 @@ class DashboardLinkUnavailable extends Error {
   }
 }
 
-interface LinkDatabase {
-  prepare(sql: string): {
-    bind(...params: unknown[]): { first<T>(): Promise<T | null> };
-  };
-}
-
 function linkKey(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(LINK_KEY_BYTES));
   return [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
-function queryFirst<T>(
-  db: LinkDatabase,
-  sql: string,
-  params: ReadonlyArray<string | number>,
-  operation: string
-): Effect.Effect<T | null, DashboardLinkUnavailable> {
-  return Effect.tryPromise({
-    try: () =>
-      db
-        .prepare(sql)
-        .bind(...params)
-        .first<T>(),
-    catch: cause => new DashboardLinkUnavailable(operation, cause),
-  });
 }
 
 const LicenseRowSchema = Schema.Struct({
@@ -56,14 +35,6 @@ const LicenseRowSchema = Schema.Struct({
   expires_at: Schema.NullOr(Schema.String.pipe(Schema.maxLength(64))),
   machine_count: Schema.Number.pipe(Schema.int(), Schema.nonNegative()),
 });
-
-/** Untrusted D1 row selected for link provisioning. */
-interface LicenseRowInput {
-  readonly license_key: unknown;
-  readonly tier: unknown;
-  readonly expires_at: unknown;
-  readonly machine_count: unknown;
-}
 
 const READ_LICENSE_WITH_MACHINES_SQL = `SELECT l.license_key, l.tier, l.expires_at,
   (SELECT COUNT(*) FROM machines m WHERE m.license_id = l.id AND m.is_active = 1) AS machine_count
@@ -77,15 +48,15 @@ const READ_LICENSE_WITH_MACHINES_SQL = `SELECT l.license_key, l.tier, l.expires_
  * ignored when the customer or key already exists, followed by a re-read.
  */
 function createDashboardLinkCredential(
-  db: LinkDatabase,
+  db: D1Database,
   customerId: string
 ): Effect.Effect<DashboardLinkResponse, DashboardLinkUnavailable> {
   return Effect.gen(function* () {
-    let row = yield* queryFirst<LicenseRowInput>(
+    let row = yield* queryFirst(
       db,
       READ_LICENSE_WITH_MACHINES_SQL,
       [customerId],
-      'readLicense'
+      cause => new DashboardLinkUnavailable('readLicense', cause)
     );
     if (row === null) {
       yield* Effect.tryPromise({
@@ -106,11 +77,11 @@ function createDashboardLinkCredential(
             .first<unknown>(),
         catch: cause => new DashboardLinkUnavailable('provisionLicense', cause),
       });
-      row = yield* queryFirst<LicenseRowInput>(
+      row = yield* queryFirst(
         db,
         READ_LICENSE_WITH_MACHINES_SQL,
         [customerId],
-        'readLicense'
+        cause => new DashboardLinkUnavailable('readLicense', cause)
       );
     }
     if (row === null) {

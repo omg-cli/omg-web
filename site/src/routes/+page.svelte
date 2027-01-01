@@ -1,6 +1,11 @@
 <script lang="ts">
   import SeoHead from '../lib/components/SeoHead.svelte';
-  import { SECURITY_ORIGIN, serializeJsonLd, SITE_ORIGIN } from '../../../shared/public-site';
+  import {
+    SECURITY_ORIGIN,
+    serializeJsonLd,
+    SITE_HOSTNAME,
+    SITE_ORIGIN,
+  } from '../../../shared/public-site';
   import HomeFeatureGrid from '../lib/components/home/HomeFeatureGrid.svelte';
   import HomeHero from '../lib/components/home/HomeHero.svelte';
   import HomeInstallation from '../lib/components/home/HomeInstallation.svelte';
@@ -17,7 +22,7 @@
         logo: `${SITE_ORIGIN}/icons/icon-512.png`,
         description:
           'OMG is a free open-source CLI for system packages and language runtimes on supported x86_64 Linux distributions and Apple Silicon macOS, including Linux inside WSL2.',
-        sameAs: ['https://github.com/omg-cli/omg'],
+        sameAs: ['https://github.com/omg-cli/omg', SECURITY_ORIGIN],
       },
       {
         '@type': 'WebSite',
@@ -25,16 +30,25 @@
         url: canonicalUrl,
         name: 'OMG Package Manager',
         publisher: { '@id': `${SITE_ORIGIN}/#org` },
+        potentialAction: {
+          '@type': 'SearchAction',
+          target: {
+            '@type': 'EntryPoint',
+            urlTemplate: `${SITE_ORIGIN}/docs/search/?q={search_term_string}`,
+          },
+          'query-input': 'required name=search_term_string',
+        },
       },
       {
         '@type': 'SoftwareApplication',
+        '@id': `${SITE_ORIGIN}/#software`,
         name: 'OMG Package Manager',
+        softwareVersion: '0.2.1',
         applicationCategory: 'DeveloperApplication',
         applicationSubCategory: 'DeveloperTools',
-        operatingSystem:
-          'Linux (x86_64), macOS (Apple Silicon), Windows Subsystem for Linux (x86_64)',
+        operatingSystem: 'Linux, macOS, WSL2',
         description:
-          'A package and runtime manager for supported Linux distributions and Apple Silicon macOS.',
+          'A package and runtime manager for supported Linux distributions, Apple Silicon macOS, and WSL2.',
         url: canonicalUrl,
         downloadUrl: `${SITE_ORIGIN}/install.sh`,
         softwareHelp: `${SITE_ORIGIN}/docs/`,
@@ -53,8 +67,58 @@
           'Zero-shim execution with direct PATH shell integration',
           'Automatic version-file detection (.nvmrc, .node-version, .python-version, .tool-versions)',
           'Environment capture and drift checks on Arch, Debian, and Ubuntu',
+          'Install-time CVE and behavioral security admission backed by OMG Security',
         ],
         isAccessibleForFree: true,
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${SITE_ORIGIN}/#faq`,
+        url: canonicalUrl,
+        isPartOf: { '@id': `${SITE_ORIGIN}/#website` },
+        about: { '@id': `${SITE_ORIGIN}/#software` },
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'What is OMG?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'OMG is a free, MIT-licensed CLI that unifies native system package managers (pacman/AUR, APT, DNF, and Homebrew) with zero-shim language runtime version management for Node.js, Bun, Deno, Python, Go, Rust, Ruby, Java, Zig, .NET, Erlang, PHP, and Swift.',
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'Which operating systems and WSL2 environments does OMG support?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'OMG supports x86_64 Linux distributions (Arch Linux, Debian, Ubuntu, and Fedora) and Apple Silicon macOS. On Windows, OMG runs inside supported x86_64 Linux distributions on WSL2.',
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'Does OMG require an account or paid subscription?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'No. The OMG CLI is open source under the MIT license, free forever, and works locally without an account or login.',
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'How do OMG install-time CVE and behavioral security checks work?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: `OMG integrates with OMG Security (security.${SITE_HOSTNAME}) to check packages against live CVE advisories and behavioral malware verdicts before they land, and provides omg audit for SBOM generation, secret scans, and license checks.`,
+            },
+          },
+          {
+            '@type': 'Question',
+            name: 'How does OMG compare to pacman, apt, dnf, brew, nvm, and mise?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'OMG delegates system packages to your native package manager (pacman, apt, dnf, or Homebrew) so system databases stay clean, while replacing single-language or shim-based managers like nvm with direct PATH activation and automatic .nvmrc, .node-version, .python-version, and .tool-versions detection.',
+            },
+          },
+        ],
       },
     ],
   });
@@ -86,7 +150,7 @@
         <span class="scope-label">Security admission</span>
         <div class="scope-reading"><strong>Live</strong><span>CVE &amp; behavioral</span></div>
         <a class="scope-link" href={SECURITY_ORIGIN} rel="noopener noreferrer">
-          security.getomg.dev <span aria-hidden="true">↗</span><span class="sr-only">
+          security.{SITE_HOSTNAME} <span aria-hidden="true">↗</span><span class="sr-only">
             (external site)</span
           >
         </a>

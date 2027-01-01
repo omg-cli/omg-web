@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install the Microsoft .NET SDK for C# or F# projects, check it with dotnet --version, and pin the SDK in global.json.'
+    focus:
+      - 'Install a supported .NET SDK with omg use dotnet latest (or a partial version like 9.0)'
+      - 'Verify your setup with omg which dotnet and dotnet --version at a fresh prompt'
+      - 'Commit a global.json file with sdk.version so everyone uses the same SDK'
+  intermediate:
+    summary: 'Manage multiple .NET SDK feature bands with global.json, run dotnet restore/build, and remove unused SDKs safely.'
+    focus:
+      - 'Check both omg which dotnet and dotnet --list-sdks since the dotnet host does its own resolution'
+      - 'Pin exact feature bands in global.json (precedes .tool-versions) and keep NuGet lockfiles separate'
+      - 'Switch to another SDK before running omg use dotnet VERSION --uninstall'
+  expert:
+    summary: 'Audit Microsoft metadata SHA-512 verification, EOL channel exclusion, and native host library prerequisites.'
+    focus:
+      - 'Verify that .NET downloads enforce SHA-512 hashes from Microsoft release metadata (excluding EOL channels)'
+      - 'Account for flat archive staging, root dotnet launcher validation, and OS native-library requirements'
+      - 'Remember OMG reads global.json sdk.version directly without reimplementing .NET roll-forward policies'
 ---
 
 ## Select an SDK, not just a language runtime

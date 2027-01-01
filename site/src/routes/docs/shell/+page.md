@@ -14,6 +14,25 @@ implementation:
   - src/hooks/mod.rs
   - src/hooks/completions.rs
   - src/cli/args.rs
+tracks:
+  beginner:
+    summary: 'Add one line to your shell startup file so OMG automatically switches to the right language version whenever you open a project.'
+    focus:
+      - 'Add the Bash, Zsh, or Fish hook line once (or use omg init) and open a fresh terminal'
+      - 'Install the version your project needs first—the hook switches installed versions, it never downloads'
+      - 'Check which version is active with omg which and command -v'
+  intermediate:
+    summary: 'Understand version-file precedence across directories, install tab completions, and use shell status counters.'
+    focus:
+      - 'Follow per-directory pin priority: dedicated files (.node-version, .python-version) beat .tool-versions and mise layers'
+      - 'Generate shell completions separately with omg completions for Bash, Zsh, Fish, PowerShell, or Elvish'
+      - 'Use omg-ec, omg-tc, omg-oc, and omg-uc in Bash/Zsh (or omg ec/tc/oc/uc in Fish) for quick status hints'
+  expert:
+    summary: 'Audit hook PATH restoration, task-environment isolation, snapshot freshness limits, and safe hook removal.'
+    focus:
+      - 'Expect base-PATH restoration on prompt/cd; invoke .venv/bin/python explicitly so hooks do not shadow virtualenvs'
+      - 'Hooks only read runtime pins and never execute mise [env] scripts or dotenv files—use omg run for those'
+      - 'Remove hooks cleanly with omg hook SHELL --uninstall (writes .omg-backup and refuses symlinked rc files)'
 ---
 
 ## Add the hook for your shell

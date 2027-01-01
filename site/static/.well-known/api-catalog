@@ -1,0 +1,139 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://getomg.dev/",
+      "item": [
+        {
+          "href": "https://getomg.dev/mcp",
+          "type": "application/json",
+          "title": "OMG Documentation MCP Server (Streamable HTTP)"
+        },
+        {
+          "href": "https://getomg.dev/docs/manifest.json",
+          "type": "application/json",
+          "title": "OMG Documentation Manifest"
+        },
+        {
+          "href": "https://getomg.dev/docs/search.json",
+          "type": "application/json",
+          "title": "OMG Documentation Search Index"
+        },
+        {
+          "href": "https://getomg.dev/llms.txt",
+          "type": "text/plain",
+          "title": "OMG Documentation Index for LLMs"
+        },
+        {
+          "href": "https://getomg.dev/llms-full.txt",
+          "type": "text/plain",
+          "title": "OMG Complete Documentation for LLMs"
+        },
+        {
+          "href": "https://getomg.dev/security/feed.json",
+          "type": "application/json",
+          "title": "OMG Security Advisories Feed"
+        },
+        {
+          "href": "https://security.getomg.dev/",
+          "type": "text/html",
+          "title": "OMG Security and Compliance Portal"
+        },
+        {
+          "href": "https://omg-api.latham.cloud/health",
+          "type": "application/json",
+          "title": "OMG Service API Health"
+        }
+      ]
+    },
+    {
+      "anchor": "https://getomg.dev/mcp",
+      "service-desc": [
+        {
+          "href": "https://getomg.dev/.well-known/mcp/server-card.json",
+          "type": "application/json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://getomg.dev/llms.txt",
+          "type": "text/plain"
+        }
+      ]
+    },
+    {
+      "anchor": "https://getomg.dev/docs/manifest.json",
+      "service-doc": [
+        {
+          "href": "https://getomg.dev/docs/",
+          "type": "text/html"
+        }
+      ],
+      "describedby": [
+        {
+          "href": "https://getomg.dev/llms.txt",
+          "type": "text/plain"
+        }
+      ]
+    },
+    {
+      "anchor": "https://getomg.dev/docs/search.json",
+      "service-doc": [
+        {
+          "href": "https://getomg.dev/docs/",
+          "type": "text/html"
+        }
+      ]
+    },
+    {
+      "anchor": "https://getomg.dev/llms.txt",
+      "service-doc": [
+        {
+          "href": "https://getomg.dev/llms-full.txt",
+          "type": "text/plain"
+        }
+      ]
+    },
+    {
+      "anchor": "https://getomg.dev/llms-full.txt",
+      "describedby": [
+        {
+          "href": "https://getomg.dev/docs/manifest.json",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "anchor": "https://getomg.dev/security/feed.json",
+      "service-doc": [
+        {
+          "href": "https://security.getomg.dev/",
+          "type": "text/html"
+        }
+      ]
+    },
+    {
+      "anchor": "https://security.getomg.dev/",
+      "service-desc": [
+        {
+          "href": "https://getomg.dev/security/feed.json",
+          "type": "application/json"
+        }
+      ]
+    },
+    {
+      "anchor": "https://omg-api.latham.cloud/",
+      "status": [
+        {
+          "href": "https://omg-api.latham.cloud/health",
+          "type": "application/json"
+        }
+      ],
+      "service-doc": [
+        {
+          "href": "https://getomg.dev/docs/",
+          "type": "text/html"
+        }
+      ]
+    }
+  ]
+}

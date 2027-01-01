@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Choose between OMG and asdf in plain English: pick OMG for one CLI covering both OS packages and runtimes, or stay with asdf if you rely on niche community plugins.',
+      focus: [
+        'Which one to pick based on your language stack, OS package needs, and plugin dependencies',
+        'Why OMG works with your existing .tool-versions files without forcing team-wide rewrites',
+        'Supported platforms: Linux, WSL, and Apple Silicon macOS vs POSIX shells for asdf',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Evaluate practical migration tradeoffs: reusing .tool-versions alongside .nvmrc and .python-version, testing OMG without uninstalling asdf, and using environment drift checks.',
+      focus: [
+        'Side-by-side comparison of version file detection, system packages, and environment inventory',
+        'Verifying runtime resolution in existing .tool-versions repos with omg list and omg which',
+        'Using omg env capture/check and Gist lockfile sharing on supported Linux distributions',
+      ],
+    },
+    expert: {
+      summary:
+        'Compare zero-shim direct PATH resolution via OMG’s Rust shell hook against asdf’s Go-based executable shim dispatch model.',
+      focus: [
+        'Direct PATH directory updates at prompt evaluation vs shim interception on every command',
+        'Evaluating startup, prompt, and command overhead on your own shell setup',
+        'Architectural scope: unified Rust core with native package backends vs plugin-driven shims',
+      ],
+    },
+  },
   sections: [
     {
       id: 'summary',
       heading: 'Start with architecture: direct PATH vs shell shims',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -19,6 +49,7 @@ export const content: LearningContent = {
     {
       id: 'differences',
       heading: 'Documented behavior and tradeoffs',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -56,6 +87,7 @@ export const content: LearningContent = {
     {
       id: 'choose',
       heading: 'When each tool fits your workflow',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -70,6 +102,7 @@ export const content: LearningContent = {
     {
       id: 'migration',
       heading: 'Reusing your existing .tool-versions',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',

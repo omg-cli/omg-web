@@ -1,10 +1,75 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Bun is a fast, all-in-one JavaScript and TypeScript runtime, package manager, and test runner. Install the latest stable release with one command and start running scripts right away.',
+      focus: [
+        'One-command setup with omg use bun latest—no shell install scripts required',
+        'Verifying your active binary with bun --version and omg which bun',
+        'Pinning a project version in .bun-version for automatic switching',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Pin Bun versions per repository with .bun-version, .tool-versions, or package.json, keep bun install and lockfiles cleanly separated, and run project scripts with omg run.',
+      focus: [
+        'Directory hook lookup order across .bun-version, .tool-versions, and package.json',
+        'Separating OMG runtime activation from bun install and bun.lock / bun.lockb',
+        'Using packageManager in package.json for explicit omg run task selection',
+      ],
+    },
+    expert: {
+      summary:
+        'Review OMG’s pure-Rust GitHub Releases pipeline for Bun, including SHA-256 digest verification before disk writes, atomic staging, zero-shim PATH activation, CI pinning, and PATH conflict debugging.',
+      focus: [
+        'GitHub Releases asset SHA-256 verification and pure-Rust zip staging into versions/bun/<version>',
+        'Deterministic stable-only version resolution (filtering prereleases) for reproducible CI pins',
+        'Resolving PATH conflicts with pre-existing ~/.bun/bin or system installations',
+      ],
+    },
+  },
   sections: [
+    {
+      id: 'quick-start',
+      heading: 'Quick start: install Bun in one command',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Bun is an all-in-one toolkit for JavaScript and TypeScript: it runs your code, installs packages, bundles apps, and runs tests from a single fast executable. With OMG, you can install and switch Bun versions just like Node.js or Python—without piping curl scripts into your shell.',
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            {
+              text: 'Install and activate the latest stable Bun release.',
+              command: 'omg use bun latest',
+            },
+            {
+              text: 'Check that Bun is active in your terminal.',
+              command: 'bun --version',
+            },
+            {
+              text: 'Pin a specific version in your project folder so OMG switches automatically whenever you enter it.',
+              command: 'echo "1.2.4" > .bun-version',
+            },
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'OMG installs Bun into your user directory with no sudo required and never overwrites an existing ~/.bun installation.',
+        },
+      ],
+    },
     {
       id: 'install',
       heading: 'Pure Rust Bun installation from verified GitHub releases',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -30,6 +95,7 @@ export const content: LearningContent = {
     {
       id: 'version-files',
       heading: 'Project version pins and shell detection',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -61,6 +127,7 @@ export const content: LearningContent = {
     {
       id: 'bun-boundary',
       heading: 'Separating runtime management from package dependencies',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -79,6 +146,7 @@ export const content: LearningContent = {
     {
       id: 'troubleshooting',
       heading: 'Diagnosing unexpected Bun executables',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',

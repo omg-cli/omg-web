@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Pick between OMG and pyenv in plain English: choose OMG for fast precompiled Python plus other languages and OS packages, or stay with pyenv if you rely on custom Python build flags or pyenv-virtualenv.',
+      focus: [
+        'Which tool fits your workflow: polyglot projects vs Python-specific plugins and build flags',
+        'How both tools pair Python version selection with standard virtual environments (venv)',
+        'Avoiding local C compiler setup with OMG’s precompiled Python downloads',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Compare day-to-day Python project workflows: version file support (.python-version, pyproject.toml, .tool-versions), precompiled vs source builds, and .venv isolation.',
+      focus: [
+        'Side-by-side comparison of distribution format, version files, and virtual environments',
+        'Selecting a Python version with omg use python and isolating packages in .venv',
+        'Calling .venv/bin/python directly in scripts when Bash/Zsh hooks reset PATH at each prompt',
+      ],
+    },
+    expert: {
+      summary:
+        'Examine zero-shim direct PATH execution and SHA-256 verified python-build-standalone artifacts versus pyenv’s executable shims and local source compilation.',
+      focus: [
+        'Direct interpreter PATH placement via Rust shell hook vs pyenv shim interception on python/pip',
+        'SHA-256 digest verification of precompiled python-build-standalone releases vs local builds',
+        'Separation of interpreter runtime selection from virtual environment lifecycle and OS inventory',
+      ],
+    },
+  },
   sections: [
     {
       id: 'summary',
       heading: 'Python runtime selection and virtual environments',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
@@ -19,6 +49,7 @@ export const content: LearningContent = {
     {
       id: 'differences',
       heading: 'Documented behavior and tradeoffs',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -52,6 +83,7 @@ export const content: LearningContent = {
     {
       id: 'choose',
       heading: 'When each tool fits your workflow',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -65,6 +97,7 @@ export const content: LearningContent = {
     {
       id: 'workflow',
       heading: 'Working with Python projects in OMG',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',

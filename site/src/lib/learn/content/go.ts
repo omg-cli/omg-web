@@ -1,10 +1,75 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Go is a compiled language built for fast, reliable servers, command-line tools, and cloud services. Install a Go toolchain with one command and start running go build or go test immediately.',
+      focus: [
+        'One-command setup with omg use go 1.21 (includes go and gofmt)',
+        'Checking your active compiler with go version and omg which go',
+        'Letting OMG detect your project’s Go version from go.mod or .go-version',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Pin Go versions across repositories with .go-version, go.mod, and .tool-versions while understanding how GOROOT, GOPATH/bin, and Go modules work alongside OMG.',
+      focus: [
+        'Version-file priority: .go-version, go.mod go directive, and .tool-versions',
+        'Separating OMG compiler management from go.mod / go.sum dependency integrity',
+        'Automatic GOROOT discovery and keeping $GOPATH/bin independent in your shell profile',
+      ],
+    },
+    expert: {
+      summary:
+        'Verify OMG’s pure-Rust go.dev download and SHA-256 manifest checking, zero-shim PATH activation and restoration, CI pinning behavior, and resolving competing system Go toolchains.',
+      focus: [
+        'Direct go.dev archive downloads with SHA-256 checksum verification against official manifests',
+        'Zero-shim PATH prepending/restoration and go.mod vs toolchain directive boundaries',
+        'Diagnosing /usr/bin/go precedence and verifying omg hook initialization',
+      ],
+    },
+  },
   sections: [
+    {
+      id: 'quick-start',
+      heading: 'Quick start: install Go in one command',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Go compiles your code into fast, self-contained binaries, making it a popular choice for backend services, DevOps tooling, and CLIs. OMG installs the official Go compiler and formatter (go and gofmt) into your user directory without needing sudo or manual PATH edits.',
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            {
+              text: 'Install and activate a Go release (partial versions like 1.21 pick the latest matching stable release).',
+              command: 'omg use go 1.21',
+            },
+            {
+              text: 'Confirm the active Go compiler in your terminal.',
+              command: 'go version && omg which go',
+            },
+            {
+              text: 'Pin a Go version in your project folder (or rely on your existing go.mod file).',
+              command: 'echo "1.21" > .go-version',
+            },
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'OMG’s shell hook automatically switches Go versions when you enter a folder containing .go-version or go.mod, and restores your default PATH when you leave.',
+        },
+      ],
+    },
     {
       id: 'start',
       heading: 'Install Go and inspect the selected runtime',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -34,6 +99,7 @@ export const content: LearningContent = {
     {
       id: 'project',
       heading: 'Project pins with go.mod and .go-version',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -57,6 +123,7 @@ export const content: LearningContent = {
     {
       id: 'environment',
       heading: 'GOROOT resolution and GOPATH tools',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -75,6 +142,7 @@ export const content: LearningContent = {
     {
       id: 'troubleshooting',
       heading: 'When Go resolves to an unexpected installation',
+      level: 'expert',
       blocks: [
         {
           kind: 'commands',

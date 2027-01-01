@@ -29,7 +29,6 @@ export const LicensingDashboardSchema = Schema.Struct({
   }),
   license: Schema.Struct({
     id: Schema.String,
-    license_key: Schema.String,
     tier: Schema.String,
     status: Schema.String,
     max_machines: Schema.Number,

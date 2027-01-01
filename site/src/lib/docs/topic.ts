@@ -72,11 +72,22 @@ export type DocsBlock =
   /** A callout that highlights a default, a limit, or a failure mode. */
   | { readonly kind: 'note'; readonly tone: 'info' | 'warning'; readonly text: string };
 
+/** Experience level for audience-tailored handbook tracks and sections. */
+export type DocsAudience = 'beginner' | 'intermediate' | 'expert';
+
+/** Short audience-specific orientation brief shown at the top of a handbook topic. */
+interface DocsTrackBrief {
+  readonly summary: string;
+  readonly focus: readonly [string, ...string[]];
+}
+
 /** One titled section of a topic page with an anchor id and at least one block. */
 interface DocsSection {
   /** Kebab-case anchor id, unique within the topic. */
   readonly id: string;
   readonly heading: string;
+  /** Target experience level for this section (defaults to all/general when omitted). */
+  readonly level?: DocsAudience;
   readonly blocks: readonly [DocsBlock, ...DocsBlock[]];
 }
 
@@ -89,5 +100,7 @@ export interface DocsTopic {
   /** Meta description; authored, truthful, at most 160 characters. */
   readonly summary: string;
   readonly source: DocsSourceProvenance;
+  /** Audience-specific orientation briefs for beginner, intermediate, and expert readers. */
+  readonly tracks?: Readonly<Record<DocsAudience, DocsTrackBrief>>;
   readonly sections: readonly [DocsSection, ...DocsSection[]];
 }

@@ -3,6 +3,7 @@ import { betterAuth } from 'better-auth';
 import { createAccessControl } from 'better-auth/plugins/access';
 import { oAuthProxy } from 'better-auth/plugins/oauth-proxy';
 import { organization } from 'better-auth/plugins/organization';
+import { Exit, Schema } from 'effect';
 import { ACCOUNT_ORIGIN } from '../../../../shared/public-site';
 import type { WebsiteEnv } from '../../../alchemy.run';
 import { sendOrganizationInvitationEmail } from './organization-invitation-email.server';
@@ -201,21 +202,34 @@ const GITHUB_CALLBACK_PATH = '/api/auth/callback/github';
 const EMAIL_SIGN_IN_PATH = '/api/auth/sign-in/email';
 const MAX_EMAIL_RATE_LIMIT_BODY_BYTES = 8 * 1024;
 
+const SignInEmailBodySchema = Schema.Struct({
+  email: Schema.String,
+});
+
+const AuthUserRevocationRowSchema = Schema.Struct({
+  email: Schema.NonEmptyString,
+  role: Schema.optional(Schema.NullOr(Schema.String)),
+});
+
+interface SiteSessionRevokePayload {
+  action: 'revoke';
+  email: string;
+  betterAuthUserId: string;
+  betterAuthSessionId?: string;
+  role: 'admin' | 'user';
+}
+
 async function extractSignInEmailKey(request: Request): Promise<string | null> {
   try {
     const raw = await request.clone().text();
     if (raw.length === 0 || raw.length > MAX_EMAIL_RATE_LIMIT_BODY_BYTES) {
       return null;
     }
-    const parsed: unknown = JSON.parse(raw);
-    if (typeof parsed !== 'object' || parsed === null || !('email' in parsed)) {
+    const decoded = Schema.decodeUnknownExit(SignInEmailBodySchema)(JSON.parse(raw));
+    if (Exit.isFailure(decoded)) {
       return null;
     }
-    const email = (parsed as { email?: unknown }).email;
-    if (typeof email !== 'string') {
-      return null;
-    }
-    const normalized = email.trim().toLowerCase();
+    const normalized = decoded.value.email.trim().toLowerCase();
     if (normalized.length === 0 || normalized.length > 320) {
       return null;
     }
@@ -354,9 +368,19 @@ export function createShadowAuth(env: AuthEnvironment, requestUrl: URL) {
             try {
               const userRow = await env.DB.prepare('SELECT email, role FROM auth_user WHERE id = ?')
                 .bind(session.userId)
-                .first<{ email?: unknown; role?: unknown }>();
-              if (typeof userRow?.email !== 'string' || userRow.email.length === 0) return;
-              const role = userRow.role === 'admin' ? 'admin' : 'user';
+                .first();
+              const decodedUser = Schema.decodeUnknownExit(AuthUserRevocationRowSchema)(userRow);
+              if (Exit.isFailure(decodedUser)) return;
+              const role = decodedUser.value.role === 'admin' ? 'admin' : 'user';
+              const revokePayload: SiteSessionRevokePayload = {
+                action: 'revoke',
+                email: decodedUser.value.email,
+                betterAuthUserId: session.userId,
+                role,
+              };
+              if (session.token.length > 0) {
+                revokePayload.betterAuthSessionId = session.token;
+              }
               const response = await env.LICENSING_API.fetch(
                 new Request('https://omg-saas.internal/api/internal/site-session', {
                   method: 'POST',
@@ -365,15 +389,7 @@ export function createShadowAuth(env: AuthEnvironment, requestUrl: URL) {
                     'X-Admin-Secret': env.SVELTE_BFF_SECRET,
                     'X-Internal-Call': 'service-binding',
                   },
-                  body: JSON.stringify({
-                    action: 'revoke',
-                    email: userRow.email,
-                    betterAuthUserId: session.userId,
-                    ...(typeof session.token === 'string' && session.token.length > 0
-                      ? { betterAuthSessionId: session.token }
-                      : {}),
-                    role,
-                  }),
+                  body: JSON.stringify(revokePayload),
                 })
               );
               await response.body?.cancel().catch(() => undefined);

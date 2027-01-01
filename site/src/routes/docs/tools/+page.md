@@ -14,6 +14,25 @@ implementation:
   - src/cli/tool.rs
   - src/cli/args.rs
   - src/core/paths.rs
+tracks:
+  beginner:
+    summary: 'Find and install everyday command-line tools like Prettier without memorizing which package manager owns them.'
+    focus:
+      - 'Browse built-in tools offline with omg tool search and omg tool registry'
+      - 'Install a tool with omg tool install and verify it with omg tool list and command -v'
+      - 'Remember omg tool installs CLI utilities while omg use manages language runtimes'
+  intermediate:
+    summary: 'Install registry and pinned RubyGems tools into managed user storage, keep them updated, and remove them cleanly.'
+    focus:
+      - 'Prepare the underlying manager (npm, Cargo, pip, Go) and check which binary is on PATH'
+      - 'Pin RubyGems CLIs directly with gem:<name>@<version> or update managed tools with omg tool update'
+      - 'Inspect managed links under the OMG data bin directory when resolving PATH collisions'
+  expert:
+    summary: 'Inspect staged isolation defaults, exact-match security exceptions, and local installation security receipts.'
+    focus:
+      - 'Rely on isolated homes, stripped credentials, Linux no_new_privs, and npm signature checks by default'
+      - 'Scope any OMG_TOOL_* override to one exact package and single invocation rather than exporting globally'
+      - 'Audit .omg-security-receipt.json hashes and staged rollback behavior on failed updates'
 ---
 
 ## Find a tool and its installation source

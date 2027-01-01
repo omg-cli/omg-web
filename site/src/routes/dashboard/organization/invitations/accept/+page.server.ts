@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { Cause, Effect, Exit, Option } from 'effect';
 import { loadAccountIdentity } from '../../../../../lib/server/account-dashboard.server';
+import { ensurePrivateNoStoreHeaders } from '../../../../../lib/server/admin-page.server';
 import {
   acceptOrganizationInvitationAction,
   rejectOrganizationInvitationAction,
@@ -51,7 +52,7 @@ export const load: PageServerLoad = async event => {
   if (event.platform === undefined) {
     error(503, 'Organization invitation service unavailable');
   }
-  event.setHeaders({ 'Cache-Control': 'private, no-store' });
+  ensurePrivateNoStoreHeaders(event);
 
   const queryReferences = event.url.searchParams.getAll('token');
   if (queryReferences.length > 1) {

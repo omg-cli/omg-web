@@ -18,7 +18,7 @@ describe('staging deployment boundary', () => {
     };
     Reflect.deleteProperty(environment, 'STRIPE_SECRET_KEY');
     const response = await fetchWorker(
-      new Request('https://staging-api.getomg.xyz/health'),
+      new Request('https://staging-api.getomg.dev/health'),
       environment
     );
     expect(response.status).toBe(200);
@@ -27,7 +27,7 @@ describe('staging deployment boundary', () => {
       version,
       features: { billing: 'disabled' },
     });
-    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://staging.getomg.xyz');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://staging.getomg.dev');
     expect(response.headers.get('Cache-Control')).toContain('no-store');
   });
 
@@ -43,7 +43,7 @@ describe('staging deployment boundary', () => {
     'disabled billing denies %s %s before any provider or database access',
     async (method, path) => {
       const response = await fetchWorker(
-        new Request(`https://staging-api.getomg.xyz${path}`, { method }),
+        new Request(`https://staging-api.getomg.dev${path}`, { method }),
         {
           ...env,
           DEPLOYMENT_STAGE: 'staging',
@@ -63,7 +63,7 @@ describe('staging deployment boundary', () => {
   );
 
   it.each(['', 'False', 'yes'])('rejects invalid billing flags: %s', async flag => {
-    const response = await fetchWorker(new Request('https://staging-api.getomg.xyz/health'), {
+    const response = await fetchWorker(new Request('https://staging-api.getomg.dev/health'), {
       ...env,
       DEPLOYMENT_STAGE: 'staging',
       BILLING_ENABLED: flag,
@@ -76,7 +76,7 @@ describe('staging deployment boundary', () => {
     const environment = { ...env, DEPLOYMENT_STAGE: 'staging', BILLING_ENABLED: 'false' };
     Reflect.deleteProperty(environment, 'STRIPE_SECRET_KEY');
     const response = await fetchWorker(
-      new Request('https://staging-api.getomg.xyz/api/badge/installs'),
+      new Request('https://staging-api.getomg.dev/api/badge/installs'),
       environment
     );
     expect(response.status).toBe(200);
@@ -88,7 +88,7 @@ describe('staging deployment boundary', () => {
   });
 
   it('keeps the legacy staging default closed without a Stripe test key', async () => {
-    const response = await fetchWorker(new Request('https://staging-api.getomg.xyz/health'), {
+    const response = await fetchWorker(new Request('https://staging-api.getomg.dev/health'), {
       ...env,
       DEPLOYMENT_STAGE: 'staging',
       STRIPE_SECRET_KEY: '',
@@ -115,7 +115,7 @@ describe('staging deployment boundary', () => {
     async key => {
       let databaseAccessed = false;
       const response = await fetchWorker(
-        new Request('https://staging-api.getomg.xyz/api/install-ping', { method: 'POST' }),
+        new Request('https://staging-api.getomg.dev/api/install-ping', { method: 'POST' }),
         {
           ...env,
           DEPLOYMENT_STAGE: 'staging',
@@ -138,7 +138,7 @@ describe('staging deployment boundary', () => {
     async key => {
       for (const method of ['GET', 'OPTIONS']) {
         const response = await fetchWorker(
-          new Request('https://staging-api.getomg.xyz/health', {
+          new Request('https://staging-api.getomg.dev/health', {
             method,
             headers: { Origin: 'https://attacker.example' },
           }),
@@ -146,7 +146,7 @@ describe('staging deployment boundary', () => {
         );
         expect(response.status).toBe(200);
         expect(response.headers.get('Access-Control-Allow-Origin')).toBe(
-          'https://staging.getomg.xyz'
+          'https://staging.getomg.dev'
         );
       }
     }
@@ -165,7 +165,7 @@ describe('staging deployment boundary', () => {
   it('preserves production behavior without a new environment variable', async () => {
     const response = await fetchWorker(new Request('https://omg-api.latham.cloud/health'), env);
     expect(response.status).toBe(200);
-    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://getomg.xyz');
+    expect(response.headers.get('Access-Control-Allow-Origin')).toBe('https://getomg.dev');
     expect(await response.text()).toContain('"version":null');
   });
 });

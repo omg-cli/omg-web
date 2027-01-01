@@ -1,17 +1,22 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { Effect, Exit } from 'effect';
+import { Cause, Effect, Exit, Option } from 'effect';
 import * as Schema from 'effect/Schema';
 import { loadAccountDashboardContext } from '../../../lib/server/account-dashboard.server';
-import { requireAccountPageContext } from '../../../lib/server/admin-page.server';
+import {
+  ensurePrivateNoStoreHeaders,
+  requireAccountPageContext,
+} from '../../../lib/server/admin-page.server';
 import {
   readBoundedUrlEncodedForm,
   readSingleFormParameter,
   readBoundedUtf8,
 } from '../../../lib/server/bounded-form.server';
 import {
-  loadPrivateWorkerPayload,
+  LicensingSummaryWorkerRejected,
+  loadUserPrivateWorkerPayload,
   loadUserServiceSession,
-  sendPrivateWorkerPayload,
+  requestPrivateWorkerResponse,
+  sendUserPrivateWorkerPayload,
 } from '../../../lib/server/licensing-service.server';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -19,7 +24,6 @@ const SETTINGS_FORM_LIMIT = 4 * 1024;
 const PRIVACY_STATUS_LIMIT = 32 * 1024;
 const PRIVACY_ACTION_LIMIT = 32 * 1024;
 const PRIVACY_EXPORT_LIMIT = 2 * 1024 * 1024;
-const INTERNAL_ORIGIN = 'https://omg-saas.internal';
 
 const PrivacyStatusSchema = Schema.Struct({
   user_status: Schema.optional(
@@ -42,7 +46,8 @@ export const load: PageServerLoad = async event => {
   if (event.platform === undefined) {
     error(503, 'Settings service unavailable');
   }
-  event.setHeaders({ 'Cache-Control': 'private, no-store' });
+  const env = event.platform.env;
+  ensurePrivateNoStoreHeaders(event);
   const context = await loadAccountDashboardContext(event);
   if (context === null) {
     redirect(302, '/login/');
@@ -51,17 +56,13 @@ export const load: PageServerLoad = async event => {
   let telemetryOptOut: boolean | null = null;
   if (context.identity.user.emailVerified) {
     const statusExit = await Effect.runPromiseExit(
-      loadUserServiceSession(context.identity.user, event.platform.env).pipe(
-        Effect.flatMap(session =>
-          loadPrivateWorkerPayload(
-            event.platform!.env,
-            session,
-            '/api/privacy/status',
-            'dashboard',
-            PRIVACY_STATUS_LIMIT,
-            PrivacyStatusSchema
-          )
-        )
+      loadUserPrivateWorkerPayload(
+        context.identity.user,
+        env,
+        '/api/privacy/status',
+        'dashboard',
+        PRIVACY_STATUS_LIMIT,
+        PrivacyStatusSchema
       )
     );
     if (Exit.isSuccess(statusExit) && statusExit.value.user_status !== undefined) {
@@ -69,19 +70,18 @@ export const load: PageServerLoad = async event => {
     }
   }
 
-  const result: {
-    readonly dashboard: typeof context.dashboard;
-    readonly telemetryOptOut?: boolean | null;
-  } = {
+  return {
     dashboard: context.dashboard,
     telemetryOptOut,
   };
-  return result;
 };
 
 export const actions = {
   updateProfile: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     const formExit = await Effect.runPromiseExit(
       readBoundedUrlEncodedForm(event.request, SETTINGS_FORM_LIMIT)
     );
@@ -118,7 +118,10 @@ export const actions = {
   },
 
   updateTelemetry: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     if (!identity.user.emailVerified) {
       return fail(403, {
         kind: 'telemetry-error' as const,
@@ -146,18 +149,14 @@ export const actions = {
 
     const optOut = optOutParam === 'true';
     const updateExit = await Effect.runPromiseExit(
-      loadUserServiceSession(identity.user, env).pipe(
-        Effect.flatMap(session =>
-          sendPrivateWorkerPayload(
-            env,
-            session,
-            '/api/privacy/opt-out',
-            'dashboard',
-            PRIVACY_ACTION_LIMIT,
-            OptOutResponseSchema,
-            { opt_out: optOut }
-          )
-        )
+      sendUserPrivateWorkerPayload(
+        identity.user,
+        env,
+        '/api/privacy/opt-out',
+        'dashboard',
+        PRIVACY_ACTION_LIMIT,
+        OptOutResponseSchema,
+        { opt_out: optOut }
       )
     );
 
@@ -178,7 +177,10 @@ export const actions = {
   },
 
   exportData: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     if (!identity.user.emailVerified) {
       return fail(403, {
         kind: 'export-error' as const,
@@ -186,28 +188,26 @@ export const actions = {
       });
     }
 
-    const sessionExit = await Effect.runPromiseExit(loadUserServiceSession(identity.user, env));
-    if (Exit.isFailure(sessionExit)) {
+    const responseExit = await Effect.runPromiseExit(
+      loadUserServiceSession(identity.user, env).pipe(
+        Effect.flatMap(session =>
+          requestPrivateWorkerResponse(env, session, '/api/privacy/export', 'dashboard', 'POST')
+        )
+      )
+    );
+    if (Exit.isFailure(responseExit)) {
+      const failure = Option.getOrNull(Cause.findErrorOption(responseExit.cause));
       return fail(503, {
         kind: 'export-error' as const,
-        message: 'Data export is temporarily unavailable.',
+        message:
+          failure instanceof LicensingSummaryWorkerRejected
+            ? 'Data export could not be generated right now. Please try again.'
+            : 'Data export is temporarily unavailable.',
       });
     }
 
     try {
-      const response = await env.LICENSING_API.fetch(
-        new Request(`${INTERNAL_ORIGIN}/api/privacy/export`, {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${sessionExit.value.token}` },
-        })
-      );
-      if (!response.ok) {
-        return fail(503, {
-          kind: 'export-error' as const,
-          message: 'Data export could not be generated right now. Please try again.',
-        });
-      }
-      const payloadJson = await readBoundedUtf8(response, PRIVACY_EXPORT_LIMIT);
+      const payloadJson = await readBoundedUtf8(responseExit.value, PRIVACY_EXPORT_LIMIT);
       const dateStamp = new Date().toISOString().slice(0, 10);
       return {
         kind: 'export-ready' as const,
@@ -224,7 +224,10 @@ export const actions = {
   },
 
   deleteAccount: async event => {
-    const { env, identity } = await requireAccountPageContext(event, 'Settings service unavailable');
+    const { env, identity } = await requireAccountPageContext(
+      event,
+      'Settings service unavailable'
+    );
     if (!identity.user.emailVerified) {
       return fail(403, {
         kind: 'delete-error' as const,
@@ -252,25 +255,22 @@ export const actions = {
     }
 
     const deleteExit = await Effect.runPromiseExit(
-      loadUserServiceSession(identity.user, env).pipe(
-        Effect.flatMap(session =>
-          sendPrivateWorkerPayload(
-            env,
-            session,
-            '/api/privacy/delete',
-            'dashboard',
-            PRIVACY_ACTION_LIMIT,
-            DeleteResponseSchema,
-            { confirm: true }
-          )
-        )
+      sendUserPrivateWorkerPayload(
+        identity.user,
+        env,
+        '/api/privacy/delete',
+        'dashboard',
+        PRIVACY_ACTION_LIMIT,
+        DeleteResponseSchema,
+        { confirm: true }
       )
     );
 
     if (Exit.isFailure(deleteExit)) {
       return fail(503, {
         kind: 'delete-error' as const,
-        message: 'Could not process account deletion right now. Please contact support@latham.cloud.',
+        message:
+          'Could not process account deletion right now. Please contact support@latham.cloud.',
       });
     }
 

@@ -19,6 +19,10 @@
 
 <svelte:head>
   <title>Sign in - OMG Package Manager</title>
+  <meta
+    name="description"
+    content="Sign in to OMG with GitHub to manage linked CLI workstations, view 30-day usage stats, and access team workspaces."
+  />
   <meta name="robots" content="noindex, nofollow" />
 </svelte:head>
 
@@ -204,7 +208,9 @@
     font-size: 0.875rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition:
+      background-color 140ms ease,
+      border-color 140ms ease;
   }
 
   .github-primary-button:hover:not(:disabled) {

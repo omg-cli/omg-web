@@ -208,7 +208,7 @@
           >{/each}
       </div>
       <label
-        >Repository <select bind:value={repository}
+        >Repository <select bind:value={repository} aria-label="Filter security updates by repository"
           ><option value="all">Both projects</option><option value="omg">OMG</option><option
             value="omg-web">OMG-Web</option
           ></select

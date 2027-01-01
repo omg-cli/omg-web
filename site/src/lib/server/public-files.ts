@@ -118,17 +118,43 @@ export function withPublicHtmlCache(
   });
 }
 
+const AI_SEARCH_CRAWLERS = [
+  'OAI-SearchBot',
+  'ChatGPT-User',
+  'PerplexityBot',
+  'Perplexity-User',
+  'ClaudeBot',
+  'Claude-User',
+  'Claude-SearchBot',
+  'Google-Extended',
+  'Applebot-Extended',
+] as const;
+
+const ROBOTS_DISALLOW_LINES = [
+  'Disallow: /admin/',
+  'Disallow: /dashboard/',
+  'Disallow: /api/',
+  'Disallow: /login/',
+  'Disallow: /signup/',
+].join('\n');
+
 export function robotsResponse(): Response {
+  const aiCrawlerBlocks = AI_SEARCH_CRAWLERS.map(
+    crawler => `User-agent: ${crawler}\nAllow: /\n${ROBOTS_DISALLOW_LINES}`
+  ).join('\n\n');
+
   const body = `# OMG Package Manager - robots.txt
 # ${SITE_ORIGIN}
-# Content signals follow the Cloudflare robots.txt convention: search access is
-# allowed while model training on this documentation is not.
+# llms.txt: ${SITE_ORIGIN}/llms.txt
+# Content signals follow the Cloudflare robots.txt convention: search, AI input,
+# and AI training are allowed on public documentation while private paths remain disallowed.
 
 User-agent: *
-Content-Signal: search=yes, ai-train=no
-Disallow: /api/
-Disallow: /dashboard/
-Disallow: /admin/
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+${ROBOTS_DISALLOW_LINES}
+
+${aiCrawlerBlocks}
 
 Sitemap: ${SITE_ORIGIN}/sitemap.xml
 `;

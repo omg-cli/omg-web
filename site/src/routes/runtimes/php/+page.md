@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: "Install a PHP minor version like 8.3 on Debian or Ubuntu, check php -v, and pin your project's PHP channel in .php-version."
+    focus:
+      - 'Install a minor channel with omg use php 8.3 (not an exact patch like 8.3.1)'
+      - 'Check the installed PHP build with php -v and php --ini at a fresh prompt'
+      - 'Note macOS is unsupported by this provider—use Homebrew on macOS instead'
+  intermediate:
+    summary: 'Manage rolling PHP minor channels per project, refresh channels intentionally, and keep Composer dependencies separate.'
+    focus:
+      - 'Pin a channel in .php-version (precedes .tool-versions); directory hooks switch without refreshing'
+      - 'Remember explicit omg use php CHANNEL refreshes the rolling channel and may replace patch bytes'
+      - 'Switch to another channel before running omg use php CHANNEL --uninstall'
+  expert:
+    summary: 'Audit shivammathur/php-builder SHA-256 verification, distro-token matching, and rolling-channel immutability limits.'
+    focus:
+      - 'Verify GitHub asset SHA-256 checks, OMG-owned staging extraction (never host root), and CLI smoke checks'
+      - 'Match exact Debian 11/12/13 or Ubuntu 22.04/24.04/26.04 tokens; other Linux distros are best-effort fallbacks'
+      - 'Keep PHP-FPM, web server configs, extensions, and immutable patch pinning outside this rolling-channel provider'
 ---
 
 ## Understand the rolling-channel contract

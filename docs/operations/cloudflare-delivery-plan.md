@@ -58,7 +58,7 @@ that version and scheduledTime. The temporary tail was removed with readback.
 
 ## Deployment identity and scheduled-task implementation
 
-- Implemented Cloudflare's generated version metadata binding for both Workers and staging configurations. Health responses expose actual metadata, or `null` when unavailable; releases must use the full Git SHA as the version tag.
+- Implemented Cloudflare's generated version metadata binding for both Workers and staging configurations. Health responses expose actual metadata, or `null` when unavailable; the release command checks the uploaded full Git SHA and live health metadata. On December 4 the production site returned an empty tag, so its deployed source is unverified.
 - Scheduled tasks now settle independently, emit completion only after success, and reject the invocation after any failure. The inner audit-log cleanup no longer swallows its error.
 - Passed 37 focused Worker tests and 28 site tests, typechecks, source policy, lint, and four deployment dry-runs. The site changes and staging API are deployed; the production API code remains unpublished.
 - Saved three validated production observability queries. Four production runtime issue automations and Worker detection are enabled. Cloudflare records one synthetic test email sent, and temporary test resources are removed. Other operational alert conditions and authenticated release acceptance remain pending; see [observability](./observability.md).
@@ -86,7 +86,7 @@ release policy supersedes the Stripe prerequisite.
 
 CLI preparation found that staging tokens still declared the production issuer.
 A real Worker regression reproduced the mismatch. The pending correction chooses
-`https://staging-api.getomg.xyz` only for the configured staging environment and
+`https://staging-api.getomg.dev` only for the configured staging environment and
 retains the production issuer otherwise; request hosts cannot choose the issuer.
 This change is not deployed. Both CI jobs passed for runtime revision `c7f7509`
 (run `37969502436`): 364 site tests, 348 API tests, and 22 public browser tests,
@@ -154,7 +154,7 @@ excluded; listed R2/Workers AI product caps do not increase the grant total.
 Main advanced to `dcf0895` (PR #131) during this work and was deployed separately.
 Integrate its billing reconciliation fix, migration 026, dependency patches, and
 public-site move to `getomg.dev`. Account OAuth and billing returns remain on
-`getomg.xyz`; staging remains on `staging.getomg.xyz`. All three merged dependency
+`getomg.dev`; staging remains on `staging.getomg.dev`. All three merged dependency
 audits pass. The new staging database now has migration 026 as well (17 canonical
 migrations total).
 

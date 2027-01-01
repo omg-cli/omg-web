@@ -63,6 +63,44 @@ const externalBaseUrl = process.env['E2E_BASE_URL']?.trim();
 test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
 test.describe('Svelte public surfaces', () => {
+  test('exposes an above-the-fold quick install bar that copies without the shell prompt', async ({
+    page,
+    context,
+  }) => {
+    const recordedCtas: string[] = [];
+    await page.route('**/api/analytics/site/', async route => {
+      const batch = decodeCtaBatch(route.request().postData() ?? '{"events":[]}');
+      for (const event of batch.events) {
+        if (event.event_type === 'cta_click' && event.properties?.cta_type) {
+          recordedCtas.push(event.properties.cta_type);
+        }
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: '{"success":true,"processed":1}',
+      });
+    });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+
+    const heroInstall = page.locator('.hero-install');
+    await expect(heroInstall).toBeInViewport({ ratio: 1 });
+    await expect(heroInstall.locator('.hero-cmd')).toContainText(
+      `curl -fsSL ${SITE_ORIGIN}/install.sh | bash`
+    );
+
+    const quickCopy = page.getByRole('button', { name: 'Copy quick install command', exact: true });
+    await quickCopy.click();
+    await expect(quickCopy).toHaveAttribute('data-copied', 'true');
+    const copiedCommand = await page.evaluate(() => navigator.clipboard.readText());
+    expect(copiedCommand.replaceAll('\r\n', '\n')).toBe(
+      `curl -fsSL ${SITE_ORIGIN}/install.sh | bash`
+    );
+    await expect.poll(() => recordedCtas.includes('install_command_copied')).toBe(true);
+  });
+
   test('guides a visitor from install intent to a first command', async ({ page, context }) => {
     const recordedCtas: string[] = [];
     await page.route('**/api/analytics/site/', async route => {
@@ -171,9 +209,9 @@ test.describe('Svelte public surfaces', () => {
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('/docs/', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('link', { name: 'release v0.1.224' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'release v0.2.1' })).toHaveAttribute(
       'href',
-      'https://github.com/omg-cli/omg/releases/tag/v0.1.224'
+      'https://github.com/omg-cli/omg/releases/tag/v0.2.1'
     );
     await page.getByRole('link', { name: 'Browse project updates' }).click();
     await expect(page).toHaveURL(/\/updates\/$/);
@@ -558,6 +596,35 @@ test.describe('Svelte public surfaces', () => {
     expect(robots).toContain('Disallow: /admin');
     expect(robots).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
   });
+
+  test('renders the optional-first login card with collapsed legacy email sign-in', async ({
+    page,
+  }) => {
+    await page.goto('/login/', { waitUntil: 'networkidle' });
+
+    const card = page.locator('.auth-card');
+    await expect(card).toBeVisible();
+    await expect(card.getByText('Optional account', { exact: true })).toBeVisible();
+    await expect(card.getByRole('heading', { name: 'Sign in to OMG', level: 1 })).toBeVisible();
+    await expect(card.locator('.auth-benefits')).toContainText('Why sign in (optional)');
+    await expect(card.locator('.cli-reassurance')).toContainText(
+      'OMG CLI works without an account'
+    );
+    await expect(card.getByRole('button', { name: 'Continue with GitHub' })).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+      'href',
+      '/signup/'
+    );
+
+    const legacy = card.locator('.legacy-disclosure');
+    await expect(legacy).not.toHaveAttribute('open', '');
+    await expect(card.getByLabel(AUTH_FIELDS.emailLabel)).toBeHidden();
+    await legacy.locator('summary').click();
+    await expect(legacy).toHaveAttribute('open', '');
+    await expect(card.getByLabel(AUTH_FIELDS.emailLabel)).toBeVisible();
+    await expect(card.getByLabel(AUTH_FIELDS.passwordLabel)).toBeVisible();
+    await expect(card.getByRole('button', { name: AUTH_FIELDS.signInButton })).toBeVisible();
+  });
 });
 
 test.describe('deployed Svelte authorization surfaces', () => {
@@ -575,14 +642,20 @@ test.describe('deployed Svelte authorization surfaces', () => {
   test('renders the complete login entry surface', async ({ page }) => {
     await page.goto('/login/', { waitUntil: 'networkidle' });
 
+    await expect(page.locator('.auth-card')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create an account' })).toHaveAttribute(
+      'href',
+      '/signup/'
+    );
+    await page.locator('.legacy-disclosure summary').click();
     await expect(page.getByLabel(AUTH_FIELDS.emailLabel)).toBeVisible();
     await expect(page.getByLabel(AUTH_FIELDS.passwordLabel)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Continue with GitHub' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup/');
   });
 
   test('rejects invalid credentials without revealing account existence', async ({ page }) => {
     await page.goto('/login/', { waitUntil: 'networkidle' });
+    await page.locator('.legacy-disclosure summary').click();
     await page.getByLabel(AUTH_FIELDS.emailLabel).fill('e2e-invalid@example.com');
     await page.getByLabel(AUTH_FIELDS.passwordLabel).fill('definitely-not-the-password');
     await page.getByRole('button', { name: AUTH_FIELDS.signInButton }).click();

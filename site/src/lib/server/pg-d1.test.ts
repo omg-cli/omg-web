@@ -1,5 +1,76 @@
 import { describe, expect, it } from 'vitest';
+import {
+  createPgD1FromClient,
+  isReadOnlySelectSql,
+  type PgD1Client,
+} from '../../../../shared/pg-d1';
 import { createPgD1, normalizePostgresTimestamp, translateD1SqlToPostgres } from './pg-d1';
+
+interface StubRow {
+  readonly id?: string;
+  readonly user_id?: string | number | null | Uint8Array;
+  readonly provider?: string;
+  readonly total?: number;
+  readonly ok?: number;
+  readonly count?: number;
+}
+
+interface StubQueryLog {
+  readonly sql: string;
+  readonly params: ReadonlyArray<string | number | null | Uint8Array>;
+}
+
+function makeStubResult(rows: ReadonlyArray<StubRow>, count = 0) {
+  return {
+    count,
+    [Symbol.iterator]: () => rows[Symbol.iterator](),
+  };
+}
+
+function makeStubClient(
+  handler: (
+    sql: string,
+    params: ReadonlyArray<string | number | null | Uint8Array>
+  ) => Promise<{ readonly count: number; [Symbol.iterator](): Iterator<StubRow> }>
+) {
+  const clientUnsafeCalls: StubQueryLog[] = [];
+  const txUnsafeCalls: StubQueryLog[] = [];
+  let beginCalls = 0;
+
+  const makePending = (
+    log: StubQueryLog[],
+    sql: string,
+    params: ReadonlyArray<string | number | null | Uint8Array> = []
+  ) => {
+    log.push({ sql, params });
+    const promise = handler(sql, params);
+    return Object.assign(promise, {
+      values: () =>
+        Promise.resolve({
+          columns: [],
+          [Symbol.iterator]: () => [][Symbol.iterator](),
+        }),
+    });
+  };
+
+  const client: PgD1Client = {
+    unsafe: (sql, params) => makePending(clientUnsafeCalls, sql, params),
+    begin: async callback => {
+      beginCalls += 1;
+      return callback({
+        unsafe: (sql, params) => makePending(txUnsafeCalls, sql, params),
+      });
+    },
+    end: () => Promise.resolve(),
+  };
+
+  return {
+    client,
+    clientUnsafeCalls,
+    txUnsafeCalls,
+    getBeginCalls: () => beginCalls,
+  };
+}
 
 describe('PostgreSQL account database compatibility', () => {
   it('reads Better Auth table metadata from the PostgreSQL catalog for quoted and unquoted names', () => {
@@ -99,6 +170,114 @@ describe('PostgreSQL account database compatibility', () => {
       expect(() => handle.db.prepare('SELECT ?').bind(new Date('invalid'))).toThrow(RangeError);
       expect(() => handle.db.prepare('SELECT ?').bind(Number.NaN)).toThrow(RangeError);
       expect(stmt).toBeDefined();
+    } finally {
+      await handle.close();
+    }
+  });
+});
+
+describe('pg-d1 batch read-only optimization', () => {
+  it('classifies single read-only SELECT and WITH ... SELECT queries safely', () => {
+    expect(
+      isReadOnlySelectSql('SELECT id, updated_at, created_at FROM auth_session WHERE user_id = ?')
+    ).toBe(true);
+    expect(isReadOnlySelectSql('/* leading */ SELECT 1; -- trailing')).toBe(true);
+    expect(
+      isReadOnlySelectSql(
+        `WITH active AS (SELECT id FROM machines WHERE is_active = 1)
+         SELECT id, 'INSERT INTO fake' AS note, "delete" FROM active -- UPDATE ignored`
+      )
+    ).toBe(true);
+    expect(
+      isReadOnlySelectSql(
+        'WITH RECURSIVE seq(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 3) SELECT n FROM seq'
+      )
+    ).toBe(true);
+
+    // Writes, DDL, locking, data-modifying CTEs, and multi-statement SQL must stay transactional.
+    expect(isReadOnlySelectSql('INSERT INTO users (id) VALUES (?)')).toBe(false);
+    expect(isReadOnlySelectSql('UPDATE auth_user SET name = ? WHERE id = ?')).toBe(false);
+    expect(isReadOnlySelectSql('DELETE FROM auth_session WHERE id = ?')).toBe(false);
+    expect(isReadOnlySelectSql('CREATE TABLE foo (id int)')).toBe(false);
+    expect(isReadOnlySelectSql('WITH d AS (DELETE FROM t RETURNING id) SELECT id FROM d')).toBe(
+      false
+    );
+    expect(isReadOnlySelectSql('WITH cte AS (SELECT 1) INSERT INTO t SELECT * FROM cte')).toBe(
+      false
+    );
+    expect(isReadOnlySelectSql('SELECT * FROM machines FOR UPDATE')).toBe(false);
+    expect(isReadOnlySelectSql('SELECT * FROM machines FOR SHARE')).toBe(false);
+    expect(isReadOnlySelectSql('SELECT * INTO backup_users FROM users')).toBe(false);
+    expect(isReadOnlySelectSql('SELECT 1; SELECT 2')).toBe(false);
+    expect(isReadOnlySelectSql('PRAGMA table_info(auth_session)')).toBe(false);
+  });
+
+  it('skips BEGIN/COMMIT for read-only batches while preserving ordering and errors', async () => {
+    const stub = makeStubClient(async (sql, params) => {
+      if (sql.includes('auth_session')) {
+        return makeStubResult([{ id: 's1', user_id: params[0] ?? null }], 0);
+      }
+      if (sql.includes('auth_account')) {
+        return makeStubResult([{ provider: 'github', user_id: params[0] ?? null }], 0);
+      }
+      if (sql.includes('boom')) {
+        throw new Error('query failed');
+      }
+      return makeStubResult([{ ok: 1 }], 0);
+    });
+
+    const handle = createPgD1FromClient(stub.client);
+    try {
+      expect(await handle.db.batch([])).toEqual([]);
+      expect(stub.getBeginCalls()).toBe(0);
+
+      const results = await handle.db.batch([
+        handle.db.prepare('SELECT id FROM auth_session WHERE user_id = ?').bind('u1'),
+        handle.db
+          .prepare(
+            'WITH acc AS (SELECT provider FROM auth_account WHERE user_id = ?) SELECT * FROM acc'
+          )
+          .bind('u1'),
+      ]);
+
+      expect(stub.getBeginCalls()).toBe(0);
+      expect(stub.txUnsafeCalls).toHaveLength(0);
+      expect(stub.clientUnsafeCalls).toHaveLength(2);
+      expect(results.map(r => r.results)).toEqual([
+        [{ id: 's1', user_id: 'u1' }],
+        [{ provider: 'github', user_id: 'u1' }],
+      ]);
+      expect(results.every(r => r.success)).toBe(true);
+
+      await expect(
+        handle.db.batch([handle.db.prepare('SELECT 1'), handle.db.prepare('SELECT boom FROM t')])
+      ).rejects.toThrow('query failed');
+      expect(stub.getBeginCalls()).toBe(0);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it('uses a transaction for batches containing writes or DDL', async () => {
+    const stub = makeStubClient(async sql => {
+      if (sql.startsWith('INSERT')) {
+        return makeStubResult([], 1);
+      }
+      return makeStubResult([{ total: 1 }], 0);
+    });
+
+    const handle = createPgD1FromClient(stub.client);
+    try {
+      const results = await handle.db.batch([
+        handle.db.prepare('INSERT INTO audit_log (id) VALUES (?)').bind('a1'),
+        handle.db.prepare('SELECT COUNT(*) AS total FROM audit_log'),
+      ]);
+
+      expect(stub.getBeginCalls()).toBe(1);
+      expect(stub.clientUnsafeCalls).toHaveLength(0);
+      expect(stub.txUnsafeCalls).toHaveLength(2);
+      expect(results[0]?.meta.changes).toBe(1);
+      expect(results[1]?.results).toEqual([{ total: 1 }]);
     } finally {
       await handle.close();
     }

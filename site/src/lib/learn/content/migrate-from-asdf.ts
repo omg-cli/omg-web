@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Test OMG on a single project while keeping your existing asdf setup and .tool-versions files completely untouched.',
+      focus: [
+        'Recording your current asdf baseline before changing anything',
+        'Testing one supported runtime in OMG’s isolated data directory',
+        'Avoiding risky all-at-once migrations so your working setup stays safe',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Install a matching runtime from .tool-versions, verify PATH resolution in a separate shell session, and run your project’s test suite before retiring asdf shims.',
+      focus: [
+        'Reading .tool-versions pins (including asdf’s nodejs alias) with omg use node',
+        'Testing eval "$(omg hook bash)" in a fresh shell and comparing command -v node',
+        'Cleaning up asdf shims from PATH only after project checks pass',
+      ],
+    },
+    expert: {
+      summary:
+        'Evaluate architectural boundaries between asdf shims and OMG’s prompt-time PATH hook, including custom plugins, multi-version .tool-versions lines, and non-interactive shells.',
+      focus: [
+        'Zero-shim interactive PATH hook vs asdf shims in non-interactive or subshell contexts',
+        'First-version parsing limits in .tool-versions and supported OMG runtime names',
+        'Deciding which repositories should stay on asdf plugins vs consolidate onto OMG',
+      ],
+    },
+  },
   sections: [
     {
       id: 'decide',
       heading: 'Start with one project, not your whole asdf setup',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -28,6 +58,7 @@ export const content: LearningContent = {
     {
       id: 'install-runtime',
       heading: 'Install one pinned runtime with OMG',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -50,6 +81,7 @@ export const content: LearningContent = {
     {
       id: 'shell',
       heading: 'Check which Node.js your shell runs',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -84,6 +116,7 @@ export const content: LearningContent = {
     {
       id: 'choose',
       heading: 'Keep asdf where its plugins matter',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',

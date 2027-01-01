@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SITE_ORIGIN } from '../../../../shared/public-site';
-import { documentationEntries } from './documentation.server';
+import { agentResponse, documentationEntries } from './documentation.server';
 
 const RELEASE_SOURCE =
   'https://github.com/omg-cli/omg/blob/b30fea266fb21df51f671892000a1b19e37039f3/';
@@ -228,5 +228,15 @@ describe('assembled documentation catalog and agent exports', () => {
   ])('retains provider-specific applicability in the $name guide', async ({ name, facts }) => {
     const markdown = await markdownAt(`/runtimes/${name}/`);
     for (const fact of facts) expect(markdown).toContain(fact);
+  });
+
+  it('emits Content-Signal and x-markdown-tokens headers from agentResponse', () => {
+    const body = '# Hello OMG\n\nSome markdown content.';
+    const response = agentResponse(body);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('text/markdown; charset=utf-8');
+    expect(response.headers.get('content-signal')).toBe('search=yes, ai-input=yes, ai-train=yes');
+    expect(response.headers.get('x-markdown-tokens')).toBe(String(Math.ceil(body.length / 4)));
+    expect(agentResponse('').headers.get('x-markdown-tokens')).toBe('1');
   });
 });

@@ -8,10 +8,40 @@ import { docsTopicMeta } from '../topics';
 
 export const installationTopic: DocsTopic = {
   ...docsTopicMeta('installation'),
+  tracks: {
+    beginner: {
+      summary:
+        'Install OMG in one command, verify that it works with omg --version and omg doctor, and turn on your shell hook.',
+      focus: [
+        'Run the universal installer into ~/.local/bin',
+        'Verify the binary with omg --version and omg doctor',
+        'Enable Bash, Zsh, or Fish shell integration and fix PATH if needed',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Choose the right platform archive, match Debian or Ubuntu APT 6 vs APT 7 ABIs, keep OMG updated, and uninstall cleanly.',
+      focus: [
+        'Platform packages and WSL2 Linux guest requirements',
+        'APT 6 (Debian 12 and Ubuntu 24.04) vs APT 7 (Debian 13 and Ubuntu 26.04) ABI matching',
+        'Atomic updates with omg self-update and clean script uninstall',
+      ],
+    },
+    expert: {
+      summary:
+        'Verify offline Sigstore provenance bundles, build backend-specific binaries from source, and automate non-interactive CI installs.',
+      focus: [
+        'Pinned OMG_VERSION, OMG_SKIP_SHELL=1, and OMG_NO_TELEMETRY=1 automation flags',
+        'Offline Sigstore bundle checks with omg-release.sigstore.json and omg audit slsa --bundle',
+        'Backend-specific cargo build --locked source builds and omgd daemon pairing',
+      ],
+    },
+  },
   sections: [
     {
       id: 'installer',
-      heading: 'Install with the universal installer',
+      heading: 'First install with the universal installer',
+      level: 'beginner',
       blocks: [
         {
           kind: 'diagram',
@@ -50,24 +80,84 @@ export const installationTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'The universal installer detects your operating system and package backend, downloads the matching release binaries, and installs them to ~/.local/bin. It requires the GitHub CLI (gh) to verify the release attestation.',
+            'The universal installer detects your operating system and native package manager, downloads the matching release binaries, and copies omg and omgd into ~/.local/bin. Before moving anything into place, it checks the archive SHA-256 checksum and uses the GitHub CLI (gh) to verify the release attestation.',
           ],
         },
         {
           kind: 'commands',
-          title: 'Linux and macOS, including WSL',
+          title: 'Linux and macOS, including WSL2',
           commands: [`curl -fsSL ${SITE_ORIGIN}/install.sh | bash`],
         },
         {
           kind: 'note',
           tone: 'info',
-          text: 'Native Windows is not supported. Run the installer inside a supported WSL2 Linux guest so OMG uses its package backend. The v0.2.1 release publishes APT 6 archives for Debian 12 and Ubuntu 24.04, an APT 7 debian-trixie archive for Debian 13 and Ubuntu 26.04, and Sigstore provenance bundles (omg-release.sigstore.json) across Linux and macOS archives.',
+          text: 'Native Windows is not supported. Run the installer inside a supported WSL2 Linux guest so OMG uses its native package backend. The v0.2.1 release publishes APT 6 archives for Debian 12 and Ubuntu 24.04, an APT 7 debian-trixie archive for Debian 13 and Ubuntu 26.04, and Sigstore provenance bundles (omg-release.sigstore.json) across Linux and macOS archives.',
+        },
+      ],
+    },
+    {
+      id: 'setup',
+      heading: 'Shell integration and quick verification',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'After the installer finishes, open a new terminal or reload your shell profile so ~/.local/bin is on PATH. Then verify the installed version, run the built-in health check, and enable the shell hook so project runtimes switch automatically when you change directories.',
+          ],
+        },
+        {
+          kind: 'steps',
+          steps: [
+            {
+              text: 'Enable the shell hook so runtime versions switch when you change directories.',
+              command: 'echo \'eval "$(omg hook bash)"\' >> ~/.bashrc',
+            },
+            {
+              text: 'For Zsh, add eval "$(omg hook zsh)" to ~/.zshrc. For Fish, add omg hook fish | source to ~/.config/fish/config.fish.',
+            },
+            {
+              text: 'Verify the installation and run the health check.',
+              command: 'omg --version && omg doctor',
+            },
+            {
+              text: 'Optionally install tab completions for your shell.',
+              command: 'omg completions zsh',
+            },
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'info',
+          text: 'omg doctor checks connectivity, required tools, package-backend health, the daemon, PATH, and the shell hook. Add --network to test mirrors. Add --eol to find end-of-life runtimes.',
+        },
+      ],
+    },
+    {
+      id: 'path-problems',
+      heading: 'If the command is not found',
+      level: 'beginner',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'The installer places the binary in ~/.local/bin. If your shell reports command not found, add ~/.local/bin to PATH and restart your terminal. If the binary exists in ~/.local/bin but will not execute, restore its execute permission.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Fix PATH and permissions',
+          commands: [
+            'echo \'export PATH="$HOME/.local/bin:$PATH"\' >> ~/.bashrc',
+            'chmod +x ~/.local/bin/omg',
+          ],
         },
       ],
     },
     {
       id: 'platforms',
-      heading: 'Platform packages',
+      heading: 'Platform packages and APT ABI selection',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -99,92 +189,35 @@ export const installationTopic: DocsTopic = {
           title: 'Backend and feature matrix',
           columns: ['Backend', 'What it means'],
           rows: [
-            ['Arch (`arch`)', 'libalpm plus AUR workflows; the default source-build feature set'],
+            ['Arch (arch)', 'libalpm plus AUR workflows; the default source-build feature set'],
             [
-              'Debian/Ubuntu (`debian`)',
+              'Debian/Ubuntu (debian)',
               'Native APT operations; source builds need libapt-pkg-dev and native build headers',
             ],
             [
-              'Fedora (`fedora`)',
+              'Fedora (fedora)',
               'DNF/RPM operations with snapshot, history, status, SBOM, and live install-time advisory admission; source builds use the pure-Rust RPM database path',
             ],
             [
-              'Apple Silicon macOS (`macos`)',
+              'Apple Silicon macOS (macos)',
               'Homebrew package operations; published macOS binaries are ARM64',
             ],
             [
-              'Debian index/test (`debian-pure`)',
+              'Debian index/test (debian-pure)',
               'Pure-Rust index fixtures only; refuses live package mutations',
             ],
             [
               'Windows',
-              'No native backend or binary; install inside WSL and use the guest distribution backend',
+              'No native backend or binary; install inside WSL2 and use the guest distribution backend',
             ],
-          ],
-        },
-      ],
-    },
-    {
-      id: 'setup',
-      heading: 'Shell integration and first checks',
-      blocks: [
-        {
-          kind: 'steps',
-          steps: [
-            {
-              text: 'Enable the shell hook so runtime versions switch when you change directories.',
-              command: 'echo \'eval "$(omg hook bash)"\' >> ~/.bashrc',
-            },
-            {
-              text: 'For Zsh, add the same hook to ~/.zshrc. For Fish, add omg hook fish | source to ~/.config/fish/config.fish.',
-            },
-            { text: 'Verify the installation.', command: 'omg --version && omg doctor' },
-            {
-              text: 'Optionally install completions for your shell.',
-              command: 'omg completions zsh',
-            },
-          ],
-        },
-        {
-          kind: 'note',
-          tone: 'info',
-          text: 'omg doctor checks connectivity, required tools, package-backend health, the daemon, PATH, and the shell hook. Add --network to test mirrors. Add --eol to find end-of-life runtimes.',
-        },
-      ],
-    },
-    {
-      id: 'options',
-      heading: 'Installer options',
-      blocks: [
-        {
-          kind: 'paragraphs',
-          paragraphs: [
-            'The installer reads environment variables. Put them on the bash side of the pipe, not in front of curl, so they reach the installer process.',
-          ],
-        },
-        {
-          kind: 'table',
-          title: 'Installer environment variables',
-          columns: ['Variable', 'Effect'],
-          rows: [
-            ['OMG_NO_TELEMETRY=1', 'Skip the telemetry consent prompt and keep telemetry disabled'],
-            ['OMG_SKIP_SHELL=1', 'Skip shell integration setup'],
-            ['OMG_VERSION=v0.2.1', 'Install a specific release'],
-            ['INSTALL_DIR=~/.omg/bin', 'Install to a custom directory'],
-          ],
-        },
-        {
-          kind: 'commands',
-          title: 'Combine options in one command',
-          commands: [
-            `curl -fsSL ${SITE_ORIGIN}/install.sh | OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 bash`,
           ],
         },
       ],
     },
     {
       id: 'updating',
-      heading: 'Updating and uninstalling',
+      heading: 'Updating and clean uninstall',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'commands',
@@ -215,18 +248,81 @@ export const installationTopic: DocsTopic = {
       ],
     },
     {
-      id: 'source-builds',
-      heading: 'Build from source',
+      id: 'options',
+      heading: 'Automation flags for CI and provisioning',
+      level: 'expert',
       blocks: [
         {
           kind: 'paragraphs',
           paragraphs: [
-            'Source builds use the Rust toolchain pinned by the repository. Select exactly one package backend with `--no-default-features`; feature names are additive. A source build is not the same trust path as a release archive and should come from a reviewed checkout.',
+            'The installer reads environment variables for unattended installs. Put them on the bash side of the pipe, not in front of curl, so they reach the installer process.',
+          ],
+        },
+        {
+          kind: 'table',
+          title: 'Installer environment variables',
+          columns: ['Variable', 'Effect'],
+          rows: [
+            ['OMG_VERSION=v0.2.1', 'Pin and install a specific release tag'],
+            ['OMG_SKIP_SHELL=1', 'Skip shell profile edits and hook setup'],
+            ['OMG_NO_TELEMETRY=1', 'Skip the telemetry consent prompt and keep telemetry disabled'],
+            ['INSTALL_DIR=~/.omg/bin', 'Install omg and omgd into a custom directory'],
           ],
         },
         {
           kind: 'commands',
-          title: 'Backend-specific builds',
+          title: 'Non-interactive pinned install for CI or provisioning',
+          commands: [
+            `curl -fsSL ${SITE_ORIGIN}/install.sh | OMG_VERSION=v0.2.1 OMG_NO_TELEMETRY=1 OMG_SKIP_SHELL=1 bash`,
+          ],
+        },
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'For CI pipelines, install a pinned OMG release in a setup step, add ~/.local/bin to PATH, then install the runtime requested by the committed project pin with omg use node before running omg run build. Shell startup files are not normally loaded by CI steps; expose the installed runtime directory on PATH and verify node --version in the step that runs the build.',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'provenance',
+      heading: 'Offline Sigstore provenance verification',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Release v0.2.1 publishes Sigstore provenance bundles (omg-release.sigstore.json) alongside Linux and macOS release archives. In air-gapped or strictly audited environments, you can verify a downloaded release tarball offline by passing the bundle to omg audit slsa along with the expected signer identity and OIDC issuer.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Verify a downloaded archive offline with its Sigstore bundle',
+          commands: [
+            'omg audit slsa artifacts/omg-v0.2.1-x86_64-linux-arch.tar.gz --bundle omg-release.sigstore.json --certificate-identity "$EXPECTED_SIGNER_IDENTITY" --certificate-oidc-issuer "https://token.actions.githubusercontent.com"',
+          ],
+        },
+        {
+          kind: 'note',
+          tone: 'warning',
+          text: 'Both --certificate-identity and --certificate-oidc-issuer are required. Offline bundle verification checks the artifact digest, Fulcio certificate chain, and Rekor signed entry timestamp against the identity you supply; it does not certify a SLSA build level.',
+        },
+      ],
+    },
+    {
+      id: 'source-builds',
+      heading: 'Reproducible builds from source',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'Source builds use the Rust toolchain pinned by the repository and --locked to enforce the committed Cargo.lock. Select exactly one package backend with --no-default-features; feature names are additive. A source build is not the same trust path as a signed release archive and should come from a reviewed checkout.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Backend-specific release builds',
           commands: [
             'cargo build --release --locked --no-default-features --features arch,pgp,license',
             'cargo build --release --locked --no-default-features --features debian,pgp,license',
@@ -238,13 +334,14 @@ export const installationTopic: DocsTopic = {
         {
           kind: 'note',
           tone: 'warning',
-          text: 'The optional license feature gates only `omg account`. It is not a local paywall. The `debian-pure` feature is for indexing and test fixtures and refuses live Debian or Ubuntu mutations. Native Windows has no Cargo backend feature.',
+          text: 'The optional license feature gates only omg account. It is not a local paywall. The debian-pure feature is for indexing and test fixtures and refuses live Debian or Ubuntu mutations. Native Windows has no Cargo backend feature.',
         },
       ],
     },
     {
       id: 'daemon',
       heading: 'Daemon and release pairing',
+      level: 'expert',
       blocks: [
         {
           kind: 'commands',
@@ -254,33 +351,7 @@ export const installationTopic: DocsTopic = {
         {
           kind: 'paragraphs',
           paragraphs: [
-            'Release archives pair `omg` with `omgd` on supported Linux and macOS targets. Restart a running daemon after `omg self-update` so it loads the new binary. In v0.2.1, vulnerability audits can use the direct package backend when no daemon is available, and install-time advisory and behavioral admission runs across Arch, Debian/Ubuntu, Fedora, Homebrew, managed runtimes, and tools. Metrics still need daemon support.',
-          ],
-        },
-      ],
-    },
-    {
-      id: 'path-problems',
-      heading: 'If the command is not found',
-      blocks: [
-        {
-          kind: 'paragraphs',
-          paragraphs: [
-            'The installer places the binary in ~/.local/bin. If that directory is missing from PATH, add it and restart the shell. If the binary exists but will not run, restore its execute permission.',
-          ],
-        },
-        {
-          kind: 'commands',
-          title: 'Fix PATH and permissions',
-          commands: [
-            'echo \'export PATH="$HOME/.local/bin:$PATH"\' >> ~/.bashrc',
-            'chmod +x ~/.local/bin/omg',
-          ],
-        },
-        {
-          kind: 'paragraphs',
-          paragraphs: [
-            'For CI pipelines, install a chosen OMG release in a setup step, add ~/.local/bin to PATH, then install the runtime requested by the committed project pin with omg use node before running omg run build. Shell startup files are not normally loaded by CI steps; expose the installed runtime directory on PATH and verify node --version in the step that runs the build.',
+            'Release archives pair omg with omgd on supported Linux and macOS targets. Restart a running daemon after omg self-update so it loads the new binary. In v0.2.1, vulnerability audits can use the direct package backend when no daemon is available, and install-time advisory and behavioral admission runs across Arch, Debian/Ubuntu, Fedora, Homebrew, managed runtimes, and tools. Metrics still need daemon support.',
           ],
         },
       ],

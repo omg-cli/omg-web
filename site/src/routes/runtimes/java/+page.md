@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install an Eclipse Temurin JDK by its major version number (like 21) and check that java and javac work in your terminal.'
+    focus:
+      - 'Pick a feature release from omg list java --available and install it with omg use java 21'
+      - 'Check java --version and javac --version at a fresh prompt after enabling the shell hook'
+      - 'Pin the feature number (such as 21) in .java-version—not a full patch number like 21.0.5'
+  intermediate:
+    summary: 'Pin Java feature releases per project, export JAVA_HOME for Maven or Gradle, and switch or uninstall JDK features.'
+    focus:
+      - 'Export JAVA_HOME="$(omg config get data_dir)/versions/java/21" when build tools or IDEs need it'
+      - 'Use .java-version (precedes .tool-versions and mise layers) for automatic PATH switching'
+      - 'Switch to another feature before running omg use java FEATURE --uninstall'
+  expert:
+    summary: 'Understand Adoptium SHA-256 verification, feature-level directory reuse, and when exact JDK patch pinning is out of scope.'
+    focus:
+      - 'Rely on Adoptium API metadata and SHA-256 archive verification before staged activation'
+      - 'Note omg use java 21 reuses an existing feature directory and does not force-refresh security patches'
+      - 'Account for the absence of latest/lts aliases and use a dedicated patch-pinning flow if exact JDK build pins are mandatory'
 ---
 
 ## Install a JDK by feature number

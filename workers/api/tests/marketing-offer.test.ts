@@ -176,7 +176,7 @@ describe('marketing introductory offer', () => {
 
   it.each([
     { stage: 'prod', origin: ACCOUNT_ORIGIN },
-    { stage: 'staging', origin: 'https://staging.getomg.xyz' },
+    { stage: 'staging', origin: 'https://staging.getomg.dev' },
   ])('binds an issued code and returns checkout to $stage', async ({ stage, origin }) => {
     const customerId = 'offer-checkout-customer';
     const token = 'offer-checkout-session-token';

@@ -16,6 +16,25 @@ implementation:
   - src/cli/daemon_status.rs
   - src/core/paths.rs
   - src/cli/args.rs
+tracks:
+  beginner:
+    summary: 'Learn what the optional omgd background helper does, how to check if it is running, and why ordinary OMG commands work without it.'
+    focus:
+      - 'Check whether omgd is active with omg daemon-status and read the printed message'
+      - 'Skip the daemon if you do not need it—search, install, remove, and update work directly'
+      - 'Start omg daemon --foreground in a spare terminal when you want to see live logs'
+  intermediate:
+    summary: 'Run omgd as a Linux user service, keep cached package status warm, and restart the daemon after upgrading OMG.'
+    focus:
+      - 'Manage your Linux user unit with systemctl --user status/restart omgd.service and journalctl'
+      - 'Always restart omgd after updating OMG so the running process matches omg --version'
+      - 'Expect up to five minutes of lag on cached prompt counters between background refreshes'
+  expert:
+    summary: 'Verify Unix socket security, path resolution order, graceful shutdown semantics, and monitoring exit-code caveats.'
+    focus:
+      - 'Trace 5-step socket resolution (OMG_SOCKET_PATH -> XDG_RUNTIME_DIR -> /run/user/UID -> /tmp/omg-UID -> data dir)'
+      - 'Enforce 0600 socket / 0700 parent ownership checks; remember root ignores caller OMG_* path overrides'
+      - 'Do not use omg daemon-status exit code alone for readiness checks in v0.2.1; inspect text or omg metrics'
 ---
 
 ## Decide whether to run omgd

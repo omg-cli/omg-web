@@ -14,6 +14,25 @@ implementation:
   - src/core/task_runner.rs
   - src/config/mise_env.rs
   - src/cli/args.rs
+tracks:
+  beginner:
+    summary: 'Run common project commands like build and test with omg run instead of remembering each language ecosystem''s task tool.'
+    focus:
+      - 'Run omg run build or omg run test from your project folder and pass extra flags after --'
+      - 'Check what OMG detected in the printed ecosystem and source file before it executes'
+      - 'Review unfamiliar repositories first—omg run executes project-defined scripts'
+  intermediate:
+    summary: 'Resolve multi-ecosystem projects, run tasks in watch or parallel mode, and use supported mise task definitions.'
+    focus:
+      - 'Pick an ecosystem explicitly with --using or persist per-task defaults under [scripts] in .omg.toml'
+      - 'Use --watch for edit-test loops or comma-separated names with --parallel for independent tasks'
+      - 'Layer mise environments with MISE_ENV and run declared [tasks] with depends and dir support'
+  expert:
+    summary: 'Control task discovery precedence, fallback chains, mise environment execution boundaries, and deterministic CI runs.'
+    focus:
+      - 'Account for priority order (Rust > JS > Python > Go > Ruby > Java > PHP > mise > Make) and marker fallbacks'
+      - 'Pin JS managers explicitly when using bun.lock or exact Corepack versions, and note deno.jsonc is not discovered'
+      - 'Preinstall runtimes and pass --using in CI since omg run has no --yes flag and fails on unresolved ties'
 ---
 
 ## Prepare the project

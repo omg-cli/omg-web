@@ -7,10 +7,7 @@ import {
   readBoundedUrlEncodedForm,
   readSingleFormParameter,
 } from '../../../lib/server/bounded-form.server';
-import {
-  loadUserServiceSession,
-  sendPrivateWorkerPayload,
-} from '../../../lib/server/licensing-service.server';
+import { sendUserPrivateWorkerPayload } from '../../../lib/server/licensing-service.server';
 import type { Actions, PageServerLoad } from './$types';
 
 const REVOKE_FORM_LIMIT = 4 * 1024;
@@ -58,30 +55,33 @@ export const actions = {
       });
     }
 
-    let machineRow: unknown = null;
-    try {
-      machineRow = await env.DB.prepare(
-        `SELECT m.machine_id AS "machineId"
-         FROM machines m
-         JOIN licenses l ON l.id = m.license_id
-         JOIN customers c ON c.id = l.customer_id
-         WHERE lower(c.email) = lower(?)
-           AND m.is_active = 1
-           AND m.first_seen_at = ?
-           AND (m.hostname = ? OR (? = '' AND m.hostname IS NULL))
-         LIMIT 1`
+    const decodedRow = await Effect.runPromiseExit(
+      Effect.tryPromise(() =>
+        env.DB.prepare(
+          `SELECT m.machine_id AS "machineId"
+           FROM machines m
+           JOIN licenses l ON l.id = m.license_id
+           JOIN customers c ON c.id = l.customer_id
+           WHERE lower(c.email) = lower(?)
+             AND m.is_active = 1
+             AND m.first_seen_at = ?
+             AND (m.hostname = ? OR (? = '' AND m.hostname IS NULL))
+           LIMIT 1`
+        )
+          .bind(identity.user.email, firstSeenAt, hostname, hostname)
+          .first()
       )
-        .bind(identity.user.email, firstSeenAt, hostname, hostname)
-        .first();
-    } catch {
+    );
+
+    if (Exit.isFailure(decodedRow)) {
       return fail(503, {
         kind: 'machine-error' as const,
         message: 'Machine revocation is temporarily unavailable.',
       });
     }
 
-    const decodedRow = Schema.decodeUnknownExit(MachineLookupRowSchema)(machineRow);
-    if (Exit.isFailure(decodedRow)) {
+    const parsedRow = Schema.decodeUnknownExit(MachineLookupRowSchema)(decodedRow.value);
+    if (Exit.isFailure(parsedRow)) {
       return fail(404, {
         kind: 'machine-error' as const,
         message: 'That machine is no longer active on this account.',
@@ -89,18 +89,14 @@ export const actions = {
     }
 
     const revokeExit = await Effect.runPromiseExit(
-      loadUserServiceSession(identity.user, env).pipe(
-        Effect.flatMap(session =>
-          sendPrivateWorkerPayload(
-            env,
-            session,
-            '/api/dashboard/machines/revoke',
-            'account-machines',
-            REVOKE_RESPONSE_LIMIT,
-            RevokeResponseSchema,
-            { machine_id: decodedRow.value.machineId }
-          )
-        )
+      sendUserPrivateWorkerPayload(
+        identity.user,
+        env,
+        '/api/dashboard/machines/revoke',
+        'account-machines',
+        REVOKE_RESPONSE_LIMIT,
+        RevokeResponseSchema,
+        { machine_id: parsedRow.value.machineId }
       )
     );
 

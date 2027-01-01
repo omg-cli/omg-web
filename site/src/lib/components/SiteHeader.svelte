@@ -54,7 +54,9 @@
                 : undefined}
             >
               {link.label}{#if link.external}<span class="ext-mark" aria-hidden="true">↗</span><span
-                  class="sr-only"> (external site)</span
+                  class="sr-only"
+                >
+                  (external site)</span
                 >{/if}
             </a>
           </li>
@@ -81,7 +83,9 @@
               onclick={closeMenu}
             >
               {link.label}{#if link.external}<span class="ext-mark" aria-hidden="true">↗</span><span
-                  class="sr-only"> (external site)</span
+                  class="sr-only"
+                >
+                  (external site)</span
                 >{/if}
             </a>
           </li>

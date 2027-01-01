@@ -1,4 +1,30 @@
+import { Effect } from 'effect';
+
 const VERSION_PATTERN = /^v\d+\.\d+\.\d+$/u;
+
+class LatestReleaseFetchError {
+  readonly _tag = 'LatestReleaseFetchError';
+  constructor(readonly cause: unknown) {}
+}
+
+function fetchLatestRelease(
+  signal: AbortSignal
+): Effect.Effect<string | null, LatestReleaseFetchError> {
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () => fetch('/api/latest-release/', { signal }),
+      catch: cause => new LatestReleaseFetchError(cause),
+    });
+    if (!response.ok) {
+      return null;
+    }
+    const value = yield* Effect.tryPromise({
+      try: () => response.text(),
+      catch: cause => new LatestReleaseFetchError(cause),
+    });
+    return VERSION_PATTERN.test(value) ? value : null;
+  });
+}
 
 /** Read the site's R2-backed release marker after hydration. */
 export class LatestReleaseView {
@@ -21,18 +47,16 @@ export class LatestReleaseView {
   }
 
   async #fetchRelease(controller: AbortController): Promise<void> {
-    try {
-      const response = await fetch('/api/latest-release/', { signal: controller.signal });
-      if (!response.ok) {
-        if (!controller.signal.aborted) this.#version = null;
-        return;
-      }
-      const value = await response.text();
-      if (!controller.signal.aborted) {
-        this.#version = VERSION_PATTERN.test(value) ? value : null;
-      }
-    } catch {
-      if (!controller.signal.aborted) this.#version = null;
+    const version = await Effect.runPromise(
+      fetchLatestRelease(controller.signal).pipe(
+        Effect.match({
+          onFailure: () => null,
+          onSuccess: value => value,
+        })
+      )
+    );
+    if (!controller.signal.aborted) {
+      this.#version = version;
     }
   }
 }

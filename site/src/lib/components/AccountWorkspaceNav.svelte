@@ -1,11 +1,6 @@
 <script lang="ts">
   type AccountWorkspaceRoute =
-    | 'overview'
-    | 'analytics'
-    | 'achievements'
-    | 'machines'
-    | 'organization'
-    | 'settings';
+    'overview' | 'analytics' | 'achievements' | 'machines' | 'organization' | 'settings';
 
   let {
     active,

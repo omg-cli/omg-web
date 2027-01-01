@@ -23,11 +23,7 @@ depends on the decoded usage aggregate. This reduces the post-license reads
 from 13 database calls to two, with the same 14 SQL statements, bindings,
 row decoders, response fields, and tenant filters as the sequential handler.
 
-The batch includes machines, usage, achievements, subscription and invoice
-history, package/runtime dimensions, and global statistics. Future paid-tier
-fields remain part of the contract. A failed or incomplete batch returns an
-error rather than a partial dashboard response. Authorization and missing-license
-rejections happen before the batch.
+See the [dashboard tests](../../workers/api/tests/account-dashboard.test.ts) for the authorization, error and response contracts.
 
 [D1 executes batched statements sequentially within one transaction](https://developers.cloudflare.com/d1/worker-api/d1-database/#batch),
 reducing network round trips. The dependent rank query is outside that

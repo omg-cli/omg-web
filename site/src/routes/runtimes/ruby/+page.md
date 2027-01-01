@@ -15,6 +15,25 @@ implementation:
   - src/runtimes/common.rs
   - src/cli/runtimes.rs
   - src/hooks/mod.rs
+tracks:
+  beginner:
+    summary: 'Install a prebuilt Ruby version without waiting for a source compile, check ruby and gem work, and pin .ruby-version.'
+    focus:
+      - 'Pick a numeric release from omg list ruby --available and install it with omg use ruby 3.2'
+      - 'Verify both ruby --version and gem --version at a fresh prompt'
+      - 'Pin the exact Ruby version in .ruby-version and keep Bundler/Gemfile workflows as usual'
+  intermediate:
+    summary: 'Switch Ruby versions per project via .ruby-version or .tool-versions, resolve PATH conflicts, and remove old versions.'
+    focus:
+      - 'Use .ruby-version (precedes .tool-versions and mise layers); entering a folder never downloads Ruby'
+      - 'Compare omg which ruby with which -a ruby and which -a gem when another Ruby manager is installed'
+      - 'Switch to another installed Ruby before running omg use ruby VERSION --uninstall'
+  expert:
+    summary: 'Verify ruby-builder SHA-256 digests, Ubuntu 22.04 glibc assumptions on Linux, and native gem extension boundaries.'
+    focus:
+      - 'Rely on mandatory GitHub asset SHA-256 verification and staged layout validation before activation'
+      - 'Account for Linux prebuilts targeting Ubuntu 22.04 (glibc) and the absence of a latest alias or JRuby support'
+      - 'Provision system compilers and headers separately when project gems compile native C extensions'
 ---
 
 ## Choose a Ruby build

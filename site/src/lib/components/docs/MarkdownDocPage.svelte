@@ -1,11 +1,16 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
+  import { SITE_ORIGIN, SOCIAL_CARD, serializeJsonLd } from '../../../../../shared/public-site';
   import type { MarkdownDocumentMetadata } from '../../docs/markdown-document';
+  import { createAudienceController } from '../../docs/audience-controller.svelte';
   import SeoHead from '../SeoHead.svelte';
+  import DocsAudienceBar from './DocsAudienceBar.svelte';
+  import DocsBreadcrumbs from './DocsBreadcrumbs.svelte';
   import DocsReader from './DocsReader.svelte';
   import DocsOutline from './DocsOutline.svelte';
   import DocsPagination from './DocsPagination.svelte';
+  import DocsTrackBrief from './DocsTrackBrief.svelte';
   import DocActions from './DocActions.svelte';
   let {
     metadata,
@@ -16,13 +21,46 @@
     headings: readonly { readonly id: string; readonly title: string; readonly depth: number }[];
     children: Snippet;
   } = $props();
+
+  const audience = createAudienceController();
   const path = $derived(page.url.pathname);
+  const canonical = $derived(`${SITE_ORIGIN}${path}`);
   const sectionHref = $derived(path.startsWith('/runtimes/') ? '/runtimes/' : '/docs/');
   const sectionLabel = $derived(path.startsWith('/runtimes/') ? 'Runtimes' : 'Docs');
   const sourceHref = $derived(
     `https://github.com/${metadata.source.repo}/blob/${metadata.source.reviewedCommit}/${metadata.source.path}`
   );
   const shortCommit = $derived(metadata.source.reviewedCommit.slice(0, 7));
+  const structuredData = $derived(
+    serializeJsonLd({
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+            { '@type': 'ListItem', position: 2, name: sectionLabel, item: `${SITE_ORIGIN}${sectionHref}` },
+            { '@type': 'ListItem', position: 3, name: metadata.navLabel, item: canonical },
+          ],
+        },
+        {
+          '@type': 'TechArticle',
+          headline: metadata.title,
+          description: metadata.description,
+          url: canonical,
+          mainEntityOfPage: canonical,
+          dateModified: metadata.source.reviewedAt,
+          image: `${SITE_ORIGIN}${SOCIAL_CARD.path}`,
+          author: {
+            '@type': 'Organization',
+            name: 'OMG maintainers',
+            url: 'https://github.com/omg-cli/omg',
+          },
+          publisher: { '@id': `${SITE_ORIGIN}/#org` },
+        },
+      ],
+    })
+  );
 </script>
 
 <SeoHead
@@ -31,18 +69,19 @@
   {path}
   type="article"
   modifiedTime={metadata.source.reviewedAt}
+  {structuredData}
   markdownPath={`/markdown${path}`}
 />
 <DocsReader>
   <article class="markdown-document" data-doc-content>
     <div class="doc-main">
-      <nav class="breadcrumbs" aria-label="Breadcrumb">
-        <ol>
-          <li><a href="/">Home</a></li>
-          <li><a href={sectionHref}>{sectionLabel}</a></li>
-          <li><span aria-current="page">{metadata.navLabel}</span></li>
-        </ol>
-      </nav>
+      <DocsBreadcrumbs
+        items={[
+          { label: 'Home', href: '/' },
+          { label: sectionLabel, href: sectionHref },
+          { label: metadata.navLabel },
+        ]}
+      />
       <header>
         <h1>{metadata.title}</h1>
         <p class="description">{metadata.description}</p>
@@ -57,7 +96,9 @@
           <a href={sourceHref} target="_blank" rel="noopener noreferrer">{shortCommit} &#8599;</a>
         </p>
         <DocActions markdownHref={`/markdown${path}`} {sourceHref} />
+        <DocsAudienceBar value={audience.activeLevel} onchange={audience.select} />
       </header>
+      <DocsTrackBrief level={audience.activeLevel} tracks={metadata.tracks} />
       <div class="inline-outline">
         <DocsOutline variant="inline" headings={headings.filter(heading => heading.depth === 2)} />
       </div>
@@ -108,34 +149,6 @@
       position: sticky;
       top: 2rem;
     }
-  }
-  .breadcrumbs ol {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: var(--ink-muted);
-    font-family: var(--font-mono);
-    font-size: 0.75rem;
-  }
-  .breadcrumbs li {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .breadcrumbs li + li::before {
-    content: '/';
-    color: var(--rule-strong);
-  }
-  .breadcrumbs a {
-    color: var(--ink-muted);
-    text-decoration: none;
-  }
-  .breadcrumbs [aria-current='page'] {
-    color: var(--ink);
   }
   header {
     padding: 1.5rem 0 1.25rem;

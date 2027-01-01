@@ -1,10 +1,40 @@
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Understand the clean separation of jobs: OMG manages which version of Node.js is active, while npm or pnpm installs your project’s JavaScript packages.',
+      focus: [
+        'What OMG handles (Node.js runtime + PATH) vs what npm and pnpm handle (node_modules)',
+        'Avoiding lockfile mix-ups by keeping runtime and dependency tools distinct',
+        'Running project scripts with omg run without guessing npm run vs pnpm run',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Pair OMG’s automatic Node.js version switching with repeatable npm ci and pnpm frozen-lockfile installs and unified omg run script execution.',
+      focus: [
+        'Verifying the active Node.js runtime with omg which node before installing dependencies',
+        'Repeatable installs with npm ci and pnpm install --frozen-lockfile',
+        'Executing package.json scripts and forwarding flags through omg run',
+      ],
+    },
+    expert: {
+      summary:
+        'Keep CI pipelines deterministic across mixed JS/TS monorepos by understanding lockfile detection, packageManager precedence, bun.lock edge cases, and non-interactive runner ties.',
+      focus: [
+        'How OMG’s task runner resolves npm, pnpm, Yarn, Bun, and Deno from manifests and lockfiles',
+        'Setting packageManager explicitly for bun.lock repositories',
+        'Eliminating non-interactive CI ambiguity with --using and frozen lockfile checks',
+      ],
+    },
+  },
   sections: [
     {
       id: 'boundaries',
       heading: 'Toolchain responsibilities and boundaries',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
@@ -40,6 +70,7 @@ export const content: LearningContent = {
     {
       id: 'working-with-npm',
       heading: 'Working with an existing npm project',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -57,6 +88,7 @@ export const content: LearningContent = {
     {
       id: 'working-with-pnpm',
       heading: 'Working with an existing pnpm project',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -84,6 +116,7 @@ export const content: LearningContent = {
     {
       id: 'task-runner',
       heading: 'Cross-ecosystem task execution with OMG run',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -95,6 +128,25 @@ export const content: LearningContent = {
           kind: 'commands',
           title: 'Execute project scripts through OMG',
           commands: ['omg run dev', 'omg run build', 'omg run test -- --watch'],
+        },
+      ],
+    },
+    {
+      id: 'ci-and-lockfiles',
+      heading: 'CI lockfile discipline and runner edge cases',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'In CI and polyglot monorepos, pin both the Node.js runtime (`.node-version` or `.nvmrc`) and the JavaScript package manager (`packageManager` in `package.json`) so builds never drift silently across runners.',
+            'OMG’s task runner selects npm, pnpm, Yarn, or Bun from `packageManager` first, then falls back to recognized lockfiles (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lockb`). Because the published CLI does not auto-detect Bun’s newer text `bun.lock` without `packageManager`, set `packageManager` explicitly in `package.json` for Bun projects. In non-interactive CI shells, pass `--using <ecosystem>` if multiple ecosystems define the same task name at equal priority.',
+          ],
+        },
+        {
+          kind: 'commands',
+          title: 'Deterministic CI verification commands',
+          commands: ['omg which node', 'npm ci', 'omg run test --using node'],
         },
       ],
     },

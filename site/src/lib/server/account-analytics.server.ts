@@ -1,19 +1,15 @@
 import { Effect } from 'effect';
 import * as Schema from 'effect/Schema';
 import {
-  loadPrivateWorkerPayload,
-  loadUserServiceSession,
+  loadUserPrivateWorkerPayload,
   runAccountFeatureState,
   type LicensingSummaryEnvironment,
   type LicensingSummaryError,
   type LicensingSummaryIdentity,
 } from './licensing-service.server';
+import { DayText } from './shared-schemas.server';
 
 const ANALYTICS_RESPONSE_LIMIT = 256 * 1024;
-const Day = Schema.String.check(
-  Schema.isPattern(/^\d{4}-\d{2}-\d{2}$/u),
-  Schema.makeFilter(value => Number.isFinite(Date.parse(`${value}T00:00:00Z`)))
-);
 const Dimension = Schema.NullOr(
   Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(256))
 );
@@ -32,7 +28,7 @@ const AccountAnalyticsResponseSchema = Schema.Struct({
     longest_streak: Schema.Natural,
     daily: Schema.Array(
       Schema.Struct({
-        date: Day,
+        date: DayText,
         commands_run: Schema.Natural,
         time_saved_ms: Schema.Natural,
       })
@@ -101,10 +97,9 @@ export function loadAccountAnalytics(
   env: LicensingSummaryEnvironment
 ): Effect.Effect<AccountAnalytics, LicensingSummaryError> {
   return Effect.gen(function* () {
-    const session = yield* loadUserServiceSession(identity, env);
-    const dashboard = yield* loadPrivateWorkerPayload(
+    const dashboard = yield* loadUserPrivateWorkerPayload(
+      identity,
       env,
-      session,
       '/api/dashboard',
       'account-analytics',
       ANALYTICS_RESPONSE_LIMIT,

@@ -4,7 +4,7 @@
 
 > **Historical snapshot:** This document records the posture at the reviewed commit. It is not a current production declaration. The remediation through `c1c18bc` disabled public password signup, required verified BFF identities, made seat allocation atomic, removed HS256 license minting, made validation POST-only, scoped usage dimensions per tenant, and hardened Stripe projection ordering and claims. Keep the findings below as audit evidence. Use the operations runbooks and current tests for live status.
 
-The maintained website is now SvelteKit under `site/`. `https://getomg.xyz` is its planned canonical origin. The old `omg-site` deployment remains only as the temporary `omg.latham.cloud` rollback Worker.
+The maintained website is now SvelteKit under `site/`. `https://getomg.dev` is its planned canonical origin. The old `omg-site` deployment remains only as the temporary `omg.latham.cloud` rollback Worker.
 
 ## Executive summary
 

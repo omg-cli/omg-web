@@ -43,8 +43,10 @@
       <p class="empty-copy">
         Link a workstation from the CLI to view its status, OS, and OMG version here:
       </p>
-      <pre class="cli-snippet"><code>$ omg login
-$ omg status</code></pre>
+      <pre class="cli-snippet"><code
+          >$ omg login
+$ omg status</code
+        ></pre>
     </div>
   {:else}
     <ul class="machine-list">

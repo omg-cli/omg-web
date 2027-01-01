@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { performUiLogin } from './helpers';
+
+// Login traces and operator screenshots can retain credentials and customer data.
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 
 const baseUrl = process.env['E2E_BASE_URL']?.trim();
 const userEmail = process.env['E2E_USER_EMAIL']?.trim();
@@ -105,7 +108,10 @@ test.describe('deployed Svelte admin', () => {
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('omg-users.csv');
 
-    const csv = await readFile(await download.path(), 'utf8');
-    expect(csv.split('\n')[0]).toBe(USERS_EXPORT_CSV_HEADER);
+    const file = await download.path();
+    expect((await stat(file)).size).toBeLessThanOrEqual(2 * 1024 * 1024);
+    const csv = await readFile(file, 'utf8');
+    // Keep customer rows out of assertion diffs if the export format changes.
+    expect(csv.split(/\r?\n/u, 1)[0] === USERS_EXPORT_CSV_HEADER).toBe(true);
   });
 });

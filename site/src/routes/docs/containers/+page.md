@@ -14,6 +14,25 @@ implementation:
   - src/cli/container.rs
   - src/core/container.rs
   - src/cli/args.rs
+tracks:
+  beginner:
+    summary: 'Create a starter Dockerfile for your project, build a container image, and open a clean development shell using Docker or Podman.'
+    focus:
+      - 'Verify Docker or Podman is ready with omg container status before building'
+      - 'Generate a starter Dockerfile.omg and protective .dockerignore with omg container init'
+      - 'Open a ready-to-use shell mounted at /app with omg container shell'
+  intermediate:
+    summary: 'Customize base images, build tagged recipes, pass environment variables and mounts, and manage running containers.'
+    focus:
+      - 'Choose a base image with --base and build explicitly via omg container build -f Dockerfile.omg -t myapp:dev'
+      - 'Run commands with repeatable --env and --volume flags, or detach long-running containers with --detach'
+      - 'Inspect and control containers with omg container list, exec, pull, and stop'
+  expert:
+    summary: 'Enforce installer digest verification, audit build contexts, and work within wrapper TTY and mount boundaries.'
+    focus:
+      - 'Pin remote installer digests with --installer-digest <URL=SHA256> and review generated recipes before building'
+      - 'Note Podman is preferred over Docker when both exist, and existing Dockerfile.omg files are never overwritten'
+      - 'Drop to the native engine for non-TTY pipelines or :ro volume suffixes, which the OMG wrapper rejects'
 ---
 
 ## Connect an existing engine

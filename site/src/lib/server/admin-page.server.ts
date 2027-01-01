@@ -10,12 +10,25 @@ interface AccountPageEvent {
   readonly setHeaders?: (headers: Record<string, string>) => void;
 }
 
+const privateNoStoreRequests = new WeakSet<Request>();
+
+/** Apply private no-store response caching once per request across layout and page loads. */
+export function ensurePrivateNoStoreHeaders(
+  event: Pick<AccountPageEvent, 'request' | 'setHeaders'>
+) {
+  if (privateNoStoreRequests.has(event.request)) {
+    return;
+  }
+  privateNoStoreRequests.add(event.request);
+  event.setHeaders?.({ 'Cache-Control': 'private, no-store' });
+}
+
 /** Establish one private verified account context before loading a capability. */
 export async function requireAccountPageContext(
   event: AccountPageEvent,
   unavailableMessage: string
 ) {
-  event.setHeaders?.({ 'Cache-Control': 'private, no-store' });
+  ensurePrivateNoStoreHeaders(event);
   if (event.platform === undefined) {
     error(503, unavailableMessage);
   }

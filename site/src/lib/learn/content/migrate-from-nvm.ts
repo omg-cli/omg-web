@@ -2,24 +2,59 @@ import { SITE_ORIGIN } from '../../../../../shared/public-site';
 import type { LearningContent } from '../page';
 
 export const content: LearningContent = {
+  tracks: {
+    beginner: {
+      summary:
+        'Test OMG alongside your existing nvm setup without deleting ~/.nvm or editing your project’s .nvmrc files — start with one Node.js LTS install.',
+      focus: [
+        'Keeping ~/.nvm intact while trying OMG on a single project',
+        'Installing and activating Node.js LTS in one command with omg use node lts',
+        'Reusing existing .nvmrc files with zero changes to your repositories',
+      ],
+    },
+    intermediate: {
+      summary:
+        'Map your everyday nvm commands to OMG, comment out nvm shell sourcing cleanly, and expand the same workflow to Python, Go, Rust, and CLI tools.',
+      focus: [
+        'Direct command mapping from nvm install, use, ls, and current to omg equivalents',
+        'Step-by-step migration with verification via omg which node and command -v node',
+        'Managing 14 runtimes and 54 curated developer tools through one CLI',
+      ],
+    },
+    expert: {
+      summary:
+        'Compare compiled prompt-time PATH adjustment against sourced shell functions, verify SHA-256 archive integrity, and audit executable resolution across shells.',
+      focus: [
+        'Compiled Rust binary (src/runtimes/node.rs) and prompt hook (src/hooks/mod.rs) vs sourced nvm.sh',
+        'In-memory SHA-256 verification and pure-Rust tar.xz extraction during omg use node',
+        'Distinguishing omg which node (selected version) from command -v node (resolved binary path)',
+      ],
+    },
+  },
   sections: [
     {
-      id: 'why-migrate',
-      heading: 'How the shell integrations differ',
+      id: 'quick-start',
+      heading: 'Try OMG alongside nvm without breaking anything',
+      level: 'beginner',
       blocks: [
         {
           kind: 'paragraphs',
           paragraphs: [
-            'nvm is a shell tool commonly sourced during shell startup. Its nvm use command selects a version from .nvmrc; automatic switching on directory changes requires extra shell integration.',
-            'OMG uses a compiled Rust binary (`src/runtimes/node.rs` and `src/hooks/mod.rs`) and a shell hook that evaluates project pins at the prompt, then adjusts PATH to the installed runtime. The actual shell cost depends on your configuration and machine.',
-            'OMG reads existing `.nvmrc` files without changing them, so you can test one project before changing your established setup.',
+            'You do not have to uninstall nvm or change any files in your repositories to try OMG. OMG reads your existing `.nvmrc` files as-is and keeps its Node.js installations in its own data directory, separate from `~/.nvm`.',
+            'Start by installing OMG and activating one Node.js LTS version. Keep `~/.nvm` on disk until every project you care about runs its tests cleanly under OMG.',
           ],
+        },
+        {
+          kind: 'commands',
+          title: 'First safe check with OMG',
+          commands: ['omg use node lts', 'omg which node', 'node --version'],
         },
       ],
     },
     {
       id: 'command-mapping',
       heading: 'Command mapping from nvm to OMG',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'table',
@@ -54,6 +89,7 @@ export const content: LearningContent = {
     {
       id: 'step-by-step',
       heading: 'Safe, step-by-step migration process',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'steps',
@@ -91,6 +127,7 @@ export const content: LearningContent = {
     {
       id: 'beyond-node',
       heading: 'What you gain beyond Node.js',
+      level: 'intermediate',
       blocks: [
         {
           kind: 'paragraphs',
@@ -106,6 +143,21 @@ export const content: LearningContent = {
             'omg use rust stable',
             'omg tool install ripgrep',
             'omg run build',
+          ],
+        },
+      ],
+    },
+    {
+      id: 'why-migrate',
+      heading: 'How the shell integrations differ',
+      level: 'expert',
+      blocks: [
+        {
+          kind: 'paragraphs',
+          paragraphs: [
+            'nvm is a shell tool commonly sourced during shell startup. Its nvm use command selects a version from .nvmrc; automatic switching on directory changes requires extra shell integration.',
+            'OMG uses a compiled Rust binary (`src/runtimes/node.rs` and `src/hooks/mod.rs`) and a shell hook that evaluates project pins at the prompt, then adjusts PATH to the installed runtime. The actual shell cost depends on your configuration and machine.',
+            'OMG reads existing `.nvmrc` files without changing them, so you can test one project before changing your established setup.',
           ],
         },
       ],

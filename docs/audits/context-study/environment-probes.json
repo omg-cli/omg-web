@@ -1,0 +1,4065 @@
+{
+  "identity": {
+    "finding": "Staging site and API agree on c4c1e783. Production API reports 0ed6d808; the production site version ID is present but its tag is empty.",
+    "observations": {
+      "prod/health": {
+        "utc": "2026-12-04T20:15:54+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/health",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex"
+        },
+        "health": {
+          "runtime": "sveltekit-alchemy",
+          "status": "ok",
+          "version": {
+            "id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+            "tag": "",
+            "timestamp": "2026-12-03T08:38:02.761548Z"
+          }
+        }
+      },
+      "xyz/health": {
+        "utc": "2026-12-04T20:15:56+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/health",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex"
+        },
+        "health": {
+          "runtime": "sveltekit-alchemy",
+          "status": "ok",
+          "version": {
+            "id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+            "tag": "",
+            "timestamp": "2026-12-03T08:38:02.761548Z"
+          }
+        }
+      },
+      "stage/health": {
+        "utc": "2026-12-04T20:15:58+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/health",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow"
+        },
+        "health": {
+          "runtime": "sveltekit-alchemy",
+          "status": "ok",
+          "version": {
+            "id": "42b66c86-eca1-4f91-924d-6f91c1a904cd",
+            "tag": "c4c1e78315e77872c21749cb3a5121522a8a71c4",
+            "timestamp": "2026-11-30T15:40:29.672066Z"
+          }
+        }
+      },
+      "api/health": {
+        "utc": "2026-12-04T20:16:03+00:00",
+        "method": "GET",
+        "url": "https://omg-api.latham.cloud/health",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "private, no-store, no-cache, must-revalidate"
+        },
+        "health": {
+          "status": "ok",
+          "version": {
+            "id": "9ecea75b-da70-4a05-9e3d-2587b509658f",
+            "tag": "0ed6d80813c980f34cb03ca800f9579d92972075",
+            "timestamp": "2026-12-01T13:32:05.033697Z"
+          }
+        }
+      },
+      "sapi/health": {
+        "utc": "2026-12-04T20:16:03+00:00",
+        "method": "GET",
+        "url": "https://staging-api.getomg.xyz/health",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "private, no-store, no-cache, must-revalidate"
+        },
+        "health": {
+          "status": "ok",
+          "version": {
+            "id": "27fe90df-a793-43b6-8abb-57b12471a764",
+            "tag": "c4c1e78315e77872c21749cb3a5121522a8a71c4",
+            "timestamp": "2026-11-30T15:40:14.710966Z"
+          }
+        }
+      },
+      "omgsveltesite-website-shadow-bfrqe2m2mfps2gu6.latham.workers.dev": {
+        "utc": "2026-12-04T20:16:04+00:00",
+        "method": "GET",
+        "url": "https://omgsveltesite-website-shadow-bfrqe2m2mfps2gu6.latham.workers.dev/health",
+        "status": 404,
+        "headers": {
+          "Content-Type": "text/html; charset=UTF-8",
+          "Cache-Control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0"
+        }
+      }
+    }
+  },
+  "bindings": {
+    "finding": "Distinct fixed D1 IDs, API service targets and rate bindings. Staging billing is false. Production and shadow workers.dev endpoints are disabled. Secret names do not reveal their values or provenance.",
+    "observations": {
+      "domains": {
+        "at": "2026-12-04T20:13:58+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/domains?per_page=100",
+        "sql": null,
+        "status": 200,
+        "result": [
+          [
+            "omg.latham.cloud",
+            "omg-site"
+          ],
+          [
+            "getomg.xyz",
+            "omgsveltesite-website-prod-dlaqgfttmir2ky5x"
+          ],
+          [
+            "www.getomg.xyz",
+            "omgsveltesite-website-prod-dlaqgfttmir2ky5x"
+          ],
+          [
+            "getomg.dev",
+            "omgsveltesite-website-prod-dlaqgfttmir2ky5x"
+          ],
+          [
+            "www.getomg.dev",
+            "omgsveltesite-website-prod-dlaqgfttmir2ky5x"
+          ],
+          [
+            "staging.getomg.xyz",
+            "omgsveltesite-website-shadow-bfrqe2m2mfps2gu6"
+          ],
+          [
+            "staging-api.getomg.xyz",
+            "omg-saas-staging"
+          ],
+          [
+            "omg-api.latham.cloud",
+            "omg-saas"
+          ],
+          [
+            "cve.getomg.dev",
+            "omg-cve"
+          ],
+          [
+            "security.getomg.dev",
+            "omg-cve"
+          ]
+        ]
+      },
+      "conf0": {
+        "at": "2026-12-04T20:13:56+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omg-saas/settings",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "observability": {
+            "enabled": true,
+            "head_sampling_rate": 1,
+            "redact_query_string": true,
+            "logs": {
+              "enabled": true,
+              "head_sampling_rate": 1,
+              "persist": true,
+              "invocation_logs": true
+            },
+            "traces": {
+              "enabled": true,
+              "persist": true,
+              "head_sampling_rate": 0.01
+            },
+            "issues": {
+              "enabled": true
+            }
+          },
+          "bindings": [
+            {
+              "name": "ADMIN_API_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "ADMIN_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "1001"
+            },
+            {
+              "name": "API_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "1003"
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "1002"
+            },
+            {
+              "name": "CF_VERSION_METADATA",
+              "type": "version_metadata"
+            },
+            {
+              "name": "DB",
+              "type": "d1",
+              "id": "fee8ddab-fb4a-4be4-b8d2-8abb7c2db188",
+              "database_id": "fee8ddab-fb4a-4be4-b8d2-8abb7c2db188"
+            },
+            {
+              "name": "DB_BACKEND",
+              "type": "plain_text"
+            },
+            {
+              "name": "DEPLOYMENT_STAGE",
+              "type": "plain_text"
+            },
+            {
+              "name": "EMAIL",
+              "type": "send_email"
+            },
+            {
+              "name": "HYPERDRIVE",
+              "type": "hyperdrive",
+              "id": "887f3a75bde54f119d244cd32a8eb7da"
+            },
+            {
+              "name": "JWT_PRIVATE_KEY",
+              "type": "secret_text"
+            },
+            {
+              "name": "JWT_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "OFFER_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "1004"
+            },
+            {
+              "name": "STRIPE_INTRO_COUPON_ID",
+              "type": "plain_text"
+            },
+            {
+              "name": "STRIPE_PRO_PRICE_ID",
+              "type": "plain_text"
+            },
+            {
+              "name": "STRIPE_SECRET_KEY",
+              "type": "secret_text"
+            },
+            {
+              "name": "STRIPE_TEAM_PRICE_ID",
+              "type": "plain_text"
+            },
+            {
+              "name": "STRIPE_WEBHOOK_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "SVELTE_BFF_SECRET",
+              "type": "secret_text"
+            }
+          ],
+          "stage": {}
+        }
+      },
+      "conf1": {
+        "at": "2026-12-04T20:13:56+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omg-saas-staging/settings",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "observability": {
+            "enabled": true,
+            "head_sampling_rate": 1,
+            "redact_query_string": true,
+            "logs": {
+              "enabled": true,
+              "head_sampling_rate": 1,
+              "persist": true,
+              "invocation_logs": true
+            },
+            "traces": {
+              "enabled": true,
+              "persist": true,
+              "head_sampling_rate": 1
+            }
+          },
+          "bindings": [
+            {
+              "name": "ADMIN_API_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "ADMIN_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "3001"
+            },
+            {
+              "name": "API_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "3003"
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "3002"
+            },
+            {
+              "name": "BILLING_ENABLED",
+              "type": "plain_text"
+            },
+            {
+              "name": "CF_VERSION_METADATA",
+              "type": "version_metadata"
+            },
+            {
+              "name": "DB",
+              "type": "d1",
+              "id": "0f059202-7042-4588-a89f-ce0ae3f6deba",
+              "database_id": "0f059202-7042-4588-a89f-ce0ae3f6deba"
+            },
+            {
+              "name": "DEPLOYMENT_STAGE",
+              "type": "plain_text"
+            },
+            {
+              "name": "JWT_PRIVATE_KEY",
+              "type": "secret_text"
+            },
+            {
+              "name": "JWT_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "OFFER_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "3004"
+            },
+            {
+              "name": "SVELTE_BFF_SECRET",
+              "type": "secret_text"
+            }
+          ],
+          "stage": {
+            "BILLING_ENABLED": "false"
+          }
+        }
+      },
+      "conf2": {
+        "at": "2026-12-04T20:13:57+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-prod-dlaqgfttmir2ky5x/settings",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "observability": {
+            "enabled": true,
+            "head_sampling_rate": 1,
+            "redact_query_string": true,
+            "logs": {
+              "enabled": true,
+              "head_sampling_rate": 1,
+              "persist": true,
+              "invocation_logs": true
+            },
+            "traces": {
+              "enabled": true,
+              "persist": true,
+              "head_sampling_rate": 0.01
+            },
+            "issues": {
+              "enabled": true
+            }
+          },
+          "bindings": [
+            {
+              "name": "ADMIN_LIVE_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "2002"
+            },
+            {
+              "name": "ALCHEMY_CLOUDFLARE_ACCOUNT_ID",
+              "type": "plain_text"
+            },
+            {
+              "name": "ALCHEMY_PHASE",
+              "type": "plain_text"
+            },
+            {
+              "name": "ALCHEMY_STACK_NAME",
+              "type": "plain_text"
+            },
+            {
+              "name": "ALCHEMY_STAGE",
+              "type": "plain_text"
+            },
+            {
+              "name": "ALCHEMY_WORKER_NAME",
+              "type": "plain_text"
+            },
+            {
+              "name": "ASSETS",
+              "type": "assets"
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "2001"
+            },
+            {
+              "name": "BETTER_AUTH_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "CF_VERSION_METADATA",
+              "type": "version_metadata"
+            },
+            {
+              "name": "DB",
+              "type": "d1",
+              "id": "fee8ddab-fb4a-4be4-b8d2-8abb7c2db188",
+              "database_id": "fee8ddab-fb4a-4be4-b8d2-8abb7c2db188"
+            },
+            {
+              "name": "DB_BACKEND",
+              "type": "plain_text"
+            },
+            {
+              "name": "DEPLOYMENT_STAGE",
+              "type": "plain_text"
+            },
+            {
+              "name": "GITHUB_CLIENT_ID",
+              "type": "plain_text"
+            },
+            {
+              "name": "GITHUB_CLIENT_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "HYPERDRIVE",
+              "type": "hyperdrive",
+              "id": "887f3a75bde54f119d244cd32a8eb7da"
+            },
+            {
+              "name": "LICENSING_API",
+              "type": "service",
+              "service": "omg-saas"
+            },
+            {
+              "name": "OAUTH_PROXY_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "SVELTE_BFF_SECRET",
+              "type": "secret_text"
+            }
+          ],
+          "stage": {}
+        }
+      },
+      "conf3": {
+        "at": "2026-12-04T20:13:57+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-shadow-bfrqe2m2mfps2gu6/settings",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "observability": {
+            "enabled": true,
+            "head_sampling_rate": 1,
+            "redact_query_string": true,
+            "logs": {
+              "enabled": true,
+              "head_sampling_rate": 1,
+              "persist": true,
+              "invocation_logs": true
+            },
+            "traces": {
+              "enabled": true,
+              "persist": true,
+              "head_sampling_rate": 1
+            }
+          },
+          "bindings": [
+            {
+              "name": "ADMIN_LIVE_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "4002"
+            },
+            {
+              "name": "ASSETS",
+              "type": "assets"
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "type": "ratelimit",
+              "namespace_id": "4001"
+            },
+            {
+              "name": "BETTER_AUTH_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "CF_VERSION_METADATA",
+              "type": "version_metadata"
+            },
+            {
+              "name": "DB",
+              "type": "d1",
+              "id": "0f059202-7042-4588-a89f-ce0ae3f6deba",
+              "database_id": "0f059202-7042-4588-a89f-ce0ae3f6deba"
+            },
+            {
+              "name": "DEPLOYMENT_STAGE",
+              "type": "plain_text"
+            },
+            {
+              "name": "GITHUB_CLIENT_ID",
+              "type": "plain_text"
+            },
+            {
+              "name": "LICENSING_API",
+              "type": "service",
+              "service": "omg-saas-staging"
+            },
+            {
+              "name": "OAUTH_PROXY_SECRET",
+              "type": "secret_text"
+            },
+            {
+              "name": "SVELTE_BFF_SECRET",
+              "type": "secret_text"
+            }
+          ],
+          "stage": {}
+        }
+      },
+      "subdomain2": {
+        "at": "2026-12-04T20:13:57+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-prod-dlaqgfttmir2ky5x/subdomain",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "enabled": false,
+          "previews_enabled": false
+        }
+      },
+      "subdomain3": {
+        "at": "2026-12-04T20:13:57+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-shadow-bfrqe2m2mfps2gu6/subdomain",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "enabled": false,
+          "previews_enabled": false
+        }
+      },
+      "routes/getomg.xyz": {
+        "at": "2026-12-04T20:14:00+00:00",
+        "api": "/zones/fb74005c3f17bc04cff822a8117643ea/workers/routes",
+        "sql": null,
+        "status": 200,
+        "result": []
+      },
+      "routes/getomg.dev": {
+        "at": "2026-12-04T20:14:00+00:00",
+        "api": "/zones/2cac36710ac5f0f5728f219b9d1af6bf/workers/routes",
+        "sql": null,
+        "status": 200,
+        "result": []
+      },
+      "routes/latham.cloud": {
+        "at": "2026-12-04T20:14:02+00:00",
+        "api": "/zones/eca2db53dffce43d6350a177265bb512/workers/routes",
+        "sql": null,
+        "status": 200,
+        "result": [
+          [
+            "latham.cloud/5b289ab4fec45b9d29f1e87eadaf2e51.txt",
+            "indexnow"
+          ],
+          [
+            "dashboard.latham.cloud/_next",
+            "latham-observatory-next"
+          ],
+          [
+            "dashboard.latham.cloud/_next/*",
+            "latham-observatory-next"
+          ]
+        ]
+      },
+      "cross_stage_checks": {
+        "utc": "2026-12-04T20:32:56+00:00",
+        "github_client_ids_nonempty_equal": true,
+        "staging_github_secret_absent": true,
+        "staging_email_absent": true,
+        "production_has_github_secret_name": true,
+        "ratelimits": [
+          [
+            {
+              "name": "ADMIN_RATE_LIMITER",
+              "namespace_id": "1001",
+              "simple": {
+                "limit": 100,
+                "period": 60
+              }
+            },
+            {
+              "name": "API_RATE_LIMITER",
+              "namespace_id": "1003",
+              "simple": {
+                "limit": 100,
+                "period": 60
+              }
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "namespace_id": "1002",
+              "simple": {
+                "limit": 10,
+                "period": 60
+              }
+            },
+            {
+              "name": "OFFER_RATE_LIMITER",
+              "namespace_id": "1004",
+              "simple": {
+                "limit": 3,
+                "period": 60
+              }
+            }
+          ],
+          [
+            {
+              "name": "ADMIN_RATE_LIMITER",
+              "namespace_id": "3001",
+              "simple": {
+                "limit": 100,
+                "period": 60
+              }
+            },
+            {
+              "name": "API_RATE_LIMITER",
+              "namespace_id": "3003",
+              "simple": {
+                "limit": 100,
+                "period": 60
+              }
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "namespace_id": "3002",
+              "simple": {
+                "limit": 10,
+                "period": 60
+              }
+            },
+            {
+              "name": "OFFER_RATE_LIMITER",
+              "namespace_id": "3004",
+              "simple": {
+                "limit": 3,
+                "period": 60
+              }
+            }
+          ],
+          [
+            {
+              "name": "ADMIN_LIVE_RATE_LIMITER",
+              "namespace_id": "2002",
+              "simple": {
+                "limit": 30,
+                "period": 60
+              }
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "namespace_id": "2001",
+              "simple": {
+                "limit": 10,
+                "period": 60
+              }
+            }
+          ],
+          [
+            {
+              "name": "ADMIN_LIVE_RATE_LIMITER",
+              "namespace_id": "4002",
+              "simple": {
+                "limit": 30,
+                "period": 60
+              }
+            },
+            {
+              "name": "AUTH_RATE_LIMITER",
+              "namespace_id": "4001",
+              "simple": {
+                "limit": 10,
+                "period": 60
+              }
+            }
+          ]
+        ]
+      }
+    }
+  },
+  "session": {
+    "finding": "Both account hosts returned 200/null for anonymous session lookup and redirected dashboard/admin to login; the legacy dashboard served 200. No credentials or session-changing endpoints were used.",
+    "observations": {
+      "xyz/login/": {
+        "utc": "2026-12-04T20:15:56+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/login/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "xyz/signup/": {
+        "utc": "2026-12-04T20:15:57+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/signup/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "xyz/dashboard/": {
+        "utc": "2026-12-04T20:15:56+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/dashboard/",
+        "status": 302,
+        "headers": {
+          "Location": "/login/",
+          "Cache-Control": "private, no-store"
+        }
+      },
+      "xyz/admin/": {
+        "utc": "2026-12-04T20:15:57+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/admin/",
+        "status": 302,
+        "headers": {
+          "Location": "/login/",
+          "Cache-Control": "private, no-store"
+        }
+      },
+      "xyz/api/auth/get-session": {
+        "utc": "2026-12-04T20:15:57+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/api/auth/get-session",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store"
+        },
+        "null": true
+      },
+      "xyz/context-audit-missing-page/": {
+        "utc": "2026-12-04T20:15:58+00:00",
+        "method": "GET",
+        "url": "https://getomg.xyz/context-audit-missing-page/",
+        "status": 404,
+        "headers": {
+          "Content-Type": "text/html"
+        }
+      },
+      "stage/login/": {
+        "utc": "2026-12-04T20:15:59+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/login/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "X-Robots-Tag": "noindex, nofollow"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "stage/signup/": {
+        "utc": "2026-12-04T20:15:59+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/signup/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "X-Robots-Tag": "noindex, nofollow"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "stage/dashboard/": {
+        "utc": "2026-12-04T20:15:59+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/dashboard/",
+        "status": 302,
+        "headers": {
+          "Location": "/login/",
+          "Cache-Control": "private, no-store",
+          "X-Robots-Tag": "noindex, nofollow"
+        }
+      },
+      "stage/admin/": {
+        "utc": "2026-12-04T20:15:59+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/admin/",
+        "status": 302,
+        "headers": {
+          "Location": "/login/",
+          "Cache-Control": "private, no-store",
+          "X-Robots-Tag": "noindex, nofollow"
+        }
+      },
+      "stage/api/auth/get-session": {
+        "utc": "2026-12-04T20:16:00+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/api/auth/get-session",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex, nofollow"
+        },
+        "null": true
+      },
+      "stage/context-audit-missing-page/": {
+        "utc": "2026-12-04T20:16:01+00:00",
+        "method": "GET",
+        "url": "https://staging.getomg.xyz/context-audit-missing-page/",
+        "status": 404,
+        "headers": {
+          "Content-Type": "text/html",
+          "X-Robots-Tag": "noindex, nofollow"
+        }
+      },
+      "old/login/": {
+        "utc": "2026-12-04T20:16:01+00:00",
+        "method": "GET",
+        "url": "https://omg.latham.cloud/login/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "CF-Cache-Status": "MISS"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "old/signup/": {
+        "utc": "2026-12-04T20:16:01+00:00",
+        "method": "GET",
+        "url": "https://omg.latham.cloud/signup/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "CF-Cache-Status": "MISS"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "old/dashboard/": {
+        "utc": "2026-12-04T20:16:01+00:00",
+        "method": "GET",
+        "url": "https://omg.latham.cloud/dashboard/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "private, no-store, no-cache, must-revalidate"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "old/admin/": {
+        "utc": "2026-12-04T20:16:01+00:00",
+        "method": "GET",
+        "url": "https://omg.latham.cloud/admin/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "private, no-store, no-cache, must-revalidate"
+        },
+        "meta": {
+          "robots": "noindex, nofollow"
+        },
+        "jsonld": [],
+        "drift": false
+      },
+      "old/api/auth/get-session": {
+        "utc": "2026-12-04T20:16:01+00:00",
+        "method": "GET",
+        "url": "https://omg.latham.cloud/api/auth/get-session",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json",
+          "Cache-Control": "no-store"
+        },
+        "null": true
+      },
+      "old/context-audit-missing-page/": {
+        "utc": "2026-12-04T20:16:03+00:00",
+        "method": "GET",
+        "url": "https://omg.latham.cloud/context-audit-missing-page/",
+        "status": 404,
+        "headers": {
+          "Content-Type": "text/html"
+        }
+      },
+      "prod/login/": {
+        "utc": "2026-12-04T20:15:53+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/login/",
+        "status": 307,
+        "headers": {
+          "Location": "https://getomg.xyz/login/",
+          "Content-Type": "text/html; charset=UTF-8"
+        }
+      },
+      "prod/signup/": {
+        "utc": "2026-12-04T20:15:53+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/signup/",
+        "status": 307,
+        "headers": {
+          "Location": "https://getomg.xyz/signup/",
+          "Content-Type": "text/html; charset=UTF-8"
+        }
+      },
+      "prod/dashboard/": {
+        "utc": "2026-12-04T20:15:53+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/dashboard/",
+        "status": 307,
+        "headers": {
+          "Location": "https://getomg.xyz/dashboard/",
+          "Content-Type": "text/html; charset=UTF-8"
+        }
+      },
+      "prod/admin/": {
+        "utc": "2026-12-04T20:15:54+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/admin/",
+        "status": 307,
+        "headers": {
+          "Location": "https://getomg.xyz/admin/",
+          "Content-Type": "text/html; charset=UTF-8"
+        }
+      },
+      "prod/api/auth/get-session": {
+        "utc": "2026-12-04T20:15:54+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/api/auth/get-session",
+        "status": 307,
+        "headers": {
+          "Location": "https://getomg.xyz/api/auth/get-session",
+          "Content-Type": "text/html; charset=UTF-8"
+        }
+      },
+      "prod/context-audit-missing-page/": {
+        "utc": "2026-12-04T20:15:56+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/context-audit-missing-page/",
+        "status": 404,
+        "headers": {
+          "Content-Type": "text/html"
+        }
+      }
+    }
+  },
+  "release": {
+    "finding": "The Nov 30 staging receipt records source c4c1e783, exact-commit CI, main, previous/new deployment and version IDs. Live tags match both new versions. This dates release evidence; it cannot prove all later processes.",
+    "observations": {
+      "receipt": {
+        "file": "C:\\Users\\olen\\AppData\\Local\\Temp\\omg-web-audit-staging-deploy-0ad3d8f3-4342-42ef-82df-3fa3f87c8232\\receipt.json",
+        "sha256": "ba7c109293fe58f96bc3235c05d579bb11e0c7c3bc1c2bb177be4ad070ce9609",
+        "revision": "c4c1e78315e77872c21749cb3a5121522a8a71c4",
+        "ci": {
+          "id": 46450229018,
+          "url": "https://github.com/omg-cli/omg-web/actions/runs/46450229018",
+          "source": "c4c1e78315e77872c21749cb3a5121522a8a71c4"
+        },
+        "status": "deployed",
+        "started": "2026-11-30T15:36:23.299Z",
+        "finished": "2026-11-30T15:40:37.472Z",
+        "main": "c4c1e78315e77872c21749cb3a5121522a8a71c4",
+        "failedDuring": null,
+        "workers": [
+          {
+            "name": "omg-saas-staging",
+            "before": {
+              "deploymentId": "86864a8a-056f-449b-aa73-dcaa0364f413",
+              "versionId": "542f4186-a513-4696-88cd-b46d2d43b9b6",
+              "tag": "f0201b5145ea42e2efefd1dbfe2af6edf58f9609"
+            },
+            "after": {
+              "deploymentId": "b4f98c94-82c4-4c12-b9d2-21723a89beb5",
+              "versionId": "27fe90df-a793-43b6-8abb-57b12471a764",
+              "tag": "c4c1e78315e77872c21749cb3a5121522a8a71c4"
+            }
+          },
+          {
+            "name": "omgsveltesite-website-shadow-bfrqe2m2mfps2gu6",
+            "before": {
+              "deploymentId": "2c3ef065-d8da-429d-8cb9-5c38a76ce672",
+              "versionId": "045414ea-beaa-4da2-93e0-61e40b012a5b",
+              "tag": "92b9514d8fee07a62f29ca0243a6f61964ce0166"
+            },
+            "after": {
+              "deploymentId": "62732bea-1fba-4d0f-a7f6-f5a81845ac84",
+              "versionId": "42b66c86-eca1-4f91-924d-6f91c1a904cd",
+              "tag": "c4c1e78315e77872c21749cb3a5121522a8a71c4"
+            }
+          }
+        ],
+        "worker_fields": [
+          [
+            "name",
+            "before",
+            "after",
+            "healthObservations",
+            "health"
+          ],
+          [
+            "name",
+            "before",
+            "after",
+            "healthObservations",
+            "health"
+          ]
+        ]
+      },
+      "ci": {
+        "command": [
+          "gh",
+          "run",
+          "view",
+          "46450229018",
+          "--json",
+          "headSha,conclusion"
+        ],
+        "code": 0,
+        "summary": "{\"conclusion\":\"success\",\"headSha\":\"c4c1e78315e77872c21749cb3a5121522a8a71c4\"}"
+      },
+      "deploymentHistory": {
+        "deploy0": {
+          "at": "2026-12-04T20:13:56+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omg-saas/deployments",
+          "sql": null,
+          "status": 200,
+          "result": [
+            {
+              "id": "b3f399cc-0d22-41f4-8256-2cae70ba5aa5",
+              "created_on": "2026-12-01T13:32:11.551481Z",
+              "versions": [
+                {
+                  "version_id": "9ecea75b-da70-4a05-9e3d-2587b509658f",
+                  "percentage": 100
+                }
+              ]
+            },
+            {
+              "id": "11981b31-6fc8-49fc-bfed-10d8705c1aa4",
+              "created_on": "2026-11-30T15:47:49.363422Z",
+              "versions": [
+                {
+                  "version_id": "b6f968f9-f9c2-407d-8435-5fe4e2f48781",
+                  "percentage": 100
+                }
+              ]
+            }
+          ]
+        },
+        "deploy1": {
+          "at": "2026-12-04T20:13:56+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omg-saas-staging/deployments",
+          "sql": null,
+          "status": 200,
+          "result": [
+            {
+              "id": "b4f98c94-82c4-4c12-b9d2-21723a89beb5",
+              "created_on": "2026-11-30T15:40:15.578813Z",
+              "versions": [
+                {
+                  "version_id": "27fe90df-a793-43b6-8abb-57b12471a764",
+                  "percentage": 100
+                }
+              ]
+            },
+            {
+              "id": "86864a8a-056f-449b-aa73-dcaa0364f413",
+              "created_on": "2026-11-29T17:22:38.051695Z",
+              "versions": [
+                {
+                  "version_id": "542f4186-a513-4696-88cd-b46d2d43b9b6",
+                  "percentage": 100
+                }
+              ]
+            }
+          ]
+        },
+        "deploy2": {
+          "at": "2026-12-04T20:13:57+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-prod-dlaqgfttmir2ky5x/deployments",
+          "sql": null,
+          "status": 200,
+          "result": [
+            {
+              "id": "f2bc0320-9a34-4e85-9720-332a195385a4",
+              "created_on": "2026-12-03T08:38:03.423494Z",
+              "versions": [
+                {
+                  "version_id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+                  "percentage": 100
+                }
+              ]
+            },
+            {
+              "id": "3af2b1b6-5dd5-4e17-ad37-3c989dbea6e1",
+              "created_on": "2026-12-02T23:22:49.390551Z",
+              "versions": [
+                {
+                  "version_id": "d933581d-24c1-46d9-b4dc-1dbc52acc462",
+                  "percentage": 100
+                }
+              ]
+            }
+          ]
+        },
+        "deploy3": {
+          "at": "2026-12-04T20:13:57+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-shadow-bfrqe2m2mfps2gu6/deployments",
+          "sql": null,
+          "status": 200,
+          "result": [
+            {
+              "id": "62732bea-1fba-4d0f-a7f6-f5a81845ac84",
+              "created_on": "2026-11-30T15:40:30.522021Z",
+              "versions": [
+                {
+                  "version_id": "42b66c86-eca1-4f91-924d-6f91c1a904cd",
+                  "percentage": 100
+                }
+              ]
+            },
+            {
+              "id": "2c3ef065-d8da-429d-8cb9-5c38a76ce672",
+              "created_on": "2026-11-29T17:06:54.22684Z",
+              "versions": [
+                {
+                  "version_id": "045414ea-beaa-4da2-93e0-61e40b012a5b",
+                  "percentage": 100
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "handling": {
+    "finding": "This audit used GET/HEAD, metadata reads, SELECT, aggregate query POSTs, and local verification. No remote deployment, DDL/DML, login, alert injection, purge, search submission, or restore was performed.",
+    "observations": {
+      "credential_handling": "Binding names, never secret values. Browser probe aborted non-GET/HEAD. D1 queries returned schema, task summaries and existence flags only."
+    }
+  },
+  "ci": {
+    "finding": "GitHub run 47414868778 passed all three jobs at 4bff2745. Browser result was 49 passed, 3 skipped. Separate staging release CI 46450229018 passed for c4c1e783.",
+    "observations": {
+      "run": "https://github.com/omg-cli/omg-web/actions/runs/47414868778",
+      "log_job": 145327809130,
+      "tested_sha": "4bff274536e3c795d5238f2c896e040ef6dda334",
+      "staging_run": {
+        "command": [
+          "gh",
+          "run",
+          "view",
+          "46450229018",
+          "--json",
+          "headSha,conclusion"
+        ],
+        "code": 0,
+        "summary": "{\"conclusion\":\"success\",\"headSha\":\"c4c1e78315e77872c21749cb3a5121522a8a71c4\"}"
+      }
+    }
+  },
+  "github": {
+    "finding": "GitHub production environment admits main and contains CLOUDFLARE_API_TOKEN by name. Secret contents and effective account permissions were not requested.",
+    "observations": {
+      "prod-policy": {
+        "command": [
+          "gh",
+          "api",
+          "repos/omg-cli/omg-web/environments/production/deployment-branch-policies",
+          "--jq",
+          "[.branch_policies[].name]"
+        ],
+        "code": 0,
+        "summary": "[\"main\"]"
+      },
+      "prod-env": {
+        "command": [
+          "gh",
+          "api",
+          "repos/omg-cli/omg-web/environments/production/secrets",
+          "--jq",
+          "[.secrets[].name]"
+        ],
+        "code": 0,
+        "summary": "[\"CLOUDFLARE_API_TOKEN\"]"
+      }
+    }
+  },
+  "preflight": {
+    "finding": "Wrangler production inventory passed. Readiness-only staging command refused the dirty checkout before publication. Both Alchemy plan commands stopped at missing PRODUCTION_GITHUB_CLIENT_ID.",
+    "observations": {
+      "remote": {
+        "command": [
+          "node",
+          "tools/check-cloudflare-remote.mjs"
+        ],
+        "code": 0,
+        "summary": "[cloudflare-remote] present: Worker omg-saas\n[cloudflare-remote] present: Worker omgsveltesite-website-prod-dlaqgfttmir2ky5x\n[cloudflare-remote] present: D1 omg-platform (fee8ddab-fb4a-4be4-b8d2-8abb7c2db188)\n[cloudflare-remote] all required production resources are accessible"
+      },
+      "receipt": {
+        "file": "C:\\Users\\olen\\AppData\\Local\\Temp\\omg-readiness-readonly-c231648b-dda9-4e5f-9a4f-895f06a557d3\\receipt.json",
+        "sha256": "9def7601e63c135f8cf10e619df47326a54ba5ec2f5d317a00ee4f04715af478",
+        "status": "failed",
+        "phase": "preflight"
+      },
+      "shadow": {
+        "reason": "[alchemy-env] PRODUCTION_GITHUB_CLIENT_ID must be injected by the environment or the desktop keyring",
+        "exit": 1,
+        "stage": "shadow"
+      },
+      "prod": {
+        "reason": "[alchemy-env] PRODUCTION_GITHUB_CLIENT_ID must be injected by the environment or the desktop keyring",
+        "exit": 1,
+        "stage": "prod"
+      },
+      "wrangler_scope_summary": "Local Wrangler grant includes Workers writes, Workers Routes writes and zone read. No dynamic redirect write scope was listed. The production GitHub environment secret is a different principal."
+    }
+  },
+  "clone": {
+    "finding": "Explicit local clone passed the reviewed baseline and v0.1.224; origin/main b30fea26 returned a re-review list. A deliberate drift detection is a successful comparison, not approval of current main.",
+    "observations": {
+      "default": {
+        "exit": 0,
+        "summary": "[upstream-review] 8 topics, 18 guides, 91 source records: offline integrity validated\n[upstream-review] release blobs verified at f0d8cb5d8a95dbbc6cae50460178702ac0263ebb",
+        "rev": "default"
+      },
+      "v0.1.224": {
+        "exit": 0,
+        "summary": "[upstream-review] 8 topics, 18 guides, 91 source records: offline integrity validated\n[upstream-review] release blobs verified at f0d8cb5d8a95dbbc6cae50460178702ac0263ebb\n[upstream-review] recorded source paths unchanged at f0d8cb5d8a95dbbc6cae50460178702ac0263ebb",
+        "rev": "v0.1.224"
+      },
+      "origin-main": {
+        "exit": 1,
+        "summary": "[upstream-review] revision origin/main (b30fea266fb21df51f671892000a1b19e37039f3) needs re-review:\n  .github/workflows/release.yml (topics: installation)\n  Cargo.toml (topics: installation)\n  docs/architecture.md (topics: architecture)\n  docs/cli.md (topics: cli; guides: /docs/tools/)\n  docs/configuration.md (topics: configuration)\n  docs/containers.md (guides: /docs/containers/)\n  docs/getting-started.md (guides: /docs/getting-started/)\n  docs/installation.md (topics: installation)\n  docs/packages.md (guides: /docs/packages/)\n  docs/runtimes.md (topics: runtimes; guides: /runtimes/deno/, /runtimes/dotnet/, /runtimes/erlang/, /runtimes/java/, /runtimes/php/, /runtimes/pi/, /runtimes/ruby/, /runtimes/swift/, /runtimes/zig/)\n  docs/security.md (topics: security)\n  install.sh (topics: install",
+        "rev": "origin/main"
+      }
+    }
+  },
+  "upstream": {
+    "finding": "GitHub reports the canonical repository homepage as https://getomg.dev/. Upstream main and the public installer were read successfully.",
+    "observations": {
+      "repo-home": {
+        "command": [
+          "gh",
+          "api",
+          "repos/omg-cli/omg",
+          "--jq",
+          ".homepage"
+        ],
+        "code": 0,
+        "summary": "https://getomg.dev/"
+      },
+      "omg-main": {
+        "command": [
+          "gh",
+          "api",
+          "repos/omg-cli/omg/commits/main",
+          "--jq",
+          ".sha"
+        ],
+        "code": 0,
+        "summary": "b30fea266fb21df51f671892000a1b19e37039f3"
+      },
+      "installer": {
+        "source": "https://raw.githubusercontent.com/omg-cli/omg/b30fea266fb21df51f671892000a1b19e37039f3/install.sh",
+        "status": 200,
+        "upstream": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd",
+        "workspace": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd"
+      }
+    }
+  },
+  "installer": {
+    "finding": "All three public artifact hashes match the tested Git tree. The POSIX installer also matches the independently fetched CLI main blob.",
+    "observations": {
+      "upstream": {
+        "source": "https://raw.githubusercontent.com/omg-cli/omg/b30fea266fb21df51f671892000a1b19e37039f3/install.sh",
+        "status": 200,
+        "upstream": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd",
+        "workspace": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd"
+      },
+      "artifacts": [
+        {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/install.sh",
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/x-sh",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "sha256": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd",
+          "expected": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd"
+        },
+        {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/install.ps1",
+          "status": 200,
+          "headers": {
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "MISS"
+          },
+          "sha256": "cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462",
+          "expected": "cbfcf09f5e91d7842e8983ab39ead811a4f069470af5afbbf1bab22a0173a462"
+        },
+        {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/.well-known/omg-license-ed25519-v1.pem",
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/x-x509-ca-cert",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "MISS"
+          },
+          "sha256": "8bf0749afe4761500cb47a370cef66f1ab4c88415a1298c4481ead53ac4bc13c",
+          "expected": "8bf0749afe4761500cb47a370cef66f1ab4c88415a1298c4481ead53ac4bc13c"
+        }
+      ]
+    }
+  },
+  "content": {
+    "finding": "The corrected heading appears in normal public HTML, negotiated Markdown and the section export. Manifest contains the environments URL; search finds omg env check.",
+    "observations": {
+      "prod/docs/environments/": {
+        "utc": "2026-12-04T20:15:54+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/environments/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "CF-Cache-Status": "HIT"
+        },
+        "meta": {
+          "robots": "index, follow, max-image-preview:large",
+          "canonical": "https://getomg.dev/docs/environments/",
+          "og:url": "https://getomg.dev/docs/environments/",
+          "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+          "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+        },
+        "jsonld": [],
+        "drift": true
+      },
+      "prodmd": {
+        "utc": "2026-12-04T20:16:05+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/environments/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "private, no-store",
+          "X-Robots-Tag": "noindex"
+        },
+        "drift": true,
+        "format": "text/markdown; charset=utf-8"
+      },
+      "prod/docs/environments.md?section=detect-drift-without-repairing-it": {
+        "utc": "2026-12-04T20:16:05+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/environments.md?section=detect-drift-without-repairing-it",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "X-Robots-Tag": "noindex"
+        },
+        "drift": true,
+        "format": "text/markdown; charset=utf-8"
+      },
+      "prod/docs/manifest.json": {
+        "utc": "2026-12-04T20:16:05+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/manifest.json",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "X-Robots-Tag": "noindex"
+        },
+        "has_environments": true,
+        "has_command": false
+      },
+      "prod/docs/search.json?q=omg%20env%20check": {
+        "utc": "2026-12-04T20:16:05+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/search.json?q=omg%20env%20check",
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Robots-Tag": "noindex"
+        },
+        "has_environments": true,
+        "has_command": true
+      },
+      "revalidate": {
+        "utc": "2026-12-04T20:16:13+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/environments/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "CF-Cache-Status": "HIT"
+        },
+        "meta": {
+          "robots": "index, follow, max-image-preview:large",
+          "canonical": "https://getomg.dev/docs/environments/",
+          "og:url": "https://getomg.dev/docs/environments/",
+          "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+          "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+        },
+        "jsonld": [],
+        "drift": true
+      },
+      "ordinary-again": {
+        "utc": "2026-12-04T20:16:13+00:00",
+        "method": "GET",
+        "url": "https://getomg.dev/docs/environments/",
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/html",
+          "Cache-Control": "public, max-age=0, must-revalidate",
+          "CF-Cache-Status": "HIT"
+        },
+        "meta": {
+          "robots": "index, follow, max-image-preview:large",
+          "canonical": "https://getomg.dev/docs/environments/",
+          "og:url": "https://getomg.dev/docs/environments/",
+          "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+          "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+        },
+        "jsonld": [],
+        "drift": true
+      }
+    }
+  },
+  "cache": {
+    "finding": "GET and HEAD sampled on prerendered guide and dynamic health. Staging serves X-Robots-Tag noindex, nofollow on both, though the guide HTML advertises index, follow. Fingerprinted JS and WOFF2 have the one-year immutable policy.",
+    "observations": {
+      "responses": {
+        "prod/docs/environments/": {
+          "utc": "2026-12-04T20:15:54+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/docs/environments/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/docs/environments/",
+            "og:url": "https://getomg.dev/docs/environments/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [],
+          "drift": true
+        },
+        "prodHEAD/docs/environments/": {
+          "utc": "2026-12-04T20:16:04+00:00",
+          "method": "HEAD",
+          "url": "https://getomg.dev/docs/environments/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          }
+        },
+        "stage/docs/environments/": {
+          "utc": "2026-12-04T20:15:59+00:00",
+          "method": "GET",
+          "url": "https://staging.getomg.xyz/docs/environments/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "MISS",
+            "X-Robots-Tag": "noindex, nofollow"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/docs/environments/",
+            "og:url": "https://getomg.dev/docs/environments/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [],
+          "drift": true
+        },
+        "stageHEAD/docs/environments/": {
+          "utc": "2026-12-04T20:16:05+00:00",
+          "method": "HEAD",
+          "url": "https://staging.getomg.xyz/docs/environments/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT",
+            "X-Robots-Tag": "noindex, nofollow"
+          }
+        },
+        "stage/health": {
+          "utc": "2026-12-04T20:15:58+00:00",
+          "method": "GET",
+          "url": "https://staging.getomg.xyz/health",
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex, nofollow"
+          },
+          "health": {
+            "runtime": "sveltekit-alchemy",
+            "status": "ok",
+            "version": {
+              "id": "42b66c86-eca1-4f91-924d-6f91c1a904cd",
+              "tag": "c4c1e78315e77872c21749cb3a5121522a8a71c4",
+              "timestamp": "2026-11-30T15:40:29.672066Z"
+            }
+          }
+        },
+        "stageHEAD/health": {
+          "utc": "2026-12-04T20:16:06+00:00",
+          "method": "HEAD",
+          "url": "https://staging.getomg.xyz/health",
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Robots-Tag": "noindex, nofollow"
+          }
+        },
+        "prod/asset0": {
+          "utc": "2026-12-04T20:16:07+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/_app/immutable/entry/start.BPtIo8vF.js",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/javascript",
+            "Cache-Control": "public, immutable, max-age=31536000",
+            "CF-Cache-Status": "HIT",
+            "X-Robots-Tag": "noindex"
+          }
+        },
+        "revalidate": {
+          "utc": "2026-12-04T20:16:13+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/docs/environments/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/docs/environments/",
+            "og:url": "https://getomg.dev/docs/environments/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [],
+          "drift": true
+        },
+        "ordinary-again": {
+          "utc": "2026-12-04T20:16:13+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/docs/environments/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/docs/environments/",
+            "og:url": "https://getomg.dev/docs/environments/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [],
+          "drift": true
+        }
+      },
+      "font": {
+        "url": "https://getomg.dev/_app/immutable/assets/archivo-latin-wght-normal.E0tuGl4L.woff2",
+        "status": 200,
+        "cache": "public, immutable, max-age=31536000",
+        "woff": true
+      }
+    }
+  },
+  "sitemap": {
+    "finding": "52 listed public URLs fetched; 49 returned 200 with the matching canonical. /privacy/, /terms/ and /updates/ each returned 404 again on independent requests.",
+    "observations": {
+      "sitemap": "https://getomg.dev/sitemap.xml",
+      "targets": [
+        {
+          "url": "https://getomg.dev/",
+          "utc": "2026-12-04T20:16:07+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/"
+        },
+        {
+          "url": "https://getomg.dev/docs/",
+          "utc": "2026-12-04T20:16:07+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/"
+        },
+        {
+          "url": "https://getomg.dev/updates/",
+          "utc": "2026-12-04T20:16:07+00:00",
+          "status": 404,
+          "error": null,
+          "canonical": null
+        },
+        {
+          "url": "https://getomg.dev/security/",
+          "utc": "2026-12-04T20:16:07+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/security/"
+        },
+        {
+          "url": "https://getomg.dev/privacy/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 404,
+          "error": null,
+          "canonical": null
+        },
+        {
+          "url": "https://getomg.dev/terms/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 404,
+          "error": null,
+          "canonical": null
+        },
+        {
+          "url": "https://getomg.dev/runtimes/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/"
+        },
+        {
+          "url": "https://getomg.dev/guides/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/"
+        },
+        {
+          "url": "https://getomg.dev/compare/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/"
+        },
+        {
+          "url": "https://getomg.dev/docs/installation/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/installation/"
+        },
+        {
+          "url": "https://getomg.dev/docs/cli/",
+          "utc": "2026-12-04T20:16:08+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/cli/"
+        },
+        {
+          "url": "https://getomg.dev/docs/configuration/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/configuration/"
+        },
+        {
+          "url": "https://getomg.dev/docs/runtimes/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/runtimes/"
+        },
+        {
+          "url": "https://getomg.dev/docs/workflows/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/workflows/"
+        },
+        {
+          "url": "https://getomg.dev/docs/security/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/security/"
+        },
+        {
+          "url": "https://getomg.dev/docs/troubleshooting/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/troubleshooting/"
+        },
+        {
+          "url": "https://getomg.dev/docs/architecture/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/architecture/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/node/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/node/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/bun/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/bun/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/python/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/python/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/go/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/go/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/rust/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/rust/"
+        },
+        {
+          "url": "https://getomg.dev/guides/task-runner/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/task-runner/"
+        },
+        {
+          "url": "https://getomg.dev/guides/migrate-from-yay/",
+          "utc": "2026-12-04T20:16:09+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/migrate-from-yay/"
+        },
+        {
+          "url": "https://getomg.dev/guides/node-npm-pnpm/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/node-npm-pnpm/"
+        },
+        {
+          "url": "https://getomg.dev/guides/migrate-from-nvm/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/migrate-from-nvm/"
+        },
+        {
+          "url": "https://getomg.dev/guides/migrate-from-asdf/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/migrate-from-asdf/"
+        },
+        {
+          "url": "https://getomg.dev/guides/reproducible-dev-environments/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/guides/reproducible-dev-environments/"
+        },
+        {
+          "url": "https://getomg.dev/compare/omg-vs-yay/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/omg-vs-yay/"
+        },
+        {
+          "url": "https://getomg.dev/compare/omg-vs-mise/",
+          "utc": "2026-12-04T20:16:10+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/omg-vs-mise/"
+        },
+        {
+          "url": "https://getomg.dev/compare/omg-vs-asdf/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/omg-vs-asdf/"
+        },
+        {
+          "url": "https://getomg.dev/compare/omg-vs-nvm/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/omg-vs-nvm/"
+        },
+        {
+          "url": "https://getomg.dev/compare/omg-vs-pyenv/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/omg-vs-pyenv/"
+        },
+        {
+          "url": "https://getomg.dev/compare/omg-vs-volta/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/compare/omg-vs-volta/"
+        },
+        {
+          "url": "https://getomg.dev/docs/getting-started/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/getting-started/"
+        },
+        {
+          "url": "https://getomg.dev/docs/packages/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/packages/"
+        },
+        {
+          "url": "https://getomg.dev/docs/shell/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/shell/"
+        },
+        {
+          "url": "https://getomg.dev/docs/daemon/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/daemon/"
+        },
+        {
+          "url": "https://getomg.dev/docs/environments/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/environments/"
+        },
+        {
+          "url": "https://getomg.dev/docs/tasks/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/tasks/"
+        },
+        {
+          "url": "https://getomg.dev/docs/containers/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/containers/"
+        },
+        {
+          "url": "https://getomg.dev/docs/updates/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/updates/"
+        },
+        {
+          "url": "https://getomg.dev/docs/tools/",
+          "utc": "2026-12-04T20:16:11+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/docs/tools/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/ruby/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/ruby/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/java/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/java/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/deno/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/deno/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/pi/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/pi/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/zig/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/zig/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/dotnet/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/dotnet/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/erlang/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/erlang/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/php/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/php/"
+        },
+        {
+          "url": "https://getomg.dev/runtimes/swift/",
+          "utc": "2026-12-04T20:16:12+00:00",
+          "status": 200,
+          "error": null,
+          "canonical": "https://getomg.dev/runtimes/swift/"
+        }
+      ],
+      "repeat": {
+        "confirmprivacy": {
+          "url": "https://getomg.dev/privacy/",
+          "status": 404,
+          "utc": "2026-12-04T20:23:55+00:00",
+          "location": null
+        },
+        "confirmterms": {
+          "url": "https://getomg.dev/terms/",
+          "status": 404,
+          "utc": "2026-12-04T20:23:55+00:00",
+          "location": null
+        },
+        "confirmupdates": {
+          "url": "https://getomg.dev/updates/",
+          "status": 404,
+          "utc": "2026-12-04T20:23:56+00:00",
+          "location": null
+        }
+      }
+    }
+  },
+  "redirect": {
+    "finding": "Legacy public allowlist routes via 301 to .xyz then 302 to .dev. Legacy installer/dashboard stayed 200 and /api/health stayed 404. www.xyz uses 302; www.dev uses 301. Both preserve the tested query.",
+    "observations": {
+      "responses": {
+        "old/": {
+          "utc": "2026-12-04T20:16:01+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/",
+          "status": 301,
+          "headers": {
+            "Location": "https://getomg.xyz/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "old/docs/": {
+          "utc": "2026-12-04T20:16:01+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/docs/",
+          "status": 301,
+          "headers": {
+            "Location": "https://getomg.xyz/docs/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "old/privacy/": {
+          "utc": "2026-12-04T20:16:02+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/privacy/",
+          "status": 301,
+          "headers": {
+            "Location": "https://getomg.xyz/privacy/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "old/terms/": {
+          "utc": "2026-12-04T20:16:02+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/terms/",
+          "status": 301,
+          "headers": {
+            "Location": "https://getomg.xyz/terms/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "old/install.sh": {
+          "utc": "2026-12-04T20:16:02+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/install.sh",
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/x-sh",
+            "Cache-Control": "public, max-age=3600",
+            "CF-Cache-Status": "MISS"
+          },
+          "sha256": "3b19160870d75423fbeeb5435a5bb28b9885bd513947b852f79c0164d4169a68"
+        },
+        "old/dashboard/": {
+          "utc": "2026-12-04T20:16:01+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/dashboard/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "private, no-store, no-cache, must-revalidate"
+          },
+          "meta": {
+            "robots": "noindex, nofollow"
+          },
+          "jsonld": [],
+          "drift": false
+        },
+        "old/api/health": {
+          "utc": "2026-12-04T20:16:02+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/api/health",
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "private, no-store, no-cache, must-revalidate"
+          }
+        },
+        "old/docs/cli/?runtime=node": {
+          "utc": "2026-12-04T20:16:02+00:00",
+          "method": "GET",
+          "url": "https://omg.latham.cloud/docs/cli/?runtime=node",
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html"
+          }
+        },
+        "xyz/": {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "xyz/docs/": {
+          "utc": "2026-12-04T20:15:56+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/docs/",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/docs/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "xyz/privacy/": {
+          "utc": "2026-12-04T20:15:57+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/privacy/",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/privacy/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "xyz/terms/": {
+          "utc": "2026-12-04T20:15:57+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/terms/",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/terms/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "xyz/install.sh": {
+          "utc": "2026-12-04T20:15:56+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/install.sh",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/install.sh",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "xyz/dashboard/": {
+          "utc": "2026-12-04T20:15:56+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/dashboard/",
+          "status": 302,
+          "headers": {
+            "Location": "/login/",
+            "Cache-Control": "private, no-store"
+          }
+        },
+        "xyz/api/health": {
+          "utc": "2026-12-04T20:15:58+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/api/health",
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html"
+          }
+        },
+        "xyz/docs/cli/?runtime=node": {
+          "utc": "2026-12-04T20:15:58+00:00",
+          "method": "GET",
+          "url": "https://getomg.xyz/docs/cli/?runtime=node",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/docs/cli/?runtime=node",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "prod/": {
+          "utc": "2026-12-04T20:15:53+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/",
+            "og:url": "https://getomg.dev/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [
+            "Organization",
+            "WebSite",
+            "SoftwareApplication",
+            "Offer"
+          ],
+          "drift": false
+        },
+        "prod/docs/": {
+          "utc": "2026-12-04T20:15:53+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/docs/",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/docs/",
+            "og:url": "https://getomg.dev/docs/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [
+            "BreadcrumbList",
+            "ListItem",
+            "ListItem",
+            "CollectionPage",
+            "TechArticle",
+            "TechArticle",
+            "TechArticle",
+            "TechArticle",
+            "TechArticle",
+            "TechArticle",
+            "TechArticle",
+            "TechArticle"
+          ],
+          "drift": false
+        },
+        "prod/privacy/": {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/privacy/",
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          }
+        },
+        "prod/terms/": {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/terms/",
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          }
+        },
+        "prod/install.sh": {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/install.sh",
+          "status": 200,
+          "headers": {
+            "Content-Type": "application/x-sh",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "sha256": "e1458c2d55dc03d69724b5f02ae7b84207945a08022498cafe2d1863c62fedfd"
+        },
+        "prod/dashboard/": {
+          "utc": "2026-12-04T20:15:53+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/dashboard/",
+          "status": 307,
+          "headers": {
+            "Location": "https://getomg.xyz/dashboard/",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "prod/api/health": {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/api/health",
+          "status": 404,
+          "headers": {
+            "Content-Type": "text/html"
+          }
+        },
+        "prod/docs/cli/?runtime=node": {
+          "utc": "2026-12-04T20:15:55+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/docs/cli/?runtime=node",
+          "status": 200,
+          "headers": {
+            "Content-Type": "text/html",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "meta": {
+            "robots": "index, follow, max-image-preview:large",
+            "canonical": "https://getomg.dev/docs/cli/",
+            "og:url": "https://getomg.dev/docs/cli/",
+            "og:image": "https://getomg.dev/og/omg-social-20261118.png",
+            "twitter:image": "https://getomg.dev/og/omg-social-20261118.png"
+          },
+          "jsonld": [
+            "BreadcrumbList",
+            "ListItem",
+            "ListItem",
+            "ListItem",
+            "TechArticle",
+            "Organization"
+          ],
+          "drift": false
+        },
+        "www.getomg.dev": {
+          "utc": "2026-12-04T20:16:04+00:00",
+          "method": "GET",
+          "url": "https://www.getomg.dev/docs/cli/?runtime=node",
+          "status": 301,
+          "headers": {
+            "Location": "https://getomg.dev/docs/cli/?runtime=node",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        },
+        "www.getomg.xyz": {
+          "utc": "2026-12-04T20:16:04+00:00",
+          "method": "GET",
+          "url": "https://www.getomg.xyz/docs/cli/?runtime=node",
+          "status": 302,
+          "headers": {
+            "Location": "https://getomg.dev/docs/cli/?runtime=node",
+            "Content-Type": "text/html; charset=UTF-8"
+          }
+        }
+      },
+      "old_query": {
+        "url": "https://omg.latham.cloud/docs/?runtime=node",
+        "status": 301,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "location": "https://getomg.xyz/docs/?runtime=node"
+      }
+    }
+  },
+  "dns": {
+    "finding": "Delegation and TLS-validated public HTTPS worked. Cloudflare confirmed the existing DNS-only Bing verification CNAME targeting verify.bing.com.",
+    "observations": {
+      "dns": {
+        "dnsdev": {
+          "url": "https://dns.google/resolve?name=getomg.dev&type=NS",
+          "status": 200,
+          "utc": "2026-12-04T20:23:55+00:00",
+          "records": [
+            "lila.ns.cloudflare.com.",
+            "piotr.ns.cloudflare.com."
+          ]
+        },
+        "dnsxyz": {
+          "url": "https://dns.google/resolve?name=getomg.xyz&type=NS",
+          "status": 200,
+          "utc": "2026-12-04T20:23:55+00:00",
+          "records": [
+            "lila.ns.cloudflare.com.",
+            "piotr.ns.cloudflare.com."
+          ]
+        }
+      },
+      "bing": {
+        "type": "CNAME",
+        "target": "verify.bing.com",
+        "proxied": false
+      },
+      "zones": {
+        "zone/getomg.dev": {
+          "at": "2026-12-04T20:13:58+00:00",
+          "api": "/zones?name=getomg.dev",
+          "sql": null,
+          "status": 200,
+          "result": [
+            {
+              "id": "2cac36710ac5f0f5728f219b9d1af6bf",
+              "name": "getomg.dev",
+              "status": "active"
+            }
+          ]
+        },
+        "zone/getomg.xyz": {
+          "at": "2026-12-04T20:13:58+00:00",
+          "api": "/zones?name=getomg.xyz",
+          "sql": null,
+          "status": 200,
+          "result": [
+            {
+              "id": "fb74005c3f17bc04cff822a8117643ea",
+              "name": "getomg.xyz",
+              "status": "active"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "edge": {
+    "finding": "Cloudflare returned the live installer GET/HEAD compression rule and active redirect configurations. These reads do not exercise edit privileges.",
+    "observations": {
+      "http_request_dynamic_redirect/getomg.dev": [
+        {
+          "ref": "68d22ef97ff04ac8af3e49b6f879347e",
+          "id": "68d22ef97ff04ac8af3e49b6f879347e",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.request.uri.path in {\"/login\" \"/signup\" \"/dashboard\" \"/admin\" \"/billing\" \"/api/auth\" \"/accept-invitation\"} or starts_with(http.request.uri.path, \"/login/\") or starts_with(http.request.uri.path, \"/signup/\") or starts_with(http.request.uri.path, \"/dashboard/\") or starts_with(http.request.uri.path, \"/admin/\") or starts_with(http.request.uri.path, \"/billing/\") or starts_with(http.request.uri.path, \"/api/auth/\") or starts_with(http.request.uri.path, \"/accept-invitation/\"))",
+          "hash": 1064355374,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 307,
+            "target_url": {
+              "expression": "concat(\"https://getomg.xyz\", http.request.uri.path)"
+            }
+          }
+        },
+        {
+          "ref": "3d325814c8694e8bab429a6ed98685c0",
+          "id": "3d325814c8694e8bab429a6ed98685c0",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "http.host eq \"www.getomg.dev\"",
+          "hash": 1343267988,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "expression": "concat(\"https://getomg.dev\", http.request.uri.path)"
+            }
+          }
+        }
+      ],
+      "http_request_dynamic_redirect/latham.cloud": [
+        {
+          "ref": "omg_public_home",
+          "id": "c9cb9e4cd1db48d38433d369a1222325",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.host eq \"omg.latham.cloud\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path eq \"/\")",
+          "hash": 3908086795,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "value": "https://getomg.xyz/"
+            }
+          }
+        },
+        {
+          "ref": "omg_public_docs",
+          "id": "598d2489f2984b8a8a457dd24614cc6b",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.host eq \"omg.latham.cloud\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/docs\" \"/docs/\"})",
+          "hash": 2619256454,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "value": "https://getomg.xyz/docs/"
+            }
+          }
+        },
+        {
+          "ref": "omg_public_privacy",
+          "id": "b9af2db32eef4e15b30809a89cb9099b",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.host eq \"omg.latham.cloud\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/privacy\" \"/privacy/\"})",
+          "hash": 4084224156,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "value": "https://getomg.xyz/privacy/"
+            }
+          }
+        },
+        {
+          "ref": "omg_public_terms",
+          "id": "a28bc37f589641f6b2d0067d15918338",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.host eq \"omg.latham.cloud\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/terms\" \"/terms/\"})",
+          "hash": 1653325198,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "value": "https://getomg.xyz/terms/"
+            }
+          }
+        },
+        {
+          "ref": "omg_public_compare_mise",
+          "id": "7caff3b339fa45bf9232016e3e20752c",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.host eq \"omg.latham.cloud\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/compare/omg-vs-mise\" \"/compare/omg-vs-mise/\"})",
+          "hash": 62442420,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "value": "https://getomg.xyz/compare/omg-vs-mise/"
+            }
+          }
+        }
+      ],
+      "http_request_dynamic_redirect/getomg.xyz": [
+        {
+          "ref": "e4b154b6998a490ea4f276bea25c7c73",
+          "id": "e4b154b6998a490ea4f276bea25c7c73",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "(http.host in {\"getomg.xyz\" \"www.getomg.xyz\"} and http.request.method in {\"GET\" \"HEAD\"} and (http.request.uri.path eq \"/\" or starts_with(http.request.uri.path, \"/docs\") or starts_with(http.request.uri.path, \"/runtimes/\") or starts_with(http.request.uri.path, \"/guides/\") or starts_with(http.request.uri.path, \"/compare/\") or starts_with(http.request.uri.path, \"/markdown/\") or starts_with(http.request.uri.path, \"/updates\") or starts_with(http.request.uri.path, \"/security\") or starts_with(http.request.uri.path, \"/privacy\") or starts_with(http.request.uri.path, \"/terms\") or http.request.uri.path in {\"/install.sh\" \"/install.ps1\" \"/sitemap.xml\" \"/robots.txt\" \"/llms.txt\"}) and not (http.request.uri.query contains \"success=\" or http.request.uri.query contains \"session_id=\"))",
+          "hash": 183984872,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 302,
+            "target_url": {
+              "expression": "concat(\"https://getomg.dev\", http.request.uri.path)"
+            }
+          }
+        },
+        {
+          "ref": "f29a0f597463483ba77a49162e7c2981",
+          "id": "f29a0f597463483ba77a49162e7c2981",
+          "enabled": true,
+          "action": "redirect",
+          "expression": "http.host eq \"www.getomg.xyz\"",
+          "hash": 571215272,
+          "target": {
+            "preserve_query_string": true,
+            "status_code": 301,
+            "target_url": {
+              "expression": "concat(\"https://getomg.xyz\", http.request.uri.path)"
+            }
+          }
+        }
+      ],
+      "http_response_compression/getomg.dev": [
+        {
+          "ref": "omg_public_compression_20261010",
+          "id": "709b2e72df734c748884faa8f656f53c",
+          "enabled": true,
+          "action": "compress_response",
+          "expression": "http.host eq \"getomg.dev\" and http.request.method in {\"GET\" \"HEAD\"} and http.request.uri.path in {\"/install.sh\" \"/install.ps1\"}",
+          "hash": 150814024
+        }
+      ]
+    }
+  },
+  "preview": {
+    "finding": "Both homepage image tags resolve to the same anonymous 1200×630 PNG (60,853 bytes). Docs index contained one JSON-LD block; the environments guide had zero.",
+    "observations": {
+      "images": {
+        "prod/og:image": {
+          "utc": "2026-12-04T20:16:07+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/og/omg-social-20261118.png",
+          "status": 200,
+          "headers": {
+            "Content-Type": "image/png",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "dimensions": [
+            1200,
+            630
+          ],
+          "bytes": 60853,
+          "sha256": "adf43279df30d8783b60899d5264dc4d099844c6ddf20fab089ec32cde3ea3e6"
+        },
+        "prod/twitter:image": {
+          "utc": "2026-12-04T20:16:07+00:00",
+          "method": "GET",
+          "url": "https://getomg.dev/og/omg-social-20261118.png",
+          "status": 200,
+          "headers": {
+            "Content-Type": "image/png",
+            "Cache-Control": "public, max-age=0, must-revalidate",
+            "CF-Cache-Status": "HIT"
+          },
+          "dimensions": [
+            1200,
+            630
+          ],
+          "bytes": 60853,
+          "sha256": "adf43279df30d8783b60899d5264dc4d099844c6ddf20fab089ec32cde3ea3e6"
+        }
+      },
+      "docs_index": {
+        "url": "https://getomg.dev/docs/",
+        "status": 200,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "jsonld_blocks": 1
+      },
+      "docs_guide": {
+        "url": "https://getomg.dev/docs/environments/",
+        "status": 200,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "jsonld_blocks": 0
+      }
+    }
+  },
+  "browser": {
+    "finding": "With non-GET/HEAD requests blocked, the 320-pixel Chromium journey opened Menu, chose Runtimes, reached the Node guide and matched its heading and canonical on production and staging.",
+    "observations": {
+      "prod": {
+        "utc": "2026-12-04T20:21:46.943Z",
+        "title": "OMG — Package & Runtime Manager for Linux and macOS",
+        "before": null,
+        "after": null,
+        "navLinks": 13
+      },
+      "stage": {
+        "utc": "2026-12-04T20:21:51.753Z",
+        "title": "OMG — Package & Runtime Manager for Linux and macOS",
+        "before": null,
+        "after": null,
+        "navLinks": 12
+      },
+      "mobile_journey": {
+        "getomg.dev": {
+          "ok": true,
+          "url": "https://getomg.dev/runtimes/node/",
+          "heading": "Manage Node.js versions with OMG",
+          "canonical": "https://getomg.dev/runtimes/node/"
+        },
+        "staging.getomg.xyz": {
+          "ok": true,
+          "url": "https://staging.getomg.xyz/runtimes/node/",
+          "heading": "Manage Node.js versions with OMG",
+          "canonical": "https://getomg.dev/runtimes/node/"
+        }
+      }
+    }
+  },
+  "observation": {
+    "finding": "Four anonymous samples at five-minute intervals across 15 minutes. Health, homepage and docs stayed 200. Login/dashboard consistently sent 307 to the account host.",
+    "observations": [
+      [
+        "2026-12-04T20:13:13.228446+00:00",
+        [
+          [
+            "/health",
+            200,
+            null,
+            {
+              "id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+              "tag": "",
+              "timestamp": "2026-12-03T08:38:02.761548Z"
+            }
+          ],
+          [
+            "/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/docs/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/login/",
+            307,
+            "https://getomg.xyz/login/",
+            null
+          ],
+          [
+            "/dashboard/",
+            307,
+            "https://getomg.xyz/dashboard/",
+            null
+          ]
+        ]
+      ],
+      [
+        "2026-12-04T20:18:13.228513+00:00",
+        [
+          [
+            "/health",
+            200,
+            null,
+            {
+              "id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+              "tag": "",
+              "timestamp": "2026-12-03T08:38:02.761548Z"
+            }
+          ],
+          [
+            "/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/docs/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/login/",
+            307,
+            "https://getomg.xyz/login/",
+            null
+          ],
+          [
+            "/dashboard/",
+            307,
+            "https://getomg.xyz/dashboard/",
+            null
+          ]
+        ]
+      ],
+      [
+        "2026-12-04T20:23:13.228662+00:00",
+        [
+          [
+            "/health",
+            200,
+            null,
+            {
+              "id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+              "tag": "",
+              "timestamp": "2026-12-03T08:38:02.761548Z"
+            }
+          ],
+          [
+            "/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/docs/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/login/",
+            307,
+            "https://getomg.xyz/login/",
+            null
+          ],
+          [
+            "/dashboard/",
+            307,
+            "https://getomg.xyz/dashboard/",
+            null
+          ]
+        ]
+      ],
+      [
+        "2026-12-04T20:28:13.229219+00:00",
+        [
+          [
+            "/health",
+            200,
+            null,
+            {
+              "id": "92537baa-35db-4261-9d7c-6c01d333fdc2",
+              "tag": "",
+              "timestamp": "2026-12-03T08:38:02.761548Z"
+            }
+          ],
+          [
+            "/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/docs/",
+            200,
+            null,
+            null
+          ],
+          [
+            "/login/",
+            307,
+            "https://getomg.xyz/login/",
+            null
+          ],
+          [
+            "/dashboard/",
+            307,
+            "https://getomg.xyz/dashboard/",
+            null
+          ]
+        ]
+      ]
+    ]
+  },
+  "d1": {
+    "finding": "Both D1s contained all 19 migration names and all 210 canonical schema objects. Five stored DDL texts differed under whitespace-only normalization. All 210 matched after SQL token comparison ignoring comments, quoting/case and formatting in this fixture. The five tables also had identical ordered column metadata. Both legacy raw-event tables were empty; both unified source views contained rows. Production D1 still contains docs-scoped site input older than 91 days; staging does not. Both legacy docs-event tables were empty.",
+    "observations": {
+      "schema": {
+        "schema0": {
+          "at": "2026-12-04T20:18:00+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type,name",
+          "status": 200,
+          "result": {
+            "canonical_objects": 210,
+            "missing": [],
+            "different_sql": [
+              "docs_analytics_events",
+              "docs_analytics_interactions_daily",
+              "site_analytics_devices_daily",
+              "site_analytics_events",
+              "site_analytics_realtime"
+            ],
+            "extra": [
+              "_cf_KV",
+              "d1_migrations",
+              "sqlite_sequence"
+            ]
+          },
+          "migrations": {
+            "remote": 19,
+            "canonical": 19,
+            "missing": [],
+            "extra": []
+          }
+        },
+        "schema1": {
+          "at": "2026-12-04T20:18:00+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT type,name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type,name",
+          "status": 200,
+          "result": {
+            "canonical_objects": 210,
+            "missing": [],
+            "different_sql": [
+              "docs_analytics_events",
+              "docs_analytics_interactions_daily",
+              "site_analytics_devices_daily",
+              "site_analytics_events",
+              "site_analytics_realtime"
+            ],
+            "extra": [
+              "_cf_KV",
+              "d1_migrations",
+              "sqlite_sequence"
+            ]
+          },
+          "migrations": {
+            "remote": 19,
+            "canonical": 19,
+            "missing": [],
+            "extra": []
+          }
+        }
+      },
+      "ddl_comparison": {
+        "db0": {
+          "at": "2026-12-04T20:29:26+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL",
+          "status": 200,
+          "result": {}
+        },
+        "db1": {
+          "at": "2026-12-04T20:29:26+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name,sql FROM sqlite_schema WHERE sql IS NOT NULL",
+          "status": 200,
+          "result": {}
+        }
+      },
+      "columns": {
+        "0/docs_analytics_events": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('docs_analytics_events') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 8,
+            "actual_count": 8
+          }
+        },
+        "0/docs_analytics_interactions_daily": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('docs_analytics_interactions_daily') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 4,
+            "actual_count": 4
+          }
+        },
+        "0/site_analytics_devices_daily": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('site_analytics_devices_daily') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 6,
+            "actual_count": 6
+          }
+        },
+        "0/site_analytics_events": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('site_analytics_events') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 11,
+            "actual_count": 11
+          }
+        },
+        "0/site_analytics_realtime": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('site_analytics_realtime') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 8,
+            "actual_count": 8
+          }
+        },
+        "1/docs_analytics_events": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('docs_analytics_events') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 8,
+            "actual_count": 8
+          }
+        },
+        "1/docs_analytics_interactions_daily": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('docs_analytics_interactions_daily') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 4,
+            "actual_count": 4
+          }
+        },
+        "1/site_analytics_devices_daily": {
+          "at": "2026-12-04T20:23:24+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('site_analytics_devices_daily') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 6,
+            "actual_count": 6
+          }
+        },
+        "1/site_analytics_events": {
+          "at": "2026-12-04T20:23:25+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('site_analytics_events') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 11,
+            "actual_count": 11
+          }
+        },
+        "1/site_analytics_realtime": {
+          "at": "2026-12-04T20:23:25+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name,type,[notnull],dflt_value,pk,hidden FROM pragma_table_xinfo('site_analytics_realtime') ORDER BY cid",
+          "status": 200,
+          "result": {
+            "same_ordered_columns": true,
+            "expected_count": 8,
+            "actual_count": 8
+          }
+        }
+      },
+      "legacy_events": {
+        "events0": {
+          "at": "2026-12-04T20:13:58+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM docs_analytics_events) AS any_events",
+          "status": 200,
+          "result": [
+            {
+              "any_events": 0
+            }
+          ]
+        },
+        "events1": {
+          "at": "2026-12-04T20:13:59+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM docs_analytics_events) AS any_events",
+          "status": 200,
+          "result": [
+            {
+              "any_events": 0
+            }
+          ]
+        }
+      },
+      "views": {
+        "source0": {
+          "at": "2026-12-04T20:21:18+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM docs_analytics_source_events) AS has_source, EXISTS(SELECT 1 FROM docs_analytics_pageviews_daily) AS has_daily",
+          "status": 200,
+          "result": [
+            {
+              "has_source": 1,
+              "has_daily": 1
+            }
+          ]
+        },
+        "source1": {
+          "at": "2026-12-04T20:21:18+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM docs_analytics_source_events) AS has_source, EXISTS(SELECT 1 FROM docs_analytics_pageviews_daily) AS has_daily",
+          "status": 200,
+          "result": [
+            {
+              "has_source": 1,
+              "has_daily": 0
+            }
+          ]
+        }
+      },
+      "ledgers": {
+        "migrations0": {
+          "at": "2026-12-04T20:13:58+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT name FROM d1_migrations ORDER BY name",
+          "status": 200,
+          "result": [
+            {
+              "name": "0000_current_baseline.sql"
+            },
+            {
+              "name": "011_stripe_event_inbox.sql"
+            },
+            {
+              "name": "012_secure_otp.sql"
+            },
+            {
+              "name": "013_better_auth.sql"
+            },
+            {
+              "name": "014_better_auth_issuer.sql"
+            },
+            {
+              "name": "015_customers_email_unique.sql"
+            },
+            {
+              "name": "016_customers_email_unique_enforced.sql"
+            },
+            {
+              "name": "017_subscription_status_rank.sql"
+            },
+            {
+              "name": "018_stripe_event_claim_tokens.sql"
+            },
+            {
+              "name": "019_license_usage_dimensions.sql"
+            },
+            {
+              "name": "020_marketing_offer_leads.sql"
+            },
+            {
+              "name": "021_stripe_event_dead_letter.sql"
+            },
+            {
+              "name": "022_licenses_customer_unique.sql"
+            },
+            {
+              "name": "023_session_token_hashes.sql"
+            },
+            {
+              "name": "024_better_auth_organizations.sql"
+            },
+            {
+              "name": "025_organization_owner_integrity.sql"
+            },
+            {
+              "name": "026_stripe_subscription_reconciliations.sql"
+            },
+            {
+              "name": "027_scheduled_health_and_docs_source.sql"
+            },
+            {
+              "name": "028_scheduled_failure_order.sql"
+            }
+          ]
+        },
+        "migrations1": {
+          "at": "2026-12-04T20:13:59+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT name FROM d1_migrations ORDER BY name",
+          "status": 200,
+          "result": [
+            {
+              "name": "0000_current_baseline.sql"
+            },
+            {
+              "name": "011_stripe_event_inbox.sql"
+            },
+            {
+              "name": "012_secure_otp.sql"
+            },
+            {
+              "name": "013_better_auth.sql"
+            },
+            {
+              "name": "014_better_auth_issuer.sql"
+            },
+            {
+              "name": "015_customers_email_unique.sql"
+            },
+            {
+              "name": "016_customers_email_unique_enforced.sql"
+            },
+            {
+              "name": "017_subscription_status_rank.sql"
+            },
+            {
+              "name": "018_stripe_event_claim_tokens.sql"
+            },
+            {
+              "name": "019_license_usage_dimensions.sql"
+            },
+            {
+              "name": "020_marketing_offer_leads.sql"
+            },
+            {
+              "name": "021_stripe_event_dead_letter.sql"
+            },
+            {
+              "name": "022_licenses_customer_unique.sql"
+            },
+            {
+              "name": "023_session_token_hashes.sql"
+            },
+            {
+              "name": "024_better_auth_organizations.sql"
+            },
+            {
+              "name": "025_organization_owner_integrity.sql"
+            },
+            {
+              "name": "026_stripe_subscription_reconciliations.sql"
+            },
+            {
+              "name": "027_scheduled_health_and_docs_source.sql"
+            },
+            {
+              "name": "028_scheduled_failure_order.sql"
+            }
+          ]
+        }
+      },
+      "threshold_checks": {
+        "db0": {
+          "at": "2026-12-04T20:34:09+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM docs_analytics_events WHERE created_at < datetime('now','-7 days')) AS docs_beyond_7d, EXISTS(SELECT 1 FROM site_analytics_events WHERE created_at < (unixepoch()-90*86400)*1000) AS site_beyond_90d, EXISTS(SELECT 1 FROM docs_analytics_pageviews_daily WHERE date=date('now')) AS today_rollup, EXISTS(SELECT 1 FROM docs_analytics_pageviews_daily WHERE date=date('now','-1 day')) AS yesterday_rollup",
+          "status": 200,
+          "result": [
+            {
+              "docs_beyond_7d": 0,
+              "site_beyond_90d": 1,
+              "today_rollup": 0,
+              "yesterday_rollup": 0
+            }
+          ]
+        },
+        "db1": {
+          "at": "2026-12-04T20:34:09+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM docs_analytics_events WHERE created_at < datetime('now','-7 days')) AS docs_beyond_7d, EXISTS(SELECT 1 FROM site_analytics_events WHERE created_at < (unixepoch()-90*86400)*1000) AS site_beyond_90d, EXISTS(SELECT 1 FROM docs_analytics_pageviews_daily WHERE date=date('now')) AS today_rollup, EXISTS(SELECT 1 FROM docs_analytics_pageviews_daily WHERE date=date('now','-1 day')) AS yesterday_rollup",
+          "status": 200,
+          "result": [
+            {
+              "docs_beyond_7d": 0,
+              "site_beyond_90d": 0,
+              "today_rollup": 0,
+              "yesterday_rollup": 0
+            }
+          ]
+        }
+      },
+      "scoped_retention": {
+        "db0": {
+          "at": "2026-12-04T20:34:30+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/fee8ddab-fb4a-4be4-b8d2-8abb7c2db188/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM site_analytics_events WHERE created_at BETWEEN 1000000000000 AND (unixepoch()-90*86400)*1000 AND event_type IN ('pageview','click','performance') AND (json_extract(properties,'$.path')='/docs' OR substr(json_extract(properties,'$.path'),1,6)='/docs/')) AS doc_site_older_90, EXISTS(SELECT 1 FROM site_analytics_events WHERE created_at BETWEEN 1000000000000 AND (unixepoch()-91*86400)*1000 AND event_type IN ('pageview','click','performance') AND (json_extract(properties,'$.path')='/docs' OR substr(json_extract(properties,'$.path'),1,6)='/docs/')) AS doc_site_older_91",
+          "status": 200,
+          "result": [
+            {
+              "doc_site_older_90": 1,
+              "doc_site_older_91": 1
+            }
+          ]
+        },
+        "db1": {
+          "at": "2026-12-04T20:34:30+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database/0f059202-7042-4588-a89f-ce0ae3f6deba/query",
+          "sql": "SELECT EXISTS(SELECT 1 FROM site_analytics_events WHERE created_at BETWEEN 1000000000000 AND (unixepoch()-90*86400)*1000 AND event_type IN ('pageview','click','performance') AND (json_extract(properties,'$.path')='/docs' OR substr(json_extract(properties,'$.path'),1,6)='/docs/')) AS doc_site_older_90, EXISTS(SELECT 1 FROM site_analytics_events WHERE created_at BETWEEN 1000000000000 AND (unixepoch()-91*86400)*1000 AND event_type IN ('pageview','click','performance') AND (json_extract(properties,'$.path')='/docs' OR substr(json_extract(properties,'$.path'),1,6)='/docs/')) AS doc_site_older_91",
+          "status": 200,
+          "result": [
+            {
+              "doc_site_older_90": 0,
+              "doc_site_older_91": 0
+            }
+          ]
+        }
+      }
+    }
+  },
+  "drill": {
+    "finding": "Repository dates the last successful restore to October 9, on a 17-migration disposable database, 2.41 seconds. Live inventory returned zero databases under that drill name. No new restore occurred.",
+    "observations": {
+      "historical_record": "docs/operations/cloudflare-staging.md#d1-recovery-drill",
+      "current_inventory": {
+        "at": "2026-12-04T20:18:00+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/d1/database?name=omg-recovery-drill-20261009-d06b18de",
+        "sql": null,
+        "status": 200,
+        "result": []
+      }
+    }
+  },
+  "pg": {
+    "finding": "Hyperdrive targets omg_platform. PlanetScale schema metadata shows nullable dimensions and the post-cutover UNIQUE NULLS NOT DISTINCT constraint (PostgreSQL 15+). No exported public-schema tables reference this table. The read-only SQL role was denied CONNECT on both postgres and omg_platform.",
+    "observations": {
+      "schema": {
+        "at": "2026-12-04T20:24:37.241Z",
+        "source": "PlanetScale schema API, omg-cli/omg main, omg_platform.public",
+        "ddl": "CREATE TABLE public.docs_analytics_utm_daily (\n    date text NOT NULL,\n    utm_source text NOT NULL,\n    utm_medium text,\n    utm_campaign text,\n    sessions bigint DEFAULT 0,\n    pageviews bigint DEFAULT 0,\n    CONSTRAINT docs_analytics_utm_daily_group_key UNIQUE NULLS NOT DISTINCT (date, utm_source, utm_medium, utm_campaign)\n);",
+        "referencing_tables": []
+      },
+      "binding": {
+        "at": "2026-12-04T20:18:00+00:00",
+        "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/hyperdrive/configs/887f3a75bde54f119d244cd32a8eb7da",
+        "sql": null,
+        "status": 200,
+        "result": {
+          "database": "omg_platform",
+          "scheme": "postgresql"
+        }
+      },
+      "read_query": "PlanetScale main, database omg_platform: read-only connector denied CONNECT. No grant attempted."
+    }
+  },
+  "scheduled": {
+    "finding": "Both deployed API Crons configured. Production /health/scheduled returned 200/ok, staging returned 503/unavailable. Both anonymous docs analytics dashboard requests returned 401.",
+    "observations": {
+      "cron": {
+        "cron0": {
+          "at": "2026-12-04T20:13:56+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omg-saas/schedules",
+          "sql": null,
+          "status": 200,
+          "result": {
+            "schedules": [
+              {
+                "cron": "0 2 * * *",
+                "created_on": "2026-08-21T16:56:18.78693Z",
+                "modified_on": "2026-10-14T21:41:18.473321Z"
+              },
+              {
+                "cron": "*/5 * * * *",
+                "created_on": "2026-09-14T08:22:04.878058Z",
+                "modified_on": "2026-10-14T21:41:18.473321Z"
+              }
+            ]
+          }
+        },
+        "cron1": {
+          "at": "2026-12-04T20:13:56+00:00",
+          "api": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omg-saas-staging/schedules",
+          "sql": null,
+          "status": 200,
+          "result": {
+            "schedules": []
+          }
+        }
+      },
+      "checks": {
+        "api/health/scheduled": {
+          "url": "https://omg-api.latham.cloud/health/scheduled",
+          "status": 200,
+          "summary": {
+            "status": "ok"
+          }
+        },
+        "stage/health/scheduled": {
+          "url": "https://staging-api.getomg.xyz/health/scheduled",
+          "status": 503,
+          "summary": {
+            "status": "unavailable"
+          }
+        },
+        "api/api/docs/analytics/dashboard": {
+          "url": "https://omg-api.latham.cloud/api/docs/analytics/dashboard",
+          "status": 401
+        },
+        "stage/api/docs/analytics/dashboard": {
+          "url": "https://staging-api.getomg.xyz/api/docs/analytics/dashboard",
+          "status": 401
+        }
+      }
+    }
+  },
+  "logs": {
+    "finding": "Production SQL counted four scheduled aggregate completions in 20 minutes and zero matching daily completions in 26 hours. Sampled telemetry differs from native SQL; zero sampled events does not prove absence. Query-string redaction enabled on API settings.",
+    "observations": {
+      "window_end_telemetry_ms": 1796415548046,
+      "sampled_26h": {
+        "cron": [
+          {
+            "value": 1720,
+            "interval": 10,
+            "sampleInterval": 10,
+            "count": 1720
+          }
+        ],
+        "daily": [
+          {
+            "value": 0,
+            "interval": 0,
+            "sampleInterval": 0,
+            "count": 0
+          }
+        ],
+        "aggregate": [
+          {
+            "value": 0,
+            "interval": 0,
+            "sampleInterval": 0,
+            "count": 0
+          }
+        ],
+        "ratelimit": [
+          {
+            "value": 0,
+            "interval": 0,
+            "sampleInterval": 0,
+            "count": 0
+          }
+        ],
+        "error": [
+          {
+            "value": 0,
+            "interval": 0,
+            "sampleInterval": 0,
+            "count": 0
+          }
+        ]
+      },
+      "sql": {
+        "aggregate": [
+          {
+            "matches": "4"
+          }
+        ],
+        "daily": [
+          {
+            "matches": "0"
+          }
+        ]
+      },
+      "predicates": {
+        "both": "scriptName=omg-saas; invocationType=scheduled; logType=cf-worker",
+        "aggregate": "attributes['message.event']=docs_analytics.aggregate_completed; 20 minutes",
+        "daily": "invocationLabel=0 2 * * *; attributes['message.event']=scheduled.completed; 26 hours"
+      },
+      "settings": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "redact_query_string": true,
+        "logs": {
+          "enabled": true,
+          "head_sampling_rate": 1,
+          "persist": true,
+          "invocation_logs": true
+        },
+        "traces": {
+          "enabled": true,
+          "persist": true,
+          "head_sampling_rate": 0.01
+        },
+        "issues": {
+          "enabled": true
+        }
+      }
+    }
+  },
+  "alerts": {
+    "finding": "Live API returned four enabled site/API issue automations, enabled $10 budget policy, disabled missing-aggregation policy and a healthy independent HTTPS monitor at 60s/2 failures/2 successes. Notification history proves provider dispatch records; destination receipt remains separate.",
+    "observations": {
+      "configuration": {
+        "at": "2026-12-04T20:23:10.436Z",
+        "policies": [
+          {
+            "name": "Default budget alert (auto-created)",
+            "id": "dba385c80560401793bffee7b8c119f6",
+            "enabled": true,
+            "threshold": [
+              "10"
+            ],
+            "destinations": 1
+          },
+          {
+            "name": "OMG production runtime issues",
+            "id": "919cda26f3474d09bf66616a2e4b54ab",
+            "enabled": true,
+            "destinations": 1
+          },
+          {
+            "name": "OMG API HTTP failure rate",
+            "id": "9fdb3dbf577c4a65b0ad1052b140dff4",
+            "enabled": true,
+            "execution": [
+              "5m"
+            ],
+            "interval": "1h",
+            "selectors": [
+              "SELECT if(countIf(httpStatus >= 500) >= 5 AND countIf(httpStatus >= 500) >= COUNT(*) * 0.05, 1, 0) AS value FROM logs.workersLogs WHERE accountTag = 'f1e95b3e1b502cf366dfc81a863695fa' AND scriptName = 'omg-saas' AND invocationType = 'fetch' AND logType = 'cf-worker-event' AND timestamp >= NOW() - INTERVAL '5' MINUTE"
+            ],
+            "destinations": 1
+          },
+          {
+            "name": "OMG site HTTP failure rate",
+            "id": "ff4eac3a988545e4b5cbc0ad531e5b68",
+            "enabled": true,
+            "execution": [
+              "5m"
+            ],
+            "interval": "1h",
+            "selectors": [
+              "SELECT if(countIf(httpStatus >= 500) >= 5 AND countIf(httpStatus >= 500) >= COUNT(*) * 0.05, 1, 0) AS value FROM logs.workersLogs WHERE accountTag = 'f1e95b3e1b502cf366dfc81a863695fa' AND scriptName = 'omgsveltesite-website-prod-dlaqgfttmir2ky5x' AND invocationType = 'fetch' AND logType = 'cf-worker-event' AND timestamp >= NOW() - INTERVAL '5' MINUTE"
+            ],
+            "destinations": 1
+          },
+          {
+            "name": "OMG missing successful aggregation",
+            "id": "5ff482687d4f4415aac1bed9ec84c705",
+            "enabled": false,
+            "execution": [
+              "5m"
+            ],
+            "interval": "1h",
+            "selectors": [
+              "SELECT if(COUNT(*) = 0, 1, 0) AS value FROM logs.workersLogs WHERE accountTag = 'f1e95b3e1b502cf366dfc81a863695fa' AND scriptName = 'omg-saas' AND invocationType = 'scheduled' AND logType = 'cf-worker' AND attributes['message.event'] = 'docs_analytics.aggregate_completed' AND timestamp >= NOW() - INTERVAL '20' MINUTE"
+            ],
+            "destinations": 1
+          },
+          {
+            "name": "OMG scheduled task failures",
+            "id": "99d5c43a4f9b41bda659420135d86630",
+            "enabled": true,
+            "execution": [
+              "5m"
+            ],
+            "interval": "1h",
+            "selectors": [
+              "SELECT COUNT(*) AS value FROM logs.workersLogs WHERE accountTag = 'f1e95b3e1b502cf366dfc81a863695fa' AND scriptName = 'omg-saas' AND invocationType = 'scheduled' AND logType = 'cf-worker' AND (attributes['message.event'] = 'stripe_inbox.health_failed' OR attributes['message.event'] = 'docs_analytics.aggregate_failed' OR attributes['message.event'] = 'analytics_retention.cleanup_failed' OR attributes['message.event'] = 'stripe_events.cleanup_failed' OR attributes['message.event'] = 'marketing_offer.cleanup_failed' OR attributes['message.event'] = 'audit_log.cleanup_failed') AND timestamp >= NOW() - INTERVAL '15' MINUTE"
+            ],
+            "destinations": 1
+          }
+        ],
+        "automations": [
+          {
+            "name": "OMG API first runtime issue",
+            "service": "omg-saas",
+            "trigger": "occurrence_threshold",
+            "enabled": true
+          },
+          {
+            "name": "OMG API recurring runtime issue",
+            "service": "omg-saas",
+            "trigger": "recurrence_after_inactivity",
+            "enabled": true
+          },
+          {
+            "name": "OMG site first runtime issue",
+            "service": "omgsveltesite-website-prod-dlaqgfttmir2ky5x",
+            "trigger": "occurrence_threshold",
+            "enabled": true
+          },
+          {
+            "name": "OMG site recurring runtime issue",
+            "service": "omgsveltesite-website-prod-dlaqgfttmir2ky5x",
+            "trigger": "recurrence_after_inactivity",
+            "enabled": true
+          }
+        ]
+      },
+      "native_health": [
+        {
+          "name": "omg-scheduled-analytics-health",
+          "interval": 60,
+          "address": "omg-api.latham.cloud",
+          "http_config": {
+            "path": "/health/scheduled",
+            "allow_insecure": false
+          },
+          "type": "HTTPS",
+          "failure": 2,
+          "success": 2,
+          "suspended": false,
+          "status": "healthy"
+        }
+      ],
+      "provider_history": {
+        "at": "2026-12-04T20:28:13.380Z",
+        "keys": [
+          "id",
+          "name",
+          "description",
+          "alert_body",
+          "alert_type",
+          "mechanism",
+          "mechanism_type",
+          "policy_id",
+          "sent",
+          "silenced"
+        ],
+        "grouped": {
+          "919cda26-f347-4d09-bf66-616a2e4b54ab": {
+            "count": 286,
+            "type": "workers_observability_real_time_issue",
+            "first": "2026-11-05T08:45:38.149951Z",
+            "last": "2026-12-04T15:59:21.172085Z"
+          },
+          "94a64a96-7e27-40d0-a07b-fc668f32f522": {
+            "count": 4,
+            "type": "web_analytics_metrics_update",
+            "first": "2026-11-10T12:47:59.280406Z",
+            "last": "2026-12-03T04:25:14.511729Z"
+          },
+          "d9974327-32d7-492e-b644-62b516ab8480": {
+            "count": 16,
+            "type": "incident_alert",
+            "first": "2026-11-20T18:25:17.416219Z",
+            "last": "2026-12-02T02:14:54.113Z"
+          },
+          "9fdb3dbf-577c-4a65-b0ad-1052b140dff4": {
+            "count": 55,
+            "type": "custom_analytics",
+            "first": "2026-11-05T08:53:12.947452Z",
+            "last": "2026-11-29T16:22:09.028437Z"
+          },
+          "f5e671a3-63ad-4662-a5db-6ea2960e69ad": {
+            "count": 1,
+            "type": "expiring_service_token_alert",
+            "first": "2026-11-29T16:05:59.984435Z",
+            "last": "2026-11-29T16:05:59.984435Z"
+          },
+          "ff4eac3a-9885-45e4-b5cb-c0ad531e5b68": {
+            "count": 12,
+            "type": "custom_analytics",
+            "first": "2026-11-25T10:54:54.406639Z",
+            "last": "2026-11-27T04:25:56.454788Z"
+          },
+          "dba385c8-0560-4017-93bf-fee7b8c119f6": {
+            "count": 1,
+            "type": "billing_budget_alert",
+            "first": "2026-11-26T10:41:59.204798Z",
+            "last": "2026-11-26T10:41:59.204798Z"
+          },
+          "e693dc5b-292d-4b49-a472-9a5e54b6d4d3": {
+            "count": 1,
+            "type": "billing_budget_alert",
+            "first": "2026-11-25T12:33:27.410493Z",
+            "last": "2026-11-25T12:33:27.410493Z"
+          },
+          "2cf9777c-e620-4fdf-bbf6-b58250b52da0": {
+            "count": 10,
+            "type": "health_check_status_notification",
+            "first": "2026-11-05T08:46:48.774696Z",
+            "last": "2026-11-25T02:01:36.091579Z"
+          },
+          "99d5c43a-4f9b-41bd-a659-420135d86630": {
+            "count": 32,
+            "type": "custom_analytics",
+            "first": "2026-11-05T08:52:29.862856Z",
+            "last": "2026-11-24T20:58:32.719823Z"
+          }
+        },
+        "total": 418
+      }
+    }
+  },
+  "waf": {
+    "finding": "All eight recorded rule IDs and refs are live, enabled blocks on the two apex hosts. All recorded path literals are covered. Six expressions match exactly; the first rule on each host contains three extra paths.",
+    "observations": {
+      "exact": [
+        {
+          "id": "10a47cadc2314ccb87adc6dc3d64b592",
+          "matched": false,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "9455d436506542569c922c5a14bc1379",
+          "matched": true,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "594f383410a7427b83dab1368a600c23",
+          "matched": true,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "98c0a006293641978b93a0d90de2ff2e",
+          "matched": true,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "78dd2ab6dde24ac5bf5b411a9bd350aa",
+          "matched": false,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "e3961b16d49e49f0aa9158d6f2d4563f",
+          "matched": true,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "ad54e49550094bbc847820ffeae9b20d",
+          "matched": true,
+          "refMatches": true,
+          "blocking": true
+        },
+        {
+          "id": "b0aa3166239945b7b9c7f0cebee559e7",
+          "matched": true,
+          "refMatches": true,
+          "blocking": true
+        }
+      ],
+      "path_comparison": [
+        {
+          "id": "10a47cadc2314ccb87adc6dc3d64b592",
+          "host": "http.host eq \"getomg.dev\"",
+          "missing": 0,
+          "extra": 3
+        },
+        {
+          "id": "9455d436506542569c922c5a14bc1379",
+          "host": "http.host eq \"getomg.dev\"",
+          "missing": 0,
+          "extra": 0
+        },
+        {
+          "id": "594f383410a7427b83dab1368a600c23",
+          "host": "http.host eq \"getomg.dev\"",
+          "missing": 0,
+          "extra": 0
+        },
+        {
+          "id": "98c0a006293641978b93a0d90de2ff2e",
+          "host": "http.host eq \"getomg.dev\"",
+          "missing": 0,
+          "extra": 0
+        },
+        {
+          "id": "78dd2ab6dde24ac5bf5b411a9bd350aa",
+          "host": "http.host eq \"getomg.xyz\"",
+          "missing": 0,
+          "extra": 3
+        },
+        {
+          "id": "e3961b16d49e49f0aa9158d6f2d4563f",
+          "host": "http.host eq \"getomg.xyz\"",
+          "missing": 0,
+          "extra": 0
+        },
+        {
+          "id": "ad54e49550094bbc847820ffeae9b20d",
+          "host": "http.host eq \"getomg.xyz\"",
+          "missing": 0,
+          "extra": 0
+        },
+        {
+          "id": "b0aa3166239945b7b9c7f0cebee559e7",
+          "host": "http.host eq \"getomg.xyz\"",
+          "missing": 0,
+          "extra": 0
+        }
+      ]
+    }
+  },
+  "snyk": {
+    "finding": "Both authenticated Snyk dependency probes included all projects and dev dependencies. With policy, site has 20 finding instances and API 6. Unfiltered counts are in the receipt. The November Snyk Code scan refers to a different SHA.",
+    "observations": {
+      "live": [
+        {
+          "args": [
+            "snyk",
+            "test",
+            "--all-projects",
+            "--dev",
+            "--json"
+          ],
+          "exit": 1,
+          "projects": [
+            {
+              "path": "package-lock.json",
+              "issues": 0,
+              "advisories": [],
+              "ok": true,
+              "error": ""
+            },
+            {
+              "path": "site\\package-lock.json",
+              "issues": 20,
+              "advisories": [
+                "SNYK-JS-FFLATE-23401432",
+                "SNYK-JS-HONO-23050683",
+                "SNYK-JS-HONO-23050685",
+                "SNYK-JS-HONO-23050687",
+                "SNYK-JS-HONO-23050690",
+                "SNYK-JS-PICOMATCH-23050693",
+                "SNYK-JS-VITE-23188818",
+                "SNYK-JS-VITE-23188823"
+              ],
+              "ok": false,
+              "error": ""
+            },
+            {
+              "path": "site\\vendor\\yaml-frontmatter\\package-lock.json",
+              "issues": 0,
+              "advisories": [],
+              "ok": true,
+              "error": ""
+            },
+            {
+              "path": "workers\\api\\package-lock.json",
+              "issues": 6,
+              "advisories": [
+                "SNYK-JS-PICOMATCH-23050693",
+                "SNYK-JS-VITE-23188818",
+                "SNYK-JS-VITE-23188823"
+              ],
+              "ok": false,
+              "error": ""
+            }
+          ]
+        },
+        {
+          "args": [
+            "snyk",
+            "test",
+            "--all-projects",
+            "--dev",
+            "--json",
+            "--ignore-policy"
+          ],
+          "exit": 1,
+          "projects": [
+            {
+              "path": "package-lock.json",
+              "issues": 20,
+              "advisories": [
+                "snyk:lic:npm:img:sharp-libvips-darwin-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-darwin-x64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-arm:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-ppc64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-riscv64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-s390x:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-x64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linuxmusl-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linuxmusl-x64:LGPL-3.0"
+              ],
+              "ok": false,
+              "error": ""
+            },
+            {
+              "path": "site\\package-lock.json",
+              "issues": 124,
+              "advisories": [
+                "SNYK-JS-FFLATE-23401432",
+                "SNYK-JS-HONO-23050683",
+                "SNYK-JS-HONO-23050685",
+                "SNYK-JS-HONO-23050687",
+                "SNYK-JS-HONO-23050690",
+                "SNYK-JS-PICOMATCH-23050693",
+                "SNYK-JS-VITE-23188818",
+                "SNYK-JS-VITE-23188823",
+                "snyk:lic:npm:img:sharp-libvips-darwin-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-darwin-x64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-arm:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-ppc64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-riscv64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-s390x:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-x64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linuxmusl-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linuxmusl-x64:LGPL-3.0",
+                "snyk:lic:npm:lightningcss-android-arm64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-darwin-arm64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-darwin-x64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-freebsd-x64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-arm-gnueabihf:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-arm64-gnu:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-arm64-musl:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-x64-gnu:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-x64-musl:MPL-2.0",
+                "snyk:lic:npm:lightningcss-win32-arm64-msvc:MPL-2.0",
+                "snyk:lic:npm:lightningcss-win32-x64-msvc:MPL-2.0",
+                "snyk:lic:npm:lightningcss:MPL-2.0"
+              ],
+              "ok": false,
+              "error": ""
+            },
+            {
+              "path": "site\\vendor\\yaml-frontmatter\\package-lock.json",
+              "issues": 0,
+              "advisories": [],
+              "ok": true,
+              "error": ""
+            },
+            {
+              "path": "workers\\api\\package-lock.json",
+              "issues": 78,
+              "advisories": [
+                "SNYK-JS-PICOMATCH-23050693",
+                "SNYK-JS-VITE-23188818",
+                "SNYK-JS-VITE-23188823",
+                "snyk:lic:npm:img:sharp-libvips-darwin-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-darwin-x64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-arm:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-ppc64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-riscv64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-s390x:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linux-x64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linuxmusl-arm64:LGPL-3.0",
+                "snyk:lic:npm:img:sharp-libvips-linuxmusl-x64:LGPL-3.0",
+                "snyk:lic:npm:lightningcss-android-arm64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-darwin-arm64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-darwin-x64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-freebsd-x64:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-arm-gnueabihf:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-arm64-gnu:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-arm64-musl:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-x64-gnu:MPL-2.0",
+                "snyk:lic:npm:lightningcss-linux-x64-musl:MPL-2.0",
+                "snyk:lic:npm:lightningcss-win32-arm64-msvc:MPL-2.0",
+                "snyk:lic:npm:lightningcss-win32-x64-msvc:MPL-2.0",
+                "snyk:lic:npm:lightningcss:MPL-2.0"
+              ],
+              "ok": false,
+              "error": ""
+            }
+          ]
+        }
+      ],
+      "prior_code": {
+        "totalIssues": 0,
+        "includeIgnores": true,
+        "severityThreshold": null,
+        "sarifSha256": "1d9d04769d676a867604d8b9705f8f2af050dc32b9c0f12b203dd4e4b5d4ef88"
+      },
+      "prior_sha": "8cc345641981c4840ad3c9af87e278b3c52a8916"
+    }
+  },
+  "search": {
+    "finding": "IndexNow real preview refused without its provisioned key. Cloudflare RUM returned zero rows for getomg.dev in the latest complete 28 days and a prior-period row. Search Console, Bing private performance and third-party indexing were not established.",
+    "observations": {
+      "preview": {
+        "command": [
+          "npm.cmd",
+          "run",
+          "seo:indexnow",
+          "--prefix",
+          "site",
+          "--",
+          "https://getomg.dev/runtimes/node/",
+          "https://getomg.dev/guides/node-npm-pnpm/"
+        ],
+        "code": 1,
+        "summary": "> omg-site@0.1.0 seo:indexnow\n> node tools/indexnow.mjs https://getomg.dev/runtimes/node/ https://getomg.dev/guides/node-npm-pnpm/\n\nSet a valid INDEXNOW_KEY and host its ownership file first."
+      },
+      "rum_by_host": {
+        "at": "2026-12-04T20:28:43.810Z",
+        "host": "getomg.dev",
+        "periods": [
+          {
+            "from": "2026-11-06T00:00:00.000Z",
+            "to": "2026-12-04T00:00:00.000Z",
+            "rows": []
+          },
+          {
+            "from": "2026-11-06T00:00:00.000Z",
+            "to": "2026-12-04T00:00:00.000Z",
+            "rows": []
+          },
+          {
+            "from": "2026-11-27T00:00:00.000Z",
+            "to": "2026-12-04T00:00:00.000Z",
+            "rows": []
+          },
+          {
+            "from": "2026-12-03T00:00:00.000Z",
+            "to": "2026-12-04T00:00:00.000Z",
+            "rows": []
+          }
+        ]
+      },
+      "rum_by_site": {
+        "current": {
+          "from": "2026-11-06",
+          "to": "2026-12-04",
+          "rows": []
+        },
+        "prior": {
+          "from": "2026-10-09",
+          "to": "2026-11-06",
+          "rows": [
+            {
+              "count": 20,
+              "dimensions": {
+                "requestHost": "getomg.dev"
+              },
+              "quantiles": {
+                "cumulativeLayoutShiftP75": 0,
+                "interactionToNextPaintP75": 24000,
+                "largestContentfulPaintP75": 960000
+              }
+            }
+          ]
+        }
+      },
+      "public_dns": {
+        "type": "CNAME",
+        "target": "verify.bing.com",
+        "proxied": false
+      }
+    }
+  },
+  "advisory": {
+    "finding": "Public service returned six indexed stories. Independent Node, Bun and Deno release endpoints responded; these snapshots do not expose internal intake clocks, replication or completeness.",
+    "observations": {
+      "stories": {
+        "url": "https://security.getomg.dev/api/v1/index-stories",
+        "status": 200,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "keys": [
+          "schema_version",
+          "as_of",
+          "stories",
+          "cve_notice"
+        ],
+        "num": {
+          "stories": 6
+        }
+      },
+      "publishNode": {
+        "url": "https://nodejs.org/dist/index.json",
+        "status": 200,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "bytes_received": 339616,
+        "last_modified": "Mon, 30 Nov 2026 23:01:00 GMT"
+      },
+      "publishBun": {
+        "url": "https://api.github.com/repos/oven-sh/bun/releases/latest",
+        "status": 200,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "bytes_received": 58258,
+        "last_modified": "Thu, 19 Nov 2026 08:48:44 GMT"
+      },
+      "publishDeno": {
+        "url": "https://api.github.com/repos/denoland/deno/releases/latest",
+        "status": 200,
+        "utc": "2026-12-04T20:23:55+00:00",
+        "bytes_received": 96785,
+        "last_modified": "Wed, 21 Oct 2026 15:28:53 GMT"
+      }
+    }
+  },
+  "auth-version": {
+    "finding": "Both current Worker content reads succeeded but did not expose an explicit better-auth/version marker. Different Worker builds do not establish different library versions.",
+    "observations": {
+      "prod": {
+        "url": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-prod-dlaqgfttmir2ky5x/content/v2",
+        "status": 200,
+        "utc": "2026-12-04T20:30:45+00:00",
+        "explicit_versions": []
+      },
+      "stage": {
+        "url": "/accounts/f1e95b3e1b502cf366dfc81a863695fa/workers/scripts/omgsveltesite-website-shadow-bfrqe2m2mfps2gu6/content/v2",
+        "status": 200,
+        "utc": "2026-12-04T20:30:46+00:00",
+        "explicit_versions": []
+      }
+    }
+  }
+}

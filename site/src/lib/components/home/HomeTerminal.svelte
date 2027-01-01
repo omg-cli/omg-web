@@ -1,4 +1,7 @@
 <script lang="ts">
+  let { latestVersion = null }: { latestVersion?: string | null } = $props();
+  const displayVersion = $derived(latestVersion || 'v0.2.2');
+
   const quickRuns = [
     { label: 'Install ripgrep', command: 'omg install ripgrep' },
     { label: 'Node 22', command: 'omg use node 22' },
@@ -108,7 +111,7 @@
     </div>
     <div class="header-meta">
       <button type="button" class="reset-btn" data-reset hidden>Reset</button>
-      <span class="env-label"><span>Simulated Arch Linux</span> · v0.2.1</span>
+      <span class="env-label"><span>Simulated Arch Linux</span> · {displayVersion}</span>
     </div>
   </header>
   <div class="quick-bar" aria-label="Quick example commands">
@@ -125,14 +128,21 @@
       <div class="transcript" role="log" aria-label="Terminal output" tabindex="0">
         <div class="entry seed">
           <p class="echo">$ omg install ripgrep</p>
-          <pre><span class="ok">  ✓</span> Resolved <b>ripgrep</b> <span class="version">15.2.0-1</span> <span class="official">(official · pacman)</span>
-<span class="ok">  ✓</span> Security admission · <span class="dim">0 CVEs · 0 behavioral flags</span>
+          <pre><span class="ok">  ✓</span> Resolved <b>ripgrep</b> <span class="version"
+              >15.2.0-1</span
+            > <span class="official">(official · pacman)</span>
+<span class="ok">  ✓</span> Security admission · <span class="dim">0 CVEs · 0 behavioral flags</span
+            >
 <span class="ok">  ✓</span> 1 package installed <span class="dim">(0.4s)</span></pre>
         </div>
         <div class="entry seed">
           <p class="echo">$ omg use node 22</p>
-          <pre><span class="ok">  ✓</span> Activated <b>Node.js</b> <span class="version">22.23.5</span> <span class="dim">(direct PATH · zero shims)</span>
-<span class="dim">  │ Updated .node-version → 22.23.5 · run `omg audit` to inspect project deps</span></pre>
+          <pre><span class="ok">  ✓</span> Activated <b>Node.js</b> <span class="version"
+              >22.23.5</span
+            > <span class="dim">(direct PATH · zero shims)</span>
+<span
+              class="dim">  │ Updated .node-version → 22.23.5 · run `omg audit` to inspect project deps</span
+            ></pre>
         </div>
       </div>
       <form method="dialog" autocomplete="off">
@@ -292,14 +302,13 @@
   }
   .quick-bar {
     display: flex;
+    flex-wrap: wrap;
     flex-shrink: 0;
     align-items: center;
     gap: 0.4rem;
     padding: 0.45rem clamp(0.875rem, 2.2vw, 1.35rem);
     border-bottom: 1px solid var(--terminal-rule);
     background: #131313;
-    overflow-x: auto;
-    scrollbar-width: none;
   }
   .quick-bar::-webkit-scrollbar {
     display: none;

@@ -173,13 +173,15 @@ export function agentResponse(
   contentType = 'text/markdown; charset=utf-8',
   status = 200
 ): Response {
+  const estimatedTokens = String(Math.max(1, Math.ceil(body.length / 4)));
   return new Response(body, {
     status,
     headers: {
       'Content-Type': contentType,
       'Cache-Control': 'public, max-age=0, must-revalidate',
       'X-Robots-Tag': 'noindex',
-      'Content-Signal': 'search=yes, ai-train=no',
+      'Content-Signal': 'search=yes, ai-input=yes, ai-train=yes',
+      'x-markdown-tokens': estimatedTokens,
     },
   });
 }

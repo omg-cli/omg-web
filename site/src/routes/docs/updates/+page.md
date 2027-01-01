@@ -15,6 +15,25 @@ implementation:
   - src/cli/update_notice.rs
   - src/core/paths.rs
   - install.sh
+tracks:
+  beginner:
+    summary: 'Keep OMG itself up to date with omg self-update and learn how to turn off update reminders if you prefer a quiet terminal.'
+    focus:
+      - 'Use omg self-update to update OMG itself (omg update is for your system packages and runtimes)'
+      - 'Check omg --version and omgd --version afterward to confirm both match'
+      - 'Set OMG_NO_UPDATE_CHECK=1 in your shell config if you want to silence advisory notices'
+  intermediate:
+    summary: 'Verify installation ownership before self-updating, pin or reinstall specific releases, and restart the daemon cleanly.'
+    focus:
+      - 'Inspect command -v omg and omgd first—only self-update standalone installs you own'
+      - 'Pin a release with omg self-update --version 0.2.1 or reinstall/downgrade with --force'
+      - 'Restart omgd.service (or your manual daemon) after replacing the binary pair'
+  expert:
+    summary: 'Audit release-marker resolution, fixed-path gh attestation checks, staged binary probes, and notice suppression rules.'
+    focus:
+      - 'Verify that self-update reads releases.omg.latham.cloud/latest-version and requires trusted fixed-path gh attestation'
+      - 'Rely on staged startup probes and automatic rollback on replacement failure without bypassing checksums'
+      - 'Inspect update-notice.json cache rules (24h throttle, 7d expiry, auto-suppressed in CI, root, and --json/--quiet)'
 ---
 
 ## Identify who owns the installed programs

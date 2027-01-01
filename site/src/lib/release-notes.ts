@@ -1,3 +1,5 @@
+import { SITE_HOSTNAME } from '../../../shared/public-site';
+
 interface ReleaseNote {
   readonly version: string;
   readonly date: string;
@@ -10,10 +12,10 @@ export const RELEASE_NOTES: ReadonlyArray<ReleaseNote> = [
   {
     version: 'v0.2.1',
     date: '2026-12-04',
-    title: 'Live RubyGems admission & getomg.dev migration',
+    title: `Live RubyGems admission & ${SITE_HOSTNAME} migration`,
     changes: [
       'Protect pinned RubyGems tool installs with live version admission before execution.',
-      'Update website, installer, and AI endpoint links across the CLI and docs to getomg.dev.',
+      `Update website, installer, and AI endpoint links across the CLI and docs to ${SITE_HOSTNAME}.`,
       'Ship Sigstore build provenance bundles (omg-release.sigstore.json) across Linux and macOS archives.',
     ],
   },

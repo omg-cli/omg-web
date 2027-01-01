@@ -111,7 +111,11 @@
   }
 
   .achievement-card.unlocked {
-    border-color: color-mix(in oklab, var(--ok, #7be0a7) 45%, var(--control-border, var(--rule-strong)));
+    border-color: color-mix(
+      in oklab,
+      var(--ok, #7be0a7) 45%,
+      var(--control-border, var(--rule-strong))
+    );
   }
 
   .achievement-card header {
