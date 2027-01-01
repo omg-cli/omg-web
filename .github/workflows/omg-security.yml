@@ -37,6 +37,7 @@ jobs:
         uses: ./.github/actions/omg-security
         with:
           manifests: auto
+          api-key: ${{ secrets.OMG_SECURITY_API_KEY }}
           upload-sarif: 'true'
           comment-on-pr: 'true'
           auto-pr: ${{ github.event_name == 'schedule' || inputs.auto_pr == 'true' }}

@@ -31,6 +31,4 @@ zero vulnerabilities.
 
 Root and API Miniflare resolve Undici `7.30.2`; the site's `@effect/platform-node` resolves `8.12.4`. These scoped overrides stay on each consumer's existing major version and address the six advisories reported by Snyk across the three projects. [Upstream fixes](https://github.com/nodejs/undici/releases/tag/v8.12.4).
 
-Use `npm run audit:snyk` with an authenticated Snyk CLI session to scan code and **all** dependency projects with development dependencies included. The pinned CLI is downloaded through npm's cache; this command does not add it to the application dependency graph. The owner-approved, version-specific repository exceptions are documented in [the license review](./snyk-license-review-2026-11-20.md); security advisories remain fully checked. Do not represent a scan that omits `--dev` as a full tooling audit.
-
-The local YAML frontmatter adapter has its own integrity-pinned lockfile so Snyk can analyze its manifest from a clean checkout without a separate install. The lockfile checker validates all four lockfiles.
+Use `npm run audit:security` locally or the `OMG Security Gate` workflow (`.github/workflows/omg-security.yml`) to scan all workspace manifests against `security.getomg.dev` for CVEs and behavioral malware verdicts. The local YAML frontmatter adapter keeps its own integrity-pinned lockfile, and `npm run check:lockfiles` validates all four lockfiles.
