@@ -28,7 +28,7 @@ test('every manifest page has matching readable HTML, Markdown and section ancho
   expect(response.status()).toBe(200);
   const manifest = decodeManifest(await response.json());
   expect(manifest.releaseBaseline).toBe('v0.2.0');
-  expect(manifest.pages).toHaveLength(43);
+  expect(manifest.pages).toHaveLength(54);
   const index = await (await request.get('/llms.txt')).text();
   const full = await (await request.get('/llms-full.txt')).text();
   const sitemap = await (await request.get('/sitemap.xml')).text();
