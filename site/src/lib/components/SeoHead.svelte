@@ -42,6 +42,12 @@
     />{/if}
   <link rel="api-catalog" href={`${SITE_ORIGIN}/.well-known/api-catalog`} />
   <link rel="describedby" type="text/markdown" href={`${SITE_ORIGIN}/llms.txt`} />
+  <link
+    rel="alternate"
+    type="application/rss+xml"
+    title="OMG Package Manager Releases & Guides"
+    href={`${SITE_ORIGIN}/feed.xml`}
+  />
   <link rel="canonical" href={canonical} />
   <meta property="og:type" content={type} />
   <meta property="og:title" content={title} />
