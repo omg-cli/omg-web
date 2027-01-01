@@ -19,6 +19,11 @@ const NON_CACHEABLE_PATH = /^\/(?:api|admin|dashboard|login|signup|markdown|heal
 
 const STATIC_PAGE_PATHS = [
   '/',
+  '/ja/',
+  '/de/',
+  '/es/',
+  '/pt-br/',
+  '/zh-cn/',
   '/docs/',
   '/updates/',
   '/security/',

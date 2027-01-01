@@ -93,7 +93,7 @@ describe('public file endpoints', () => {
     // A sitemap is a discovery file; a noindex header on it must not come back.
     expect(response.headers.has('x-robots-tag')).toBe(false);
     expect(body.match(/<url>/g)).toHaveLength(
-      10 + DOCS_TOPICS.length + LEARNING_PAGES.length + MARKDOWN_DOCUMENTS.length
+      15 + DOCS_TOPICS.length + LEARNING_PAGES.length + MARKDOWN_DOCUMENTS.length
     );
     expect(body).toContain('<loc>https://getomg.dev/security/</loc>');
     expect(body).toContain('<loc>https://getomg.dev/</loc>');
