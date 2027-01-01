@@ -18,7 +18,7 @@
     initAnalytics();
   });
   onMount(() => {
-    document.documentElement.dataset['hydrated'] = 'true';
+    document.documentElement.setAttribute('data-hydrated', 'true');
     return registerWebMcpTools();
   });
 </script>
