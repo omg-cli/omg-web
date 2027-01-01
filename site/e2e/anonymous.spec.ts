@@ -306,10 +306,9 @@ test.describe('Svelte public surfaces', () => {
     ]) {
       await expect(page.locator(`#reference a[href="/docs/${topicSlug}/"]`)).toBeVisible();
     }
-    await expect(page.getByRole('link', { name: /CLI reference/ })).toHaveAttribute(
-      'href',
-      '/docs/cli/'
-    );
+    await expect(
+      page.locator('#reference').getByRole('link', { name: /CLI reference/ })
+    ).toHaveAttribute('href', '/docs/cli/');
     await expect(
       page.getByRole('link', { name: 'Download release binaries on GitHub' })
     ).toHaveAttribute('href', 'https://github.com/omg-cli/omg/releases');
