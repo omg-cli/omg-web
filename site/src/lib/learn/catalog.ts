@@ -24,7 +24,7 @@ export const LEARNING_CATEGORIES = {
   compare: {
     title: 'Compare developer tools',
     description:
-      'Compare OMG with mise, asdf, nvm, fnm, pyenv, Volta, yay, paru, and Homebrew using documented behavior, platforms, and tradeoffs.',
+      'Compare OMG with mise, asdf, nvm, fnm, pyenv, uv, Nix, Homebrew, yay, paru, Snyk, and Socket using verified behavior and tradeoffs.',
   },
 } as const;
 
@@ -192,6 +192,70 @@ export const LEARNING_PAGES = [
     title: 'OMG vs Homebrew: macOS and Linux packages',
     description:
       'Compare OMG and Homebrew across macOS delegation, native Linux backends (pacman, APT, DNF), per-project runtime pins, and install-time CVE audits.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-nix',
+    title: 'OMG vs Nix: reproducible dev environments',
+    description:
+      'Compare OMG and Nix for reproducible developer environments: omg.lock drift checks and native OS packages vs /nix/store closures and flakes.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-uv',
+    title: 'OMG vs uv: Python and polyglot toolchains',
+    description:
+      'Compare OMG and Astral uv: fast Python dependency resolution with uv.lock alongside OMG polyglot runtimes, native OS packages, and CVE audits.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-sdkman',
+    title: 'OMG vs SDKMAN: Java and polyglot runtimes',
+    description:
+      'Compare OMG and SDKMAN for JDK version switching, JAVA_HOME management, zero-shim shell startup speed, OS packages, and security auditing.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-rustup',
+    title: 'OMG vs rustup: Rust toolchains and CLI tools',
+    description:
+      'Compare OMG and rustup for rust-toolchain.toml switching, precompiled Rust CLI tools, cross-compilation targets, and polyglot workspace audits.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-rbenv',
+    title: 'OMG vs rbenv: zero-shim Ruby management',
+    description:
+      'Compare OMG and rbenv for Ruby version switching: zero-shim PATH activation, full-stack Rails Node.js support, OS packages, and CVE audits.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-conda',
+    title: 'OMG vs Conda: standalone Python vs prefixes',
+    description:
+      'Compare OMG and Conda/Miniforge: lightweight standalone CPython with .venv and 13 other runtimes vs scientific C/CUDA binary environments.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-snyk',
+    title: 'OMG Security vs Snyk: CLI & supply-chain audits',
+    description:
+      'Compare OMG and OMG Security with Snyk: MIT local CLI audits, install-time behavioral malware checks, zero-signup GitHub Actions, and 14-tool MCP.',
+    modified: '2027-01-01',
+  },
+  {
+    category: 'compare',
+    slug: 'omg-vs-socket',
+    title: 'OMG Security vs Socket: behavioral malware defense',
+    description:
+      'Compare OMG Security and Socket for install-time behavioral malware detection across 63 ecosystems, Bubblewrap AUR sandboxing, and AI agent MCP.',
     modified: '2027-01-01',
   },
 ] as const satisfies readonly LearningPageMeta[];
