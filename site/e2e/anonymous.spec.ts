@@ -79,7 +79,7 @@ test.describe('Svelte public surfaces', () => {
       });
     });
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'load' });
 
     await page
       .getByRole('navigation', { name: 'Homepage introduction' })
@@ -105,7 +105,7 @@ test.describe('Svelte public surfaces', () => {
     context,
   }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await page.goto('/#install', { waitUntil: 'networkidle' });
+    await page.goto('/#install', { waitUntil: 'load' });
     const linuxCopy = page.getByRole('button', { name: 'Copy install command', exact: true });
     await linuxCopy.focus();
     await linuxCopy.press('Enter');
@@ -142,7 +142,7 @@ test.describe('Svelte public surfaces', () => {
           configurable: true,
         });
       }, failure);
-      await page.goto('/#install', { waitUntil: 'networkidle' });
+      await page.goto('/#install', { waitUntil: 'load' });
       const copy = page.getByRole('button', { name: 'Copy install command', exact: true });
       await copy.click();
       await expect(page.getByRole('status')).toHaveText(
@@ -440,7 +440,7 @@ test.describe('Svelte public surfaces', () => {
       reports.push(...decodeTimingBatch(route.request().postData() ?? '').events);
       await route.fulfill({ status: 204 });
     });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'load' });
     const originalDocument = await page.evaluate(() => performance.timeOrigin);
     await page
       .getByRole('navigation', { name: 'Primary navigation' })
@@ -486,7 +486,7 @@ test.describe('Svelte public surfaces', () => {
       }
       await route.fulfill({ status: 204 });
     });
-    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.goto('/', { waitUntil: 'load' });
     const expectedTtfb = await page.evaluate(() => {
       const entry = performance.getEntriesByType('navigation')[0];
       if (!(entry instanceof PerformanceNavigationTiming))
@@ -573,7 +573,7 @@ test.describe('deployed Svelte authorization surfaces', () => {
   });
 
   test('renders the complete login entry surface', async ({ page }) => {
-    await page.goto('/login/', { waitUntil: 'networkidle' });
+    await page.goto('/login/', { waitUntil: 'load' });
 
     await expect(page.getByLabel(AUTH_FIELDS.emailLabel)).toBeVisible();
     await expect(page.getByLabel(AUTH_FIELDS.passwordLabel)).toBeVisible();
@@ -582,7 +582,7 @@ test.describe('deployed Svelte authorization surfaces', () => {
   });
 
   test('rejects invalid credentials without revealing account existence', async ({ page }) => {
-    await page.goto('/login/', { waitUntil: 'networkidle' });
+    await page.goto('/login/', { waitUntil: 'load' });
     await page.getByLabel(AUTH_FIELDS.emailLabel).fill('e2e-invalid@example.com');
     await page.getByLabel(AUTH_FIELDS.passwordLabel).fill('definitely-not-the-password');
     await page.getByRole('button', { name: AUTH_FIELDS.signInButton }).click();

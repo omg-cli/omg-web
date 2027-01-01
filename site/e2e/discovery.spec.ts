@@ -185,7 +185,7 @@ test('preserves a mobile menu opened before hydration', async ({ page }) => {
   } finally {
     scripts.resolve();
   }
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('load');
   await expect(menu).toHaveAttribute('open', '');
   await menu.getByRole('link', { name: 'Runtimes', exact: true }).click();
   await expect(page).toHaveURL(/\/runtimes\/$/);
@@ -407,7 +407,7 @@ test('the terminal accepts commands before the app hydrates and keeps them throu
     await input.press('Enter');
     await expect(page.getByRole('log')).toContainText('Now using Node.js 22.23.5');
     resume();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('load');
     await input.fill('node --version');
     await input.press('Enter');
     await expect(page.getByRole('log')).toContainText('v22.23.5');
@@ -442,7 +442,7 @@ test('defaults to dark mode regardless of system preference and remembers a manu
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#101010');
@@ -450,7 +450,7 @@ test('defaults to dark mode regardless of system preference and remembers a manu
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
-  await page.reload({ waitUntil: 'networkidle' });
+  await page.reload({ waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page
     .getByRole('navigation', { name: 'Primary navigation' })
@@ -487,7 +487,7 @@ test('theme switching works when browser storage is blocked', async ({ page }) =
     });
   });
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'load' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -511,7 +511,7 @@ test('the terminal prompt is in the opening mobile viewport', async ({ page }) =
 test('theme toggle remains reachable from the compact mobile menu', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.goto('/', { waitUntil: 'load' });
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(16, 16, 16)');
   await page.locator('.mobile-menu summary').click();
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
@@ -540,7 +540,7 @@ test('theme control works on a directly loaded prerendered documentation page', 
   page,
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.goto('/docs/', { waitUntil: 'networkidle' });
+  await page.goto('/docs/', { waitUntil: 'load' });
   await page.getByRole('button', { name: 'Switch to light mode' }).click();
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
