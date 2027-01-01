@@ -37,7 +37,7 @@ test.describe('deployed Svelte authenticated user', () => {
     await expect(page).toHaveURL(/\/dashboard\/?$/);
 
     for (const path of ['/dashboard/', '/dashboard/settings/']) {
-      await page.goto(path, { waitUntil: 'networkidle' });
+      await page.goto(path, { waitUntil: 'load' });
       await page.route(
         '**/api/auth/sign-out*',
         route =>

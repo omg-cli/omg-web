@@ -12,7 +12,7 @@ export const DASHBOARD_HEADING = 'Account overview.';
 
 /** Drive the Svelte login surface and require the protected account page to render. */
 export async function performUiLogin(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/login/', { waitUntil: 'networkidle' });
+  await page.goto('/login/', { waitUntil: 'load' });
   const legacyDisclosure = page.locator('.legacy-disclosure');
   if ((await legacyDisclosure.getAttribute('open')) === null) {
     await legacyDisclosure.locator('summary').click();
