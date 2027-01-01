@@ -208,7 +208,7 @@
     --terminal-accent: #ff936e;
     display: flex;
     flex-direction: column;
-    height: 31rem;
+    height: min(31rem, calc(100dvh - 5.5rem));
     min-width: 0;
     border: 1px solid color-mix(in oklab, var(--signal) 26%, var(--rule-strong));
     border-radius: var(--radius-panel, 12px);
@@ -302,10 +302,11 @@
   }
   .quick-bar {
     display: flex;
-    flex-wrap: wrap;
     flex-shrink: 0;
     align-items: center;
     gap: 0.4rem;
+    overflow-x: auto;
+    scrollbar-width: none;
     padding: 0.45rem clamp(0.875rem, 2.2vw, 1.35rem);
     border-bottom: 1px solid var(--terminal-rule);
     background: #131313;

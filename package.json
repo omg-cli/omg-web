@@ -40,8 +40,7 @@
     "release:staging": "node tools/release-staging.mjs",
     "release:production": "node tools/release/production.mjs",
     "test:release": "node --test tools/release/*.test.mjs",
-    "audit:snyk": "npx --yes snyk@1.1309.0 code test --include-ignores && npx --yes snyk@1.1309.0 test --all-projects --dev",
-    "check:snyk-policy": "node tools/check-snyk-policy.mjs"
+    "audit:security": "node .github/actions/omg-security/run.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261008.1",
