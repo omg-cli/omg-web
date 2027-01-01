@@ -74,10 +74,15 @@ describe('public discovery contracts', () => {
     expect(head).toContain(
       'rel="describedby" type="text/markdown" href="https://getomg.dev/llms.txt"'
     );
+    expect(head).toContain(
+      'rel="alternate" type="application/rss+xml" title="OMG Package Manager Releases &amp; Guides" href="https://getomg.dev/feed.xml"'
+    );
     expect(head).toContain('"@id":"https://getomg.dev/#org"');
     expect(head).toContain(
-      '"sameAs":["https://github.com/omg-cli/omg","https://security.getomg.dev"]'
+      '"sameAs":["https://github.com/omg-cli/omg","https://github.com/omg-security","https://x.com/omgsecuritydev","https://security.getomg.dev"]'
     );
+    expect(head).toContain('"@id":"https://security.getomg.dev/#organization"');
+    expect(head).toContain('"@id":"https://security.getomg.dev/#software"');
     expect(head).toContain('"@id":"https://getomg.dev/#website"');
     expect(head).toContain('"@type":"SearchAction"');
     expect(head).toContain('https://getomg.dev/docs/search/?q={search_term_string}');

@@ -6,6 +6,7 @@
     SITE_HOSTNAME,
     SITE_ORIGIN,
   } from '../../../shared/public-site';
+  import HomeCommandTranslator from '../lib/components/home/HomeCommandTranslator.svelte';
   import HomeFeatureGrid from '../lib/components/home/HomeFeatureGrid.svelte';
   import HomeHero from '../lib/components/home/HomeHero.svelte';
   import HomeInstallation from '../lib/components/home/HomeInstallation.svelte';
@@ -74,7 +75,18 @@
         logo: `${SITE_ORIGIN}/icons/icon-512.png`,
         description:
           'OMG is a free open-source CLI for system packages and language runtimes on x86_64 Linux, WSL2, and Apple Silicon macOS.',
-        sameAs: ['https://github.com/omg-cli/omg', SECURITY_ORIGIN],
+        sameAs: [
+          'https://github.com/omg-cli/omg',
+          'https://github.com/omg-security',
+          'https://x.com/omgsecuritydev',
+          SECURITY_ORIGIN,
+        ],
+        subOrganization: {
+          '@type': 'Organization',
+          '@id': `${SECURITY_ORIGIN}/#organization`,
+          name: 'OMG Security',
+          url: `${SECURITY_ORIGIN}/`,
+        },
       },
       {
         '@type': 'WebSite',
@@ -107,6 +119,12 @@
         codeRepository: 'https://github.com/omg-cli/omg',
         license: 'https://opensource.org/licenses/MIT',
         publisher: { '@id': `${SITE_ORIGIN}/#org` },
+        isRelatedTo: {
+          '@type': 'SoftwareApplication',
+          '@id': `${SECURITY_ORIGIN}/#software`,
+          name: 'OMG Security API & Remote MCP',
+          url: `${SECURITY_ORIGIN}/`,
+        },
         offers: {
           '@type': 'Offer',
           price: '0',
@@ -182,6 +200,7 @@
   </section>
 
   <HomeFeatureGrid />
+  <HomeCommandTranslator />
   <HomeInstallation />
 
   <section class="faq-band" aria-labelledby="faq-title">

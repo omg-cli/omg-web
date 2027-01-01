@@ -196,6 +196,60 @@ ${entries}
   });
 }
 
+export function feedResponse(): Response {
+  const releaseItems = RELEASE_NOTES.map(release => {
+    const pubDate = new Date(`${release.date}T12:00:00Z`).toUTCString();
+    const link = `${SITE_ORIGIN}/updates/#${release.version}`;
+    const summary = release.changes.join(' ');
+    return `    <item>
+      <title>${escapeXml(`OMG ${release.version}: ${release.title}`)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="true">${escapeXml(link)}</guid>
+      <pubDate>${escapeXml(pubDate)}</pubDate>
+      <category>Release</category>
+      <description>${escapeXml(summary)}</description>
+    </item>`;
+  });
+
+  const guideItems = LEARNING_PAGES.map(page => {
+    const pubDate = new Date(`${page.modified}T12:00:00Z`).toUTCString();
+    const link = `${SITE_ORIGIN}${learningHref(page)}`;
+    return `    <item>
+      <title>${escapeXml(page.title)}</title>
+      <link>${escapeXml(link)}</link>
+      <guid isPermaLink="true">${escapeXml(link)}</guid>
+      <pubDate>${escapeXml(pubDate)}</pubDate>
+      <category>${escapeXml(page.category)}</category>
+      <description>${escapeXml(page.description)}</description>
+    </item>`;
+  });
+
+  const latestBuildDate = LATEST_RELEASE_AT
+    ? new Date(`${LATEST_RELEASE_AT}T12:00:00Z`).toUTCString()
+    : new Date().toUTCString();
+
+  const body = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>OMG Package Manager — Releases &amp; Guides</title>
+    <link>${escapeXml(`${SITE_ORIGIN}/`)}</link>
+    <atom:link href="${escapeXml(`${SITE_ORIGIN}/feed.xml`)}" rel="self" type="application/rss+xml" />
+    <description>Release notes, runtime guides, and package manager comparisons for OMG on Linux, WSL2, and macOS.</description>
+    <language>en-us</language>
+    <lastBuildDate>${escapeXml(latestBuildDate)}</lastBuildDate>
+${[...releaseItems, ...guideItems].join('\n')}
+  </channel>
+</rss>`;
+
+  return new Response(body, {
+    headers: {
+      'Cache-Control':
+        'public, max-age=0, must-revalidate, s-maxage=600, stale-while-revalidate=86400',
+      'Content-Type': 'application/rss+xml; charset=utf-8',
+    },
+  });
+}
+
 export function healthResponse(version?: WebsiteEnv['CF_VERSION_METADATA']): Response {
   return Response.json(
     {
