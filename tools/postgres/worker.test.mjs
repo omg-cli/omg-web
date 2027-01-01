@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import postgres from 'postgres';
 import { createTestHarness, unstable_readConfig as readConfig } from 'wrangler';
@@ -67,7 +68,11 @@ before(async () => {
       VALUES ('2000-01-01', 'legacy-utm', 'email', 'initial', 3, 7)
     `;
   });
-  for (const file of ['001_docs_utm_nullable_index.sql', '002_docs_utm_nullable_cutover.sql']) {
+  for (const file of [
+    '001_docs_utm_nullable_index.sql',
+    '002_docs_utm_nullable_cutover.sql',
+    '003_sqlite_time_helpers_utc.sql',
+  ]) {
     const migration = await readFile(new URL(`migrations/${file}`, import.meta.url), 'utf8');
     if (file === '002_docs_utm_nullable_cutover.sql') {
       const blocked = postgres(connectionString, { max: 1, connect_timeout: 5 });
@@ -124,6 +129,24 @@ async function request(path, { body, headers, status = 200 } = {}) {
   assert.equal(response.status, status, `${path}: ${text.slice(0, 300)}`);
   return JSON.parse(text);
 }
+
+test('SQLite-compatible dates use UTC in a non-UTC PostgreSQL session', async () => {
+  await pg.begin(async sql => {
+    await sql`SELECT set_config('TimeZone', 'America/Chicago', true)`;
+    const [dates] = await sql`
+      SELECT sqlite_date('2026-11-30 23:24:00') AS utc_wall_time,
+             sqlite_date('2026-11-30T23:24:00-06:00') AS offset_instant,
+             datetime('2026-03-07T12:00:00Z', '+1 day') AS across_dst,
+             current_setting('TimeZone') AS session_timezone
+    `;
+    assert.deepEqual(dates, {
+      utc_wall_time: '2026-11-30',
+      offset_instant: '2026-12-01',
+      across_dst: '2026-03-08 12:00:00',
+      session_timezone: 'America/Chicago',
+    });
+  });
+});
 
 test('existing and new web accounts can reuse a Worker session and load their dashboard', async () => {
   for (const identity of [
@@ -292,6 +315,52 @@ function rollupMetrics(rows) {
     duration,
   }));
 }
+
+test('overlapping docs rollups wait for the reporting day lock before reading events', async () => {
+  const scheduledTime = Date.now();
+  const day = new Date(scheduledTime).toISOString().slice(0, 10);
+  const path = '/docs/rollup-wait-proof/';
+  let completion;
+  try {
+    await pg.begin(async sql => {
+      await sql`SELECT pg_advisory_xact_lock(hashtext('omg-saas/docs-analytics'), hashtext(${day}))`;
+      completion = server
+        .getWorker()
+        .scheduled({ cron: '*/5 * * * *', scheduledTime: new Date(scheduledTime) });
+
+      const deadline = Date.now() + 5_000;
+      for (;;) {
+        const [{ blocked }] = await sql`
+          SELECT EXISTS (
+            SELECT 1
+              FROM pg_locks
+             WHERE locktype = 'advisory' AND NOT granted
+               AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+          ) AS blocked
+        `;
+        if (blocked) break;
+        assert.ok(
+          Date.now() < deadline,
+          'The scheduled rollup did not wait on the reporting day lock'
+        );
+        await delay(25);
+      }
+
+      await sql`
+        INSERT INTO docs_analytics_events (id, event_type, event_name, properties, timestamp, session_id)
+        VALUES ('rollup-wait-proof', 'pageview', 'page_read', ${JSON.stringify({ url: path })},
+                ${new Date(scheduledTime).toISOString()}, 'fixture-wait')
+      `;
+    });
+  } finally {
+    if (completion) assert.equal((await completion).outcome, 'ok');
+  }
+
+  const [rollup] = await pg`
+    SELECT views FROM docs_analytics_pageviews_daily WHERE date = ${day} AND path = ${path}
+  `;
+  assert.equal(Number(rollup?.views), 1);
+});
 
 test('docs rollups preserve unchanged tuples and remove groups whose source was deleted', async () => {
   const properties = {

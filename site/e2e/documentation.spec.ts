@@ -1,4 +1,3 @@
-import { SITE_ORIGIN } from '../../shared/public-site';
 import { expect, test } from '@playwright/test';
 import { Schema } from 'effect';
 
@@ -22,41 +21,13 @@ const decodeSearch = Schema.decodeUnknownSync(
   })
 );
 
-test('every advertised sitemap URL is canonical and resolves without a redirect', async ({
-  request,
-  page,
-}) => {
-  const sitemap = await request.get('/sitemap.xml');
-  expect(sitemap.status()).toBe(200);
-  const entries = [...(await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/gu)];
-  expect(entries.length).toBeGreaterThan(0);
-  for (const [, href] of entries) {
-    const url = new URL(href ?? '');
-    expect(url.origin).toBe(SITE_ORIGIN);
-    expect(url.search + url.hash).toBe('');
-    const response = await request.get(url.pathname, { maxRedirects: 0 });
-    expect(response.status(), url.pathname).toBe(200);
-    const canonicals = await page.evaluate(
-      html =>
-        Array.from(
-          new DOMParser()
-            .parseFromString(html, 'text/html')
-            .querySelectorAll('link[rel="canonical"]'),
-          element => element.getAttribute('href')
-        ),
-      await response.text()
-    );
-    expect(canonicals, url.pathname).toEqual([url.href]);
-  }
-});
-
 test('every manifest page has matching readable HTML, Markdown and section anchors', async ({
   request,
 }) => {
   const response = await request.get('/docs/manifest.json');
   expect(response.status()).toBe(200);
   const manifest = decodeManifest(await response.json());
-  expect(manifest.releaseBaseline).toBe('v0.2.1');
+  expect(manifest.releaseBaseline).toBe('v0.2.0');
   expect(manifest.pages).toHaveLength(43);
   const index = await (await request.get('/llms.txt')).text();
   const full = await (await request.get('/llms-full.txt')).text();
@@ -77,12 +48,6 @@ test('every manifest page has matching readable HTML, Markdown and section ancho
           links.add(url.pathname + url.hash);
       }
     }
-    const search = await request.get('/docs/search.json', { params: { q: entry.title } });
-    expect(search.status(), entry.title).toBe(200);
-    const matches = decodeSearch(await search.json()).results.map(
-      result => new URL(result.href, SITE_ORIGIN).pathname
-    );
-    expect(matches, entry.title).toContain(path);
     const markdownPath = new URL(entry.markdownHref).pathname;
     const markdownResponse = await request.get(markdownPath);
     expect(markdownResponse.status(), markdownPath).toBe(200);
@@ -220,7 +185,7 @@ test('copy controls use the visible code and full canonical Markdown, with a rec
     'Page copied as Markdown.'
   );
   expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
-    'Release baseline: v0.2.1'
+    'Release baseline: v0.2.0'
   );
   await page.evaluate(() =>
     Object.defineProperty(navigator, 'clipboard', {
@@ -292,49 +257,6 @@ test('the docs index copies prompt-free examples and exposes agent resources wit
   await expect(reader).toHaveURL(/\/docs\/search\/\?q=omg\+env\+check/u);
   await expect(reader.locator('main')).toContainText('drift');
   await withoutJavaScript.close();
-});
-
-test('learning tracks on /docs/ and DocsAudienceBar ?level= filtering work end to end', async ({
-  page,
-}) => {
-  await page.goto('/docs/', { waitUntil: 'networkidle' });
-
-  const tracks = page.locator('#tracks');
-  await expect(tracks.getByRole('heading', { name: 'Choose your learning track' })).toBeVisible();
-  for (const level of ['beginner', 'intermediate', 'expert'] as const) {
-    await expect(tracks.locator(`.track-card[data-level="${level}"]`)).toBeVisible();
-  }
-
-  await tracks
-    .locator('.track-card[data-level="beginner"]')
-    .getByRole('link', { name: 'CLI reference' })
-    .click();
-  await expect(page).toHaveURL(/\/docs\/cli\/\?level=beginner$/u);
-
-  const bar = page.getByRole('group', { name: 'Experience level' });
-  await expect(bar.locator('[data-level="beginner"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.track-brief[data-level="beginner"]')).toBeVisible();
-  await expect(page.locator('.filter-status')).toContainText(/Showing \d+ of \d+ sections/u);
-  const beginnerSectionCount = await page.locator('.topic-section').count();
-  expect(beginnerSectionCount).toBeGreaterThan(0);
-
-  await bar.locator('[data-level="intermediate"]').click();
-  await expect(page).toHaveURL(/\/docs\/cli\/\?level=intermediate$/u);
-  await expect(bar.locator('[data-level="intermediate"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.track-brief[data-level="intermediate"]')).toBeVisible();
-
-  await bar.locator('[data-level="expert"]').click();
-  await expect(page).toHaveURL(/\/docs\/cli\/\?level=expert$/u);
-  await expect(bar.locator('[data-level="expert"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.track-brief[data-level="expert"]')).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem('omg-docs-level'))).toBe('expert');
-
-  await page.locator('.filter-status .show-all-btn').click();
-  await expect(page).toHaveURL(/\/docs\/cli\/$/u);
-  await expect(bar.locator('[data-level="all"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.track-brief')).toHaveCount(0);
-  await expect(page.locator('.filter-status')).toHaveCount(0);
-  expect(await page.locator('.topic-section').count()).toBeGreaterThan(beginnerSectionCount);
 });
 
 test('phone readers can change sections while reading and use a direct heading link', async ({

@@ -1,6 +1,6 @@
 # Website authentication operations
 
-- **Status:** SvelteKit is the only maintained website runtime. The [production launch record](./svelte-production-cutover.md) records deployment on `getomg.dev`; consult it for outstanding API and legacy-host work.
+- **Status:** SvelteKit handles sign-in and the public website on https://getomg.dev.
 - **Authority:** `site/src/lib/server/auth.server.ts`
 - **Persistence:** `omg-platform` D1 Better Auth tables
 

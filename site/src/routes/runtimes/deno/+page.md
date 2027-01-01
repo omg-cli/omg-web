@@ -4,12 +4,12 @@ description: 'Install verified Deno releases, pin JavaScript and TypeScript runt
 navLabel: 'Deno'
 section: Runtimes
 order: 102
-release: v0.2.1
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/runtimes.md
-  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
-  reviewedAt: '2026-12-26'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/runtimes/deno.rs
   - src/runtimes/common.rs
@@ -38,7 +38,7 @@ tracks:
 
 ## Choose a Deno release
 
-Deno is a JavaScript and TypeScript runtime. OMG v0.2.1 manages its executable; Deno itself remains responsible for project permissions, dependency resolution, lockfiles, and application execution.
+Deno is a JavaScript and TypeScript runtime. OMG v0.2.0 manages its executable; Deno itself remains responsible for project permissions, dependency resolution, lockfiles, and application execution.
 
 The provider downloads official `denoland/deno` GitHub release ZIPs. Its target map covers Linux GNU and macOS on x86_64 and aarch64. It does not select a musl-specific Linux archive or a Windows executable.
 
@@ -113,4 +113,4 @@ The archive is extracted into staging and the expected Deno launcher is checked 
 
 Read [runtime storage and hooks](/docs/runtimes/), [security boundaries](/docs/security/), and the [Node.js guide](/runtimes/node/) when choosing between runtimes.
 
-Source: [Deno provider](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/runtimes/deno.rs), [runtime CLI](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/cli/runtimes.rs), and [version-file hooks](https://github.com/omg-cli/omg/blob/f0d8cb5d8a95dbbc6cae50460178702ac0263ebb/src/hooks/mod.rs).
+Source: [Deno provider](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/runtimes/deno.rs), [runtime CLI](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/cli/runtimes.rs), and [version-file hooks](https://github.com/omg-cli/omg/blob/395d1846350897945be7a5dda444f8ba3fbcad27/src/hooks/mod.rs).

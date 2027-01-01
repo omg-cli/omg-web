@@ -7,7 +7,7 @@ work, deployment prerequisites, and verified recovery drill, see
 
 - **Reviewed:** 2026-09-04
 - **Account:** `PyRo1121` with ID `f1e95b3e1b502cf366dfc81a863695fa`
-- **Status:** `getomg.dev` is active on Cloudflare. The SvelteKit production Worker has no public domain.
+- **Status:** The production website uses the Cloudflare custom domain getomg.dev.
 
 ## Resource inventory
 
@@ -15,7 +15,7 @@ work, deployment prerequisites, and verified recovery drill, see
 | ------------------------- | ------------------------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------- |
 | Website production Worker | `omgsveltesite-website-prod-dlaqgfttmir2ky5x`           | `site/alchemy.run.ts`                  | Detached                                                                   |
 | Website shadow Worker     | `omgsveltesite-website-shadow-bfrqe2m2mfps2gu6`         | `site/alchemy.run.ts`                  | `https://omgsveltesite-website-shadow-bfrqe2m2mfps2gu6.latham.workers.dev` |
-| Canonical website zone    | `getomg.dev` with ID `fb74005c3f17bc04cff822a8117643ea` | Cloudflare DNS                         | Active on `lila.ns.cloudflare.com` and `piotr.ns.cloudflare.com`           |
+| Canonical website zone    | `getomg.dev` with ID `2cac36710ac5f0f5728f219b9d1af6bf` | Cloudflare DNS                         | Active on `lila.ns.cloudflare.com` and `piotr.ns.cloudflare.com`           |
 | Rollback website Worker   | `omg-site`                                              | Retained Cloudflare deployment         | `https://omg.latham.cloud`                                                 |
 | API Worker                | `omg-saas`                                              | `workers/api/wrangler.toml`            | `https://omg-api.latham.cloud`                                             |
 | Platform database         | `omg-platform`                                          | `workers/api/wrangler.toml` migrations | Private D1 binding                                                         |
@@ -38,7 +38,7 @@ The Alchemy production plan can read the pending zone, but do not deploy the red
 
 ## Local environment contract
 
-Use the repository scripts below for Alchemy.
+`site/alchemy.environment.mjs` is the only supported wrapper for Alchemy commands. It loads the local Alchemy environment without printing values, accepts only `shadow` and `prod`, and rejects non-interactive deployment without `--yes`.
 
 ```bash
 npm run plan --prefix site -- --stage shadow

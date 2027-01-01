@@ -1,6 +1,6 @@
 # OMG SEO plan
 
-The report table records the retired production implementation audited on 2026-08-25. The implementation sections track the SvelteKit website. The historical launch plan used `getomg.dev`. Current public URLs use `getomg.dev`; accounts still use `getomg.dev`.
+The report table records the retired production implementation audited on 2026-08-25. The implementation sections track the SvelteKit website. Public pages and accounts both use https://getomg.dev.
 
 ## Verification verdicts on the 10 research reports
 
@@ -29,7 +29,7 @@ Key external sources:
 
 ### Svelte status on 2026-09-04
 
-See the [sitemap and public documentation tests](../../site/e2e/documentation.spec.ts) for the current canonical origin and published content.
+The website owns canonical metadata, crawl directives, and structured data for every public route. One shared origin contract sets `https://getomg.dev` across pages, JSON-LD, the sitemap, robots, installers, billing returns, invitations, CORS, and analytics. The sitemap contains only canonical URLs. It omits `<priority>` and `<changefreq>` because Google ignores both fields. It also omits `<lastmod>` until the build can supply accurate content dates.
 
 ### Slice 0. September launch record
 
@@ -55,7 +55,11 @@ The homepage and documentation page include complete Open Graph and Twitter meta
 
 ### Slice 2. Crawlability fixes
 
-See the [crawl and sharing checks](../../site/e2e/anonymous.spec.ts) and [public route probes](../../site/e2e/discovery.spec.ts). Recheck edge redirects after launch.
+5. [x] Point `/privacy/` and `/terms/` canonicals at their final slash URLs.
+6. [x] List only final 200 URLs in the sitemap. Omit advisory fields unless the build can prove them.
+7. [x] Return a real 404 page and status for unknown routes.
+8. [x] Use permanent redirects for canonical trailing-slash routes.
+9. [x] Disallow the API and protected workspace prefixes. Keep route-level `noindex` metadata.
 
 ### Slice 3. Performance
 
@@ -184,7 +188,7 @@ provisioning, and `Dynamic URL Redirects Write` for per-URL legacy redirects.
 
 ## Performance audit 2026-09-21 (Lighthouse, deployed build)
 
-Measured with Lighthouse 13.5.0 driving Chromium 153 against `https://getomg.dev/`,
+Measured with Lighthouse 13.5.0 driving Chromium 153 against the original launch homepage,
 mobile profile and desktop preset, reports kept as JSON for comparison.
 
 | Run     | Performance | Accessibility | Best practices | SEO |

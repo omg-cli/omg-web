@@ -53,7 +53,12 @@ Local Worker tests use `workers/api/wrangler.test.toml` and intentionally omit p
 
 ## Sampling
 
-[Deployment configuration checks](../../tools/check-staging.mjs) enforce sampling settings. Retained queries can carry adaptive sampling weights. Check the returned sampling metadata before interpreting counts. Traces are sampled because a trace can contain several spans. Review traffic and observability-event volume monthly. Change sampling in version control, validate it with the installed Wrangler version, and deploy through the normal release process.
+Production configuration for both deployed Workers persists:
+
+- Logs and invocation logs at `head_sampling_rate = 1`.
+- Traces at `head_sampling_rate = 0.01`.
+
+The configured log ingestion rate is 100%; query results may still carry adaptive sampling weights. Check the returned sampling metadata before interpreting counts. Traces are sampled because a trace can contain several spans. Review traffic and observability-event volume monthly. Change sampling in version control, validate it with the installed Wrangler version, and deploy through the normal release process.
 
 ## Event format and privacy
 
@@ -64,7 +69,7 @@ Worker application logs use Effect's JSON logger. Each event contains a stable `
 - Email addresses, names, IP addresses, machine identifiers, or other customer data unless an approved incident procedure requires it.
 - D1 records or provider payloads.
 
-Browser code must not receive Worker credentials. Query-string redaction is verified enabled on both production and staging Workers. Application error messages still need their own privacy review.
+Browser failures are sent through Sentry only when the server-owned `SENTRY_DSN` configuration is present. Browser code must not receive Worker credentials. Query-string redaction is verified enabled on both production and staging Workers. Application error messages still need their own privacy review.
 
 ## Alerting
 
@@ -80,8 +85,7 @@ Saved queries do not send notifications. The following operational conditions ha
 
 1. HTTP failure rates: two custom SQL policies enabled on 2026-10-09 after explicit authorization, separately for the production API (`9fdb3dbf577c4a65b0ad1052b140dff4`) and site (`ff4eac3a988545e4b5cbc0ad531e5b68`). They trigger on at least five 5xx responses and at least 5% of requests in five minutes, evaluate every five minutes, and repeat at most hourly to the authorized existing email destination. Readback verifies both SQL expressions, thresholds, intervals, enabled state, and sole destination. No additional synthetic email was sent; real incident delivery has not yet been observed. Client cancellations are not automatically server errors. Native Issues occurrence rules are distinct from this rate calculation.
 2. The scheduled-failure policy remains enabled. The older 20-minute missing-aggregation policy is disabled. The native HTTPS check polls production `/health/scheduled` every 60 seconds and requires two consecutive failures or recoveries. The daily alert still requires an observed native daily completion and healthy SQL signal.
-
-3. Review the [billing inbox health fixtures](../../workers/api/tests/scheduled.test.ts). Native healthy completion is verified in production; notification delivery for this condition remains pending.
+3. Billing inbox: the deployed scheduled health check detects any unprocessed dead event, received/failed event older than 15 minutes, or processing lease older than 15 minutes. A processing row without a lease uses its creation time; a missing/invalid age is unhealthy. Fresh processing leases are protected even for an older event. The check is read-only and does not replay events. Native healthy completion is verified in production; notification delivery for this condition remains pending.
 4. Latency: gather a representative baseline first. The 2026-10-09 observation had only five site requests and two API requests in 15 minutes, which is insufficient to choose a reliable p95 threshold.
 5. Credit spend: existing policy `dba385c80560401793bffee7b8c119f6` is enabled with a $10 usage-spend threshold, verified on 2026-10-09. The signed-in Credits dashboard confirms an active $10,000 grant, estimated remaining balance $10,000 as of October 9, programme start October 6, 2026, and expiry October 6, 2027. Monthly invoices confirm the final balance. The dashboard excludes Registrar purchases and AI Gateway and lists product credit caps of $10,000 for R2 and $50,000 for Workers AI; these caps do not increase the account's $10,000 grant. Preserve the alert: it monitors account-wide usage spend, not remaining grant credit. Budget alerts do not cap spend or include recurring subscription fees.
 
@@ -180,10 +184,17 @@ The deployed production API emits `<task>_completed` only after success and `<ta
 The deployed scheduler additionally runs `stripe_inbox.health` independently of
 aggregation and retention. It emits `stripe_inbox.health_completed` on success
 or `stripe_inbox.health_failed` and rejects the invocation when the inbox needs
-review. See the [scheduled Worker tests](../../workers/api/tests/scheduled.test.ts) for the failure response and unchanged inbox rows. Production native healthy
+review. Its error text contains no event IDs, customer data, payload, or claim.
+Real Worker/D1 tests verify dead/stale detection, fresh lease protection, missing
+timestamps, inbox preservation, and independent daily retention. The scheduler,
+webhook, and reconciliation suites pass 40 tests. Production native healthy
 completion is accepted; actual incident notification delivery remains unverified.
 
-See the [webhook inbox tests](../../workers/api/tests/stripe-webhook-inbox.test.ts) for exhaustion, replay and lease handling. This code is
+The webhook follow-up emits `stripe_webhook.retry_limit_exhausted` when an incoming
+delivery finds an exhausted failed row or an exhausted processing row whose lease
+has expired. The atomic transition clears the raw payload and claim and records a
+dead event without starting a twenty-first attempt. Subsequent deliveries are
+acknowledged. An active final lease is still busy and can complete. This code is
 included in the accepted production API source `b2ef8e9`; it does not detect an
 abandoned event without another delivery, so the deployed scheduled health check
 remains necessary. Paid webhook acceptance is deferred.
@@ -206,11 +217,17 @@ Use Cloudflare Workers Logs to monitor:
 
 Correlate by Cloudflare invocation metadata and trace identifiers. Do not introduce customer identifiers solely for log correlation.
 
-Both implementations expose `version` from `CF_VERSION_METADATA` in `/health`: Cloudflare's version ID, deployment tag, and upload timestamp. Production API identity is accepted for source `b2ef8e9` and its actual version above. Current staging source `ddee760` runs with `BILLING_ENABLED=false`; both health endpoints return200 with verified source/version identities, and API health reports `features.billing=disabled`. Stripe test configuration is only required when staging billing is enabled. On December 4 the production site reported a version ID and an empty tag. Its source revision remains unverified until a tagged site release passes the production health gate. Missing metadata is `null`; an empty tag does not establish a source revision. Releases must use the full Git SHA through the verified production or staging release command and retain both Worker version IDs. Health probes do not verify OAuth, paid billing, or CLI activation; paid-tier acceptance is deferred.
+Both implementations expose `version` from `CF_VERSION_METADATA` in `/health`: Cloudflare's version ID, deployment tag, and upload timestamp. Production API identity is accepted for source `b2ef8e9` and its actual version above. Current staging source `ddee760` runs with `BILLING_ENABLED=false`; both health endpoints return200 with verified source/version identities, and API health reports `features.billing=disabled`. Stripe test configuration is only required when staging billing is enabled. On December 4 the production site returned an empty tag. Its source is unverified pending a tagged release. Missing metadata is `null`; an empty tag does not establish a source revision. Releases must use the full Git SHA through the verified release command and retain both Worker version IDs. Health probes do not verify OAuth, paid billing, or CLI activation; paid-tier acceptance is deferred.
 
 ## Release validation
 
-After an approved deployment, confirm invocation logs, one structured application event and sampled traces in the Cloudflare dashboard.
+Before deploying an observability change:
+
+1. Run repository checks and Worker tests.
+2. Run `wrangler types --check` for Workers with generated bindings.
+3. Run `wrangler deploy --dry-run` for each standalone Worker.
+4. Build the SvelteKit application and run its production client bundle budget.
+5. After an approved deployment, confirm invocation logs, one structured application event, and sampled traces in the Cloudflare dashboard.
 
 Never mutate production bindings or sampling settings during an audit-only task.
 
@@ -232,7 +249,19 @@ Never mutate production bindings or sampling settings during an audit-only task.
 
 # Scheduled health and documentation repair, 2026-10-14
 
-See the [scheduled-health tests](../../workers/api/tests/scheduled-health.test.ts) for interpreting `/health/scheduled`, and the [scheduler tests](../../workers/api/tests/scheduled.test.ts) for admission failures. Native Issues remains the immediate signal when
+`GET /health/scheduled` reads durable D1 task receipts and returns uncached HTTP
+200 only when documentation aggregation completed within twenty minutes and no
+task has a failed or expired pending attempt. A pending task with a previous
+success newer than its last failure remains healthy for at most sixty seconds
+from its latest attempt. This allowance is shorter than the five-minute Cron
+interval; overlapping starts retain the latest-attempt window. Missing state,
+future success or attempt timestamps, stale completion, and unreadable D1 return
+sanitized HTTP 503. Health uses D1 query execution time, so a completion during a
+slow read does not appear to be in the future. Each task records
+a pending UUID before execution. Only that attempt can complete its receipt;
+a failure also records its completion time, so overlapping work cannot hide a
+later failure. If D1 cannot admit an attempt, the task does not run and the
+scheduled invocation rejects. Native Issues remains the immediate signal when
 the durable store itself cannot record an admission failure.
 
 An independent native Health Check probes this endpoint every sixty seconds,
@@ -243,18 +272,21 @@ Do not restore that absence expression: SQL sampling can remove the handful of
 completion logs in its window even with full log ingestion. The HTTP failure-rate
 and scheduled SQL failure policies remain supplementary diagnostics.
 
-The [D1 ingestion tests](../../workers/api/tests/docs-analytics-boundary.test.ts) exercise the sources for documentation aggregates. Raw events are not copied, modified, or given
+Documentation aggregation now reads `docs_analytics_source_events`, a read-only
+view of retained legacy docs events and site events at exactly `/docs` or below
+`/docs/`. It uses server ingestion dates, reduced referrer domains, geographic
+columns and a non-null CTA target. Raw events are not copied, modified, or given
 a longer retention period. Current and previous UTC days are refreshed by the
 existing scheduler; retained historical documentation dates are rebuilt once
 during promotion. Site-derived input remains subject to the existing ninety-day
-site retention and legacy docs input to its existing seven-day retention. Production Cron runs against PostgreSQL. On December 4 the retained production D1 database still contained docs-scoped site events older than 91 days. The data owner must authorize remediation of that legacy store and verify the cutoff again.
+site retention and legacy docs input to its existing seven-day retention. The [retained D1 Worker](../../workers/retained-d1/wrangler.json) runs daily at 22:00 UTC against `omg-platform` independently of the PostgreSQL API Cron. Its completion log records the cutoff and deleted count. Remove its Cron when retiring that database.
 
 The six ignored site issues are specific low-risk scanner fingerprints. Their
 retained occurrences returned 403 or 404 and reported no matching outbound fetch.
 Live recurrence testing showed that an ignored issue can still dispatch an
 automation notification. Ignoring status is therefore only review bookkeeping.
 Eight apex-only WAF rules cover all 462 paths in the October snapshot before Worker
-invocation. The October snapshot in `omg-scanner-waf-rules.json` identifies the eight rules. The December 4 readback matched all eight IDs and six expressions. The first rule on each apex includes three additional paths. Read the current ruleset before planning changes or rollback.
+invocation. The October snapshot in `omg-scanner-waf-rules.json` identifies the eight rules. All eight IDs and six expressions matched on December 4. The first rule on each apex includes three additional paths. Read the current ruleset before planning rollback.
 First-occurrence and recurrence automations for production API and site remain
 enabled. New issue fingerprints still require review, and actual exceptions
 continue to notify. Restore an ignored fingerprint to active if its evidence

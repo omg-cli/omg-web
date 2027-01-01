@@ -38,21 +38,20 @@ describe('production API PostgreSQL selection', () => {
 
   it('does not allocate a Postgres client for OPTIONS, /health, /api/github-stats, or unknown 404s', async () => {
     let connectionStringReads = 0;
-    const hyperdrive: Hyperdrive = {
+    const hyperdrive = {
       get connectionString(): string {
         connectionStringReads += 1;
         return 'postgres://unused.invalid/db';
       },
-      connect(): Socket {
-        throw new Error('Hyperdrive connect should not be called');
-      },
       host: 'unused.invalid',
-      ip: '127.0.0.1',
       port: 5432,
       user: 'unused',
       password: 'unused',
       database: 'db',
-    };
+      connect() {
+        throw new Error('Hyperdrive connect should not be called');
+      },
+    } satisfies Hyperdrive;
     const environment = {
       ...env,
       DEPLOYMENT_STAGE: 'prod',

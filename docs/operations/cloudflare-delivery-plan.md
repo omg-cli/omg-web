@@ -153,8 +153,7 @@ excluded; listed R2/Workers AI product caps do not increase the grant total.
 
 Main advanced to `dcf0895` (PR #131) during this work and was deployed separately.
 Integrate its billing reconciliation fix, migration 026, dependency patches, and
-public-site move to `getomg.dev`. Account OAuth and billing returns remain on
-`getomg.dev`; staging remains on `staging.getomg.dev`. All three merged dependency
+public-site move to `getomg.dev`. Account OAuth and billing returns now use the same origin. All three merged dependency
 audits pass. The new staging database now has migration 026 as well (17 canonical
 migrations total).
 

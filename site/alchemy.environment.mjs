@@ -19,9 +19,7 @@ if (
   (alchemyArguments.includes('deploy') || alchemyArguments.includes('destroy')) &&
   stage === 'prod'
 ) {
-  process.stderr.write(
-    '[alchemy-env] production deploy and destroy are forbidden here; use npm run release:production\n'
-  );
+  process.stderr.write('[alchemy-env] use npm run release:production for production deploys\n');
   process.exit(1);
 }
 if (

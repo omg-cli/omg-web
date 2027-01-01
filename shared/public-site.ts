@@ -9,8 +9,8 @@ export const SOCIAL_CARD = {
   alt: 'OMG homepage showing package and runtime management with an Arch Linux command demo.',
 } as const;
 
-// Account sessions and OAuth callbacks use the canonical getomg.dev origin.
-export const ACCOUNT_ORIGIN = 'https://getomg.dev';
+// Keep account sessions and OAuth callbacks on the public site origin.
+export const ACCOUNT_ORIGIN = SITE_ORIGIN;
 
 type JsonLdValue =
   | string

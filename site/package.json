@@ -21,7 +21,7 @@
     "deploy": "node ../tools/release/production.mjs --target site --deploy",
     "destroy": "node alchemy.environment.mjs destroy",
     "dev": "node alchemy.environment.mjs dev",
-    "dev:e2e": "vite dev --host 127.0.0.1 --port 4173 --strictPort",
+    "dev:e2e": "vite dev --host 127.0.0.1 --port 4173",
     "plan": "node alchemy.environment.mjs plan",
     "preview": "vite preview",
     "sync": "svelte-kit sync",
@@ -84,7 +84,8 @@
     "@effect/platform-node": {
       "undici": "8.12.4"
     },
-    "ws": "8.23.1"
+    "ws": "8.23.1",
+    "cross-spawn": "7.1.2"
   },
   "allowScripts": {
     "msgpackr-extract@3.0.4": false,

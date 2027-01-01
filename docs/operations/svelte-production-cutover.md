@@ -1,15 +1,15 @@
 # SvelteKit website cutover
 
-The September launch used `getomg.dev`. Current public pages use `getomg.dev`, accounts use `getomg.dev`, and `omg-site` still serves the legacy host. Use the [production release procedure](staging-release.md) for current deployments. The launch record and original procedure below describe the September migration.
+The original launch domain has been retired. Public pages, sign-in and billing returns now share the canonical https://getomg.dev origin.
 
 ## Production launch record
 
 The September deployment ran source commit `ac94eee8a83a6bf45f7a84aaeaffefbb7858340e`, merged through PR #81. Production Worker version `ff4f26b1-cef9-4685-a402-76a5a7503dcc` was uploaded at `2026-09-04T19:41:15Z`.
 
-- Alchemy attached `getomg.dev` and `www.getomg.dev` to the production website Worker.
+- Alchemy attached the original apex and www names to the production website Worker.
 - The `www` rule returns HTTP 301 and preserves paths and query strings.
 - The separate GitHub OAuth application uses client ID `Ov23lim96hwzllDXL6Dm`. The sign-in button reaches GitHub with the production callback.
-- The deployment credential gained Dynamic URL Redirects Write for the `getomg.dev` zone only. Existing permissions were preserved.
+- The deployment credential gained Dynamic URL Redirects Write for the `[retired hostname]` zone only. Existing permissions were preserved.
 - Alchemy's local default profile now uses environment authentication, matching Wrangler's saved API-token environment. Its previous OAuth profile could not resolve the zone.
 - The follow-up Alchemy plan reports two no-ops.
 - All 13 deployed anonymous and authentication-entry Playwright tests passed. Desktop and mobile homepage rendering were inspected.

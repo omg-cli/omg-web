@@ -4,12 +4,12 @@ description: Record inventory in omg.lock, detect drift, share a reviewed Gist, 
 navLabel: Environments
 section: Guides
 order: 50
-release: v0.2.1
+release: v0.2.0
 source:
   repo: omg-cli/omg
   path: docs/environment-portability.md
-  reviewedCommit: b30fea266fb21df51f671892000a1b19e37039f3
-  reviewedAt: '2026-12-26'
+  reviewedCommit: 395d1846350897945be7a5dda444f8ba3fbcad27
+  reviewedAt: '2026-12-01'
 implementation:
   - src/cli/env.rs
   - src/core/env/fingerprint.rs
@@ -40,7 +40,7 @@ tracks:
 
 Environment capture records detected runtime and tool versions together with explicitly installed system package names. It writes `omg.lock` in your current directory.
 
-Capture and live drift checking require an Arch or Debian package backend in v0.2.1. This includes the native Debian backend used on Ubuntu. Fedora and Homebrew targets are supported by the portability planner, not by `omg env capture` or `omg env check`.
+Capture and live drift checking require an Arch or Debian package backend in v0.2.0. This includes the native Debian backend used on Ubuntu. Fedora and Homebrew targets are supported by the portability planner, not by `omg env capture` or `omg env check`.
 
 The runtime probe iterates all supported native runtime names and registry tool names. Only successfully detected versions are recorded. It is not a fixed subset of seven runtimes, nor a list of everything that could be installed.
 

@@ -48,7 +48,7 @@ function database(options: MemberDatabaseOptions = {}): AuthEnvironment['DB'] {
     usedSeats: 2,
   };
   const db: AuthEnvironment['DB'] = {
-    batch: async statements => {
+    batch: async () => {
       const result = {
         meta: {
           changed_db: true,
@@ -62,7 +62,7 @@ function database(options: MemberDatabaseOptions = {}): AuthEnvironment['DB'] {
         results: [],
         success: true,
       };
-      return statements.map(() => result);
+      return [result, result, result];
     },
     dump: async () => new ArrayBuffer(0),
     exec: async () => ({ count: 0, duration: 0 }),

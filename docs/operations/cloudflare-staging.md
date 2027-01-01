@@ -68,11 +68,7 @@ and tests remain intact. This candidate replaced the earlier staging readiness
 503 with healthy account/analytics service. Paid purchase and CLI license
 activation are deferred, not claimed as tested.
 
-Main's separately deployed PR #131 has since moved the public site to
-`getomg.dev` while retaining account OAuth on `getomg.dev`. This branch incorporates
-that change. Staging remains on `staging.getomg.dev`, and billing returns use the
-account origin rather than the public marketing origin. The new staging D1 now
-also includes migration 026, bringing its canonical migration count to 17.
+Production account sessions, OAuth callbacks and billing returns use https://getomg.dev. The staging addresses below are deployment targets. They require separate Cloudflare bindings before testing.
 
 ## Resources
 
@@ -116,7 +112,7 @@ deployed again after secret provisioning to restore a verifiable source tag.
 Three deployed browser auth checks pass on each site: protected-route redirects,
 login rendering, and invalid-credential rejection. Both sites' OAuth initiation
 returns production client `Ov23lim96hwzllDXL6Dm` and the existing production
-callback. A staging browser reaches GitHub's **OMG getomg.dev Production** app.
+callback. The original staging test used the production GitHub app.
 Real GitHub sign-in through that app passed on 2026-10-09 at 19:20 UTC: the browser
 reached the authenticated staging dashboard with verified email. Read-only D1
 counts changed from 0/0/0 to 1/1/1 for staging users/accounts/sessions; production
@@ -162,10 +158,18 @@ Use Better Auth `1.7.7` on both Workers in the coordinated cutover. Restart any
 sign-in begun during the version transition.
 
 The standard proxy plugin grants participating deployments shared identity
-authority. Review the [proxy boundary tests](../../site/src/lib/server/oauth-proxy.server.test.ts) on Better Auth upgrades. Protect the proxy secret as an
+authority. OMG removes **all proxy completion endpoint registrations from
+production**, including the deprecated endpoint, while retaining the GitHub
+code-exchange hooks. Consequently production can return profiles to staging but
+cannot create a production session from a proxy profile. Completion endpoints
+exist only in the staging configuration. This is an application customization of
+the documented plugin interface, not an upstream broker-only option. Re-run the
+auth boundary tests on every Better Auth upgrade. Protect the proxy secret as an
 authentication credential for staging; it also decrypts proxied GitHub tokens.
 
-Redact callback query values because the callback carries encrypted credentials. Local tests use the real Better Auth
+The profile lifetime is 30 seconds, OAuth state is consumed once, and cookies use
+separate host-scoped session secrets. Query redaction must remain enabled because
+the callback carries encrypted credentials. Local tests use the real Better Auth
 handlers and OMG configuration, separate memory databases, and synthetic GitHub
 responses; they do not establish live GitHub or D1 acceptance.
 
