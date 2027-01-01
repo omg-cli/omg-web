@@ -44,6 +44,7 @@ describe('production API PostgreSQL selection', () => {
         return 'postgres://unused.invalid/db';
       },
       host: 'unused.invalid',
+      ip: '127.0.0.1',
       port: 5432,
       user: 'unused',
       password: 'unused',
