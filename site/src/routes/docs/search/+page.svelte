@@ -24,8 +24,7 @@
         '@type': 'SearchResultsPage',
         name: 'Search OMG Documentation',
         url: `${SITE_ORIGIN}/docs/search/`,
-        description:
-          'Search OMG commands, language guides, configuration, and troubleshooting.',
+        description: 'Search OMG commands, language guides, configuration, and troubleshooting.',
       },
     ],
   });

@@ -1,5 +1,6 @@
 <script lang="ts">
   import GitHubMark from '../../lib/components/GitHubMark.svelte';
+  import { SECURITY_ORIGIN } from '../../../../shared/public-site';
   import { SignupView } from '../../lib/signup-view.svelte';
   import type { PageProps } from './$types';
 
@@ -69,7 +70,7 @@
     </p>
     <p class="auth-footnote">
       Looking for the free 60 req/min Security API, 14-tool MCP, or GitHub Actions gate?
-      <a href="https://security.getomg.dev/account?mode=signup" rel="noopener noreferrer"
+      <a href={`${SECURITY_ORIGIN}/account?mode=signup`} rel="noopener noreferrer"
         >Create an OMG Security account &#8599;</a
       >
     </p>

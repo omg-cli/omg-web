@@ -3,7 +3,7 @@
     MAX_LOGIN_EMAIL_CHARACTERS,
     MAX_LOGIN_PASSWORD_CHARACTERS,
   } from '../../../../shared/login-credentials';
-  import { SECURITY_ORIGIN } from '../../../../shared/public-site';
+  import { SECURITY_ORIGIN, SITE_HOSTNAME } from '../../../../shared/public-site';
   import GitHubMark from '../../lib/components/GitHubMark.svelte';
   import { LoginView } from '../../lib/login-view.svelte';
   import type { PageProps } from './$types';
@@ -111,7 +111,7 @@
     <p class="auth-switch">
       Looking for the CVE, MCP &amp; CI/CD Security Portal?
       <a href={`${SECURITY_ORIGIN}/account?mode=login`} rel="noopener noreferrer"
-        >Sign in on security.getomg.dev</a
+        >Sign in on security.{SITE_HOSTNAME}</a
       >
     </p>
   </section>

@@ -26,10 +26,14 @@ describe('requireAccountPageContext Cache-Control idempotency', () => {
     };
 
     // Simulate +layout.server.ts calling requireAccountPageContext first, followed by +page.server.ts on the same Request.
-    await expect(requireAccountPageContext(event, 'Dashboard service unavailable')).rejects.toMatchObject({
+    await expect(
+      requireAccountPageContext(event, 'Dashboard service unavailable')
+    ).rejects.toMatchObject({
       status: 503,
     });
-    await expect(requireAccountPageContext(event, 'Dashboard service unavailable')).rejects.toMatchObject({
+    await expect(
+      requireAccountPageContext(event, 'Dashboard service unavailable')
+    ).rejects.toMatchObject({
       status: 503,
     });
 
@@ -46,7 +50,9 @@ describe('requireAccountPageContext Cache-Control idempotency', () => {
         for (const [k, v] of Object.entries(headers)) nextApplied.set(k.toLowerCase(), v);
       },
     };
-    await expect(requireAccountPageContext(nextEvent, 'Dashboard service unavailable')).rejects.toMatchObject({
+    await expect(
+      requireAccountPageContext(nextEvent, 'Dashboard service unavailable')
+    ).rejects.toMatchObject({
       status: 503,
     });
     expect(nextApplied.get('cache-control')).toBe('private, no-store');
