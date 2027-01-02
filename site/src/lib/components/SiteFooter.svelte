@@ -1,24 +1,40 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { SECURITY_ORIGIN } from '../../../../shared/public-site';
+  import { detectLocaleFromPath, localizePath } from '../i18n/locales';
   import BrandMark from './BrandMark.svelte';
   import Icon from './Icon.svelte';
+
+  function safeLocale() {
+    try {
+      return detectLocaleFromPath(page.url.pathname);
+    } catch {
+      return null;
+    }
+  }
+
+  const activeLocale = $derived(safeLocale());
 </script>
 
 <footer class="site-footer">
   <div class="footer-inner">
     <div class="footer-bar">
-      <a class="footer-brand" href="/" aria-label="OMG Package Manager home">
+      <a
+        class="footer-brand"
+        href={localizePath('/', activeLocale)}
+        aria-label="OMG Package Manager home"
+      >
         <BrandMark />
       </a>
 
       <nav aria-label="Footer navigation">
         <ul class="footer-links">
-          <li><a href="/runtimes/">Runtimes</a></li>
-          <li><a href="/guides/">Guides</a></li>
-          <li><a href="/compare/">Comparisons</a></li>
-          <li><a href="/tools/migrate/">Config Converter</a></li>
-          <li><a href="/docs/">Docs</a></li>
-          <li><a href="/updates/">Updates</a></li>
+          <li><a href={localizePath('/runtimes/', activeLocale)}>Runtimes</a></li>
+          <li><a href={localizePath('/guides/', activeLocale)}>Guides</a></li>
+          <li><a href={localizePath('/compare/', activeLocale)}>Comparisons</a></li>
+          <li><a href={localizePath('/tools/migrate/', activeLocale)}>Config Converter</a></li>
+          <li><a href={localizePath('/docs/', activeLocale)}>Docs</a></li>
+          <li><a href={localizePath('/updates/', activeLocale)}>Updates</a></li>
           <li>
             <a href={SECURITY_ORIGIN} rel="noopener noreferrer">
               Security Advisories<span class="ext-mark" aria-hidden="true">↗</span><span
@@ -28,9 +44,9 @@
               >
             </a>
           </li>
-          <li><a href="/security/">Hardening Log</a></li>
-          <li><a href="/privacy/">Privacy</a></li>
-          <li><a href="/terms/">Terms</a></li>
+          <li><a href={localizePath('/security/', activeLocale)}>Hardening Log</a></li>
+          <li><a href={localizePath('/privacy/', activeLocale)}>Privacy</a></li>
+          <li><a href={localizePath('/terms/', activeLocale)}>Terms</a></li>
         </ul>
       </nav>
     </div>

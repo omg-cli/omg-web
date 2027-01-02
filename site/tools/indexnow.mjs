@@ -2,7 +2,9 @@ import { pathToFileURL } from 'node:url';
 
 const origin = 'https://getomg.dev';
 const publicPath =
-  /^\/(?:$|(?:ja|de|es|pt-br|zh-cn|docs|updates|security|privacy|terms|runtimes|guides|compare|tools)\/(?:[a-z0-9-]+\/)?)$/u;
+  /^\/(?:(?:ja|de|es|fr|pt-br|zh-cn|ko|ru|hi)\/)?(?:$|(?:docs|updates|security|privacy|terms|runtimes|guides|compare|tools)\/(?:[a-z0-9-]+\/)?)$/u;
+const MAX_URLS_TOTAL = 10000;
+const INDEXNOW_BATCH_SIZE = 100;
 
 /**
  * Notify only explicitly selected, published canonical pages. A dry run never
@@ -14,8 +16,8 @@ export async function notifyIndexNow({ urls, key, submit }, fetcher = fetch) {
   if (!/^[a-zA-Z0-9-]{8,128}$/u.test(key))
     throw new Error('Set a valid INDEXNOW_KEY and host its ownership file first.');
   const unique = [...new Set(urls)];
-  if (unique.length === 0 || unique.length > 100)
-    throw new Error('Supply 1–100 changed public page URLs.');
+  if (unique.length === 0 || unique.length > MAX_URLS_TOTAL)
+    throw new Error(`Supply 1–${MAX_URLS_TOTAL} changed public page URLs.`);
   for (const value of unique) {
     const url = new URL(value);
     if (
@@ -66,16 +68,25 @@ export async function notifyIndexNow({ urls, key, submit }, fetcher = fetch) {
       throw new Error('A selected page is not a successful, self-canonical, indexable HTML page.');
     }
   }
-  const response = await fetcher('https://api.indexnow.org/indexnow', {
-    method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(15000),
-    headers: { 'Content-Type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ host: 'getomg.dev', key, keyLocation, urlList: unique }),
-  });
-  if (response.status !== 200 && response.status !== 202)
-    throw new Error(`IndexNow returned HTTP ${response.status}. No automatic retry was made.`);
-  return { submitted: true, status: response.status, urls: unique };
+  let lastStatus = 200;
+  let batches = 0;
+  for (let offset = 0; offset < unique.length; offset += INDEXNOW_BATCH_SIZE) {
+    const batch = unique.slice(offset, offset + INDEXNOW_BATCH_SIZE);
+    const response = await fetcher('https://api.indexnow.org/indexnow', {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(15000),
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ host: 'getomg.dev', key, keyLocation, urlList: batch }),
+    });
+    if (response.status !== 200 && response.status !== 202)
+      throw new Error(`IndexNow returned HTTP ${response.status}. No automatic retry was made.`);
+    lastStatus = response.status;
+    batches += 1;
+  }
+  return batches > 1
+    ? { submitted: true, status: lastStatus, batches, urls: unique }
+    : { submitted: true, status: lastStatus, urls: unique };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

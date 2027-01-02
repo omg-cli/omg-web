@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import * as Schema from 'effect/Schema';
 import { describe, expect, it } from 'vitest';
 import { DOCS_TOPICS } from '../docs/topics';
+import { SUPPORTED_LOCALES } from '../i18n/locales';
 import { LEARNING_PAGES } from '../learn/catalog';
 import {
   healthResponse,
@@ -92,19 +93,31 @@ describe('public file endpoints', () => {
     expect(response.headers.get('content-type')).toBe('application/xml; charset=utf-8');
     // A sitemap is a discovery file; a noindex header on it must not come back.
     expect(response.headers.has('x-robots-tag')).toBe(false);
-    expect(body.match(/<url>/g)).toHaveLength(
-      15 + DOCS_TOPICS.length + LEARNING_PAGES.length + MARKDOWN_DOCUMENTS.length
-    );
+    const baseRouteCount =
+      10 + DOCS_TOPICS.length + LEARNING_PAGES.length + MARKDOWN_DOCUMENTS.length;
+    expect(body).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
+    expect(body.match(/<url>/g)).toHaveLength(baseRouteCount * SUPPORTED_LOCALES.length);
     expect(body).toContain('<loc>https://getomg.dev/security/</loc>');
     expect(body).toContain('<loc>https://getomg.dev/</loc>');
+    expect(body).toContain('<loc>https://getomg.dev/ja/</loc>');
     expect(body).toContain('<loc>https://getomg.dev/docs/</loc>');
+    expect(body).toContain('<loc>https://getomg.dev/ja/docs/cli/</loc>');
+    expect(body).toContain('<loc>https://getomg.dev/de/compare/omg-vs-mise/</loc>');
+    expect(body).toContain('<loc>https://getomg.dev/pt-br/tools/migrate/</loc>');
     expect(body).toContain('<loc>https://getomg.dev/privacy/</loc>');
     expect(body).toContain('<loc>https://getomg.dev/terms/</loc>');
+    expect(body).toContain(
+      '<xhtml:link rel="alternate" hreflang="ja" href="https://getomg.dev/ja/docs/cli/" />'
+    );
+    expect(body).toContain(
+      '<xhtml:link rel="alternate" hreflang="x-default" href="https://getomg.dev/docs/cli/" />'
+    );
     for (const topic of DOCS_TOPICS) {
       expect(body).toContain(`<loc>https://getomg.dev/docs/${topic.slug}/</loc>`);
     }
     expect(body.match(/<lastmod>/g)).toHaveLength(
-      LEARNING_PAGES.length + DOCS_TOPICS.length + MARKDOWN_DOCUMENTS.length + 2
+      (LEARNING_PAGES.length + DOCS_TOPICS.length + MARKDOWN_DOCUMENTS.length + 2) *
+        SUPPORTED_LOCALES.length
     );
     expect(body).toContain('<lastmod>2026-09-21</lastmod>');
     expect(body).not.toContain('<changefreq>');

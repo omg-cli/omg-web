@@ -1,5 +1,14 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import { SITE_ORIGIN, SOCIAL_CARD } from '../../../../shared/public-site';
+  import {
+    buildHreflangs,
+    detectLocaleFromPath,
+    getLocaleMeta,
+    isLocalizablePath,
+    localizePath,
+    stripLocalePrefix,
+  } from '../i18n/locales';
 
   let {
     title,
@@ -11,7 +20,7 @@
     modifiedTime,
     robots = 'index, follow, max-image-preview:large',
     markdownPath,
-    ogLocale = 'en_US',
+    ogLocale,
     hreflangs,
   }: {
     title: string;
@@ -30,7 +39,29 @@
     hreflangs?: ReadonlyArray<{ readonly hreflang: string; readonly href: string }>;
   } = $props();
 
-  const canonical = $derived(`${SITE_ORIGIN}${path}`);
+  function safeCurrentPathname(): string | null {
+    try {
+      return page.url.pathname;
+    } catch {
+      return null;
+    }
+  }
+
+  const activeLocale = $derived.by(() => {
+    const pathname = safeCurrentPathname();
+    return pathname !== null ? detectLocaleFromPath(pathname) : detectLocaleFromPath(path);
+  });
+  const basePath = $derived(stripLocalePrefix(path));
+  const localizable = $derived(isLocalizablePath(basePath));
+  const localizedPath = $derived(
+    activeLocale !== null && localizable ? localizePath(basePath, activeLocale) : path
+  );
+  const canonical = $derived(`${SITE_ORIGIN}${localizedPath}`);
+  const resolvedOgLocale = $derived(ogLocale ?? getLocaleMeta(activeLocale ?? 'en').ogLocale);
+  const isIndexable = $derived(!robots.toLowerCase().includes('noindex'));
+  const resolvedHreflangs = $derived(
+    hreflangs ?? (isIndexable && localizable ? buildHreflangs(basePath) : undefined)
+  );
   const imageUrl = `${SITE_ORIGIN}${SOCIAL_CARD.path}`;
   const imageAlt = SOCIAL_CARD.alt;
 </script>
@@ -53,8 +84,8 @@
     href={`${SITE_ORIGIN}/feed.xml`}
   />
   <link rel="canonical" href={canonical} />
-  {#if hreflangs}
-    {#each hreflangs as alt (alt.hreflang)}
+  {#if resolvedHreflangs}
+    {#each resolvedHreflangs as alt (alt.hreflang)}
       <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
     {/each}
   {/if}
@@ -63,7 +94,7 @@
   <meta property="og:description" content={description} />
   <meta property="og:url" content={canonical} />
   <meta property="og:site_name" content="OMG Package Manager" />
-  <meta property="og:locale" content={ogLocale} />
+  <meta property="og:locale" content={resolvedOgLocale} />
   <meta property="og:image" content={imageUrl} />
   <meta property="og:image:secure_url" content={imageUrl} />
   <meta property="og:image:width" content={String(SOCIAL_CARD.width)} />

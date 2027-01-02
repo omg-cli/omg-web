@@ -4,6 +4,7 @@ import { applySecurityHeaders } from '../../../../shared/security-headers';
 import { DOCS_TOPICS, docsTopicHref } from '../docs/topics';
 import { LEARNING_PAGES, learningHref } from '../learn/catalog';
 import { MARKDOWN_DOCUMENTS } from '../docs/markdown-documents.server';
+import { buildHreflangs, localizePath, SUPPORTED_LOCALES } from '../i18n/locales';
 import { RELEASE_NOTES } from '../release-notes';
 import type { WebsiteEnv } from '../../../alchemy.run';
 
@@ -19,11 +20,6 @@ const NON_CACHEABLE_PATH = /^\/(?:api|admin|dashboard|login|signup|markdown|heal
 
 const STATIC_PAGE_PATHS = [
   '/',
-  '/ja/',
-  '/de/',
-  '/es/',
-  '/pt-br/',
-  '/zh-cn/',
   '/docs/',
   '/updates/',
   '/security/',
@@ -50,10 +46,21 @@ function escapeXml(value: string): string {
     .replaceAll("'", '&apos;');
 }
 
-function sitemapEntry(path: string, modified?: string): string {
-  return `  <url>
-    <loc>${escapeXml(`${SITE_ORIGIN}${path}`)}</loc>${modified ? `\n    <lastmod>${escapeXml(modified)}</lastmod>` : ''}
+function localizedSitemapEntries(basePath: string, modified?: string): readonly string[] {
+  const alternates = buildHreflangs(basePath)
+    .map(
+      alt =>
+        `    <xhtml:link rel="alternate" hreflang="${escapeXml(alt.hreflang)}" href="${escapeXml(alt.href)}" />`
+    )
+    .join('\n');
+  const lastmodLine = modified ? `\n    <lastmod>${escapeXml(modified)}</lastmod>` : '';
+  return SUPPORTED_LOCALES.map(meta => {
+    const localizedPath = localizePath(basePath, meta.code);
+    return `  <url>
+    <loc>${escapeXml(`${SITE_ORIGIN}${localizedPath}`)}</loc>${lastmodLine}
+${alternates}
   </url>`;
+  });
 }
 
 export function withSiteHeaders(response: Response, deploymentStage: string | undefined): Response {
@@ -176,18 +183,22 @@ Sitemap: ${SITE_ORIGIN}/sitemap.xml
 
 export function sitemapResponse(): Response {
   const entries = [
-    ...STATIC_PAGE_PATHS.map(path =>
-      sitemapEntry(
+    ...STATIC_PAGE_PATHS.flatMap(path =>
+      localizedSitemapEntries(
         path,
         path === '/docs/' ? DOCS_REVIEWED_AT : path === '/updates/' ? LATEST_RELEASE_AT : undefined
       )
     ),
-    ...DOCS_TOPICS.map(topic => sitemapEntry(docsTopicHref(topic.slug), topic.source.reviewedAt)),
-    ...LEARNING_PAGES.map(page => sitemapEntry(learningHref(page), page.modified)),
-    ...MARKDOWN_DOCUMENTS.map(page => sitemapEntry(page.href, page.metadata.source.reviewedAt)),
+    ...DOCS_TOPICS.flatMap(topic =>
+      localizedSitemapEntries(docsTopicHref(topic.slug), topic.source.reviewedAt)
+    ),
+    ...LEARNING_PAGES.flatMap(page => localizedSitemapEntries(learningHref(page), page.modified)),
+    ...MARKDOWN_DOCUMENTS.flatMap(page =>
+      localizedSitemapEntries(page.href, page.metadata.source.reviewedAt)
+    ),
   ].join('\n');
   const body = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 ${entries}
 </urlset>`;
 

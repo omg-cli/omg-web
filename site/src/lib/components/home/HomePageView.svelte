@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state';
   import SeoHead from '../SeoHead.svelte';
   import {
     SECURITY_ORIGIN,
@@ -10,23 +11,31 @@
   import HomeFeatureGrid from './HomeFeatureGrid.svelte';
   import HomeHero from './HomeHero.svelte';
   import HomeInstallation from './HomeInstallation.svelte';
-  import { homeHreflangs } from '../../i18n/locales';
+  import { detectLocaleFromPath, localizePath } from '../../i18n/locales';
 
   interface Props {
     readonly path?: string;
-    readonly ogLocale?: string;
     readonly title?: string;
     readonly description?: string;
   }
 
   let {
     path = '/',
-    ogLocale = 'en_US',
     title = 'OMG — Package & Runtime Manager for Linux and macOS',
     description = 'Manage system packages and language versions with OMG. Supports JavaScript, Python, Go, Rust, Ruby, Java, Zig, Erlang, PHP, and Swift.',
   }: Props = $props();
 
-  const canonicalUrl = $derived(`${SITE_ORIGIN}${path}`);
+  function safePathname(): string {
+    try {
+      return page.url.pathname;
+    } catch {
+      return path;
+    }
+  }
+
+  const activeLocale = $derived(detectLocaleFromPath(safePathname()));
+  const localizedPath = $derived(localizePath(path, activeLocale));
+  const canonicalUrl = $derived(`${SITE_ORIGIN}${localizedPath}`);
   const homeFaqs = [
     {
       question: 'What is OMG?',
@@ -177,7 +186,7 @@
   );
 </script>
 
-<SeoHead {title} {description} {path} {ogLocale} hreflangs={homeHreflangs()} {structuredData} />
+<SeoHead {title} {description} path={localizedPath} {structuredData} />
 
 <main id="main-content" class="home">
   <HomeHero />

@@ -3,21 +3,30 @@
   import BrandMark from './BrandMark.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
-  import { SUPPORTED_LOCALES } from '../i18n/locales';
+  import {
+    detectLocaleFromPath,
+    localizePath,
+    stripLocalePrefix,
+    SUPPORTED_LOCALES,
+    switchLocalePath,
+    type LocaleCode,
+  } from '../i18n/locales';
   import Icon from './Icon.svelte';
   import ThemeToggle from './ThemeToggle.svelte';
 
-  const activeLocalePath = $derived(
-    SUPPORTED_LOCALES.find(l => l.code !== 'en' && page.url.pathname.startsWith(l.path))?.path ??
-      '/'
-  );
+  const activeLocale = $derived(detectLocaleFromPath(page.url.pathname));
+  const activeLocaleCode = $derived<LocaleCode>(activeLocale ?? 'en');
+  const basePathname = $derived(stripLocalePrefix(page.url.pathname));
 
   function handleLocaleChange(event: Event): void {
     const select = event.currentTarget;
     if (!(select instanceof HTMLSelectElement)) return;
-    const target = select.value;
+    const nextLocale = SUPPORTED_LOCALES.find(item => item.code === select.value)?.code;
+    if (!nextLocale) return;
+    const target = `${switchLocalePath(page.url.pathname, nextLocale)}${page.url.search}${page.url.hash}`;
+    const current = `${page.url.pathname}${page.url.search}${page.url.hash}`;
     closeMenu();
-    if (page.url.pathname !== target) {
+    if (current !== target) {
       void goto(target);
     }
   }
@@ -55,7 +64,7 @@
 
 <header class="site-header">
   <nav class="header-shell" aria-label="Primary navigation">
-    <a class="brand" href="/" aria-label="OMG Package Manager home">
+    <a class="brand" href={localizePath('/', activeLocale)} aria-label="OMG Package Manager home">
       <BrandMark />
     </a>
 
@@ -64,9 +73,9 @@
         {#each links as link (link.href)}
           <li>
             <a
-              href={link.href}
+              href={link.external ? link.href : localizePath(link.href, activeLocale)}
               rel={link.external ? 'noopener noreferrer' : undefined}
-              aria-current={!link.external && page.url.pathname.startsWith(link.href)
+              aria-current={!link.external && basePathname.startsWith(link.href)
                 ? 'page'
                 : undefined}
             >
@@ -92,9 +101,9 @@
         {#each links as link (link.href)}
           <li>
             <a
-              href={link.href}
+              href={link.external ? link.href : localizePath(link.href, activeLocale)}
               rel={link.external ? 'noopener noreferrer' : undefined}
-              aria-current={!link.external && page.url.pathname.startsWith(link.href)
+              aria-current={!link.external && basePathname.startsWith(link.href)
                 ? 'page'
                 : undefined}
               onclick={closeMenu}
@@ -124,12 +133,12 @@
           <select
             id="mobile-lang-select"
             class="lang-select"
-            value={activeLocalePath}
+            value={activeLocaleCode}
             onchange={handleLocaleChange}
             aria-label="Language"
           >
             {#each SUPPORTED_LOCALES as locale (locale.code)}
-              <option value={locale.path}>{locale.shortLabel}</option>
+              <option value={locale.code}>{locale.shortLabel}</option>
             {/each}
           </select>
         </li>
@@ -141,21 +150,23 @@
       <select
         id="desktop-lang-select"
         class="lang-select desktop-lang"
-        value={activeLocalePath}
+        value={activeLocaleCode}
         onchange={handleLocaleChange}
         aria-label="Language"
       >
         {#each SUPPORTED_LOCALES as locale (locale.code)}
-          <option value={locale.path}>{locale.shortLabel}</option>
+          <option value={locale.code}>{locale.shortLabel}</option>
         {/each}
       </select>
       <div class="desktop-theme"><ThemeToggle showLabel /></div>
       <a
         class="account-link"
         href="/dashboard/"
-        aria-current={page.url.pathname.startsWith('/dashboard') ? 'page' : undefined}>Account</a
+        aria-current={basePathname.startsWith('/dashboard') ? 'page' : undefined}>Account</a
       >
-      <a class="primary-action" href="/#install">Install OMG <Icon name="down" size={15} /></a>
+      <a class="primary-action" href={localizePath('/#install', activeLocale)}
+        >Install OMG <Icon name="down" size={15} /></a
+      >
     </div>
   </nav>
 </header>

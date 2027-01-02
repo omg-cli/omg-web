@@ -27,6 +27,8 @@ describe('changed-page IndexNow notification', () => {
   it.each([
     'https://example.com/',
     'https://getomg.dev/dashboard/',
+    'https://getomg.dev/ja/dashboard/',
+    'https://getomg.dev/ja/ja/',
     `${url}?token=secret`,
     `${url}#install`,
     'https://getomg.dev/runtimes/node',
@@ -93,5 +95,36 @@ describe('changed-page IndexNow notification', () => {
       '429'
     );
     expect(limited.mock.calls.filter(([, options]) => options?.method === 'POST')).toHaveLength(1);
+  });
+
+  it('accepts localized multi-segment public URLs and chunks submissions above 100 URLs', async () => {
+    const localizedUrls = [
+      'https://getomg.dev/ja/',
+      'https://getomg.dev/ja/compare/omg-vs-mise/',
+      'https://getomg.dev/de/docs/cli/',
+      'https://getomg.dev/fr/tools/migrate/',
+      'https://getomg.dev/pt-br/runtimes/deno/',
+    ];
+    const extraUrls = Array.from(
+      { length: 120 },
+      (_, idx) => `https://getomg.dev/es/guides/guide-${idx}/`
+    );
+    const allUrls = [...localizedUrls, ...extraUrls];
+    const sitemapXml = `<urlset>${allUrls.map(item => `<url><loc>${item}</loc></url>`).join('')}</urlset>`;
+    const fetcher = vi.fn(async (input: string, options?: RequestInit) => {
+      if (options?.method === 'POST') return new Response(null, { status: 202 });
+      if (input.endsWith('/sitemap.xml')) return new Response(sitemapXml);
+      if (input.endsWith('.txt')) return new Response(key);
+      return new Response(`<html><head><link rel="canonical" href="${input}"></head></html>`, {
+        headers: { 'Content-Type': 'text/html' },
+      });
+    });
+
+    const result = await notifyIndexNow({ urls: allUrls, key, submit: true }, fetcher);
+    expect(result).toEqual({ submitted: true, status: 202, batches: 2, urls: allUrls });
+    const postCalls = fetcher.mock.calls.filter(([, options]) => options?.method === 'POST');
+    expect(postCalls).toHaveLength(2);
+    expect(JSON.parse(String(postCalls[0]?.[1]?.body)).urlList).toHaveLength(100);
+    expect(JSON.parse(String(postCalls[1]?.[1]?.body)).urlList).toHaveLength(25);
   });
 });

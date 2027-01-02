@@ -18,6 +18,7 @@ const consumerEntryFiles = [
   'tools/check-source-policy.mjs',
 ];
 const frameworkEntries = new Set([
+  'site/src/hooks.ts',
   'site/src/hooks.server.ts',
   'site/src/params.ts',
   'workers/api/src/worker.ts',

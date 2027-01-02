@@ -6,7 +6,7 @@
   import SiteFooter from '../lib/components/SiteFooter.svelte';
   import SiteHeader from '../lib/components/SiteHeader.svelte';
   import { initAnalytics, trackAnalyticsNavigation } from '../lib/site-analytics.svelte';
-  import { applyClientLocale, detectLocaleFromPath, SUPPORTED_LOCALES } from '../lib/i18n/locales';
+  import { applyClientLocale, detectLocaleFromPath, getLocaleMeta } from '../lib/i18n/locales';
   import { registerWebMcpTools } from '../lib/webmcp';
   import '../app.css';
 
@@ -16,13 +16,8 @@
 
   function syncLocale(): void {
     const locale = detectLocaleFromPath(page.url.pathname);
-    if (locale) {
-      const meta = SUPPORTED_LOCALES.find(item => item.code === locale);
-      if (meta) document.documentElement.lang = meta.hreflang;
-      applyClientLocale(document.body, locale);
-    } else {
-      document.documentElement.lang = 'en';
-    }
+    document.documentElement.lang = getLocaleMeta(locale ?? 'en').hreflang;
+    void applyClientLocale(document.body, locale);
   }
 
   afterNavigate(() => {

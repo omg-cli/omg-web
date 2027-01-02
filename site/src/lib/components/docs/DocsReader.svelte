@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { page } from '$app/state';
   import { DOCS_TOPICS, docsTopicHref } from '../../docs/topics';
+  import { detectLocaleFromPath, localizePath, stripLocalePrefix } from '../../i18n/locales';
   import DocsSearchForm from './DocsSearchForm.svelte';
   let {
     children,
@@ -12,6 +13,8 @@
     query?: string;
     searchInContent?: boolean;
   } = $props();
+  const activeLocale = $derived(detectLocaleFromPath(page.url.pathname));
+  const basePathname = $derived(stripLocalePrefix(page.url.pathname));
   const navigation = $derived(
     page.data.documentationNavigation ??
       DOCS_TOPICS.map(topic => ({
@@ -30,22 +33,21 @@
   <nav aria-label="Documentation topics">
     <a
       class="docs-home"
-      href="/docs/"
-      aria-current={page.url.pathname === '/docs/' ? 'page' : undefined}>Documentation</a
+      href={localizePath('/docs/', activeLocale)}
+      aria-current={basePathname === '/docs/' ? 'page' : undefined}>Documentation</a
     >
     {#each groups as group (group)}<div class="nav-group">
         <p>{group}</p>
         <ul>
           {#each navigation.filter(entry => entry.section === group) as entry (entry.href)}<li>
               <a
-                href={entry.href}
-                aria-current={page.url.pathname === entry.href ? 'page' : undefined}
-                >{entry.label}</a
+                href={localizePath(entry.href, activeLocale)}
+                aria-current={basePathname === entry.href ? 'page' : undefined}>{entry.label}</a
               >
             </li>{/each}
         </ul>
       </div>{/each}
-    <a class="agent-link" href="/docs/#agents">Docs for agents</a>
+    <a class="agent-link" href={localizePath('/docs/#agents', activeLocale)}>Docs for agents</a>
   </nav>
 {/snippet}
 
