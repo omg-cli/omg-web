@@ -47,6 +47,9 @@
 /terms/*
   Link: </theme.js>; rel=preload; as=script
 
+/i18n/*
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+
 /terminal/*
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 

@@ -1,7 +1,20 @@
 <script lang="ts">
+  import { page } from '$app/state';
+  import { detectLocaleFromPath, localizePath } from '../../i18n/locales';
+
   let { query = '' }: { query?: string } = $props();
   const id = $props.id();
   let inputEl: HTMLInputElement | undefined;
+
+  function safeLocale() {
+    try {
+      return detectLocaleFromPath(page.url.pathname);
+    } catch {
+      return null;
+    }
+  }
+
+  const formAction = $derived(localizePath('/docs/search/', safeLocale()));
 
   function handleKeydown(event: KeyboardEvent): void {
     if (
@@ -26,7 +39,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<form action="/docs/search/" method="get" role="search">
+<form action={formAction} method="get" role="search">
   <label for={id}>Search documentation</label>
   <div class="search-controls">
     <div class="search-input-wrap">

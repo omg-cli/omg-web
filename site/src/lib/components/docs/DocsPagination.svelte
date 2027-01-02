@@ -1,7 +1,10 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { detectLocaleFromPath, localizePath, stripLocalePrefix } from '../../i18n/locales';
+  const activeLocale = $derived(detectLocaleFromPath(page.url.pathname));
+  const basePathname = $derived(stripLocalePrefix(page.url.pathname));
   const navigation = $derived(page.data.documentationNavigation ?? []);
-  const index = $derived(navigation.findIndex(entry => entry.href === page.url.pathname));
+  const index = $derived(navigation.findIndex(entry => entry.href === basePathname));
   const previous = $derived(index > 0 ? navigation[index - 1] : undefined);
   const next = $derived(index >= 0 ? navigation[index + 1] : undefined);
 
@@ -13,7 +16,7 @@
 {#if previous || next}
   <nav class="pagination-links" aria-label="Next documentation pages">
     {#if previous}
-      <a href={previous.href} rel="prev">
+      <a href={localizePath(previous.href, activeLocale)} rel="prev">
         <span class="dir" aria-hidden="true">&larr;</span>
         <span class="label-group">
           <span class="meta">Previous</span>
@@ -23,7 +26,7 @@
       </a>
     {/if}
     {#if next}
-      <a href={next.href} rel="next">
+      <a href={localizePath(next.href, activeLocale)} rel="next">
         <span class="dir" aria-hidden="true">&rarr;</span>
         <span class="label-group">
           <span class="meta">Next</span>

@@ -1,9 +1,11 @@
+import { Effect } from 'effect';
 import { SITE_ORIGIN } from '../../../../shared/public-site';
 
-type LocaleCode = 'en' | 'ja' | 'de' | 'es' | 'fr' | 'pt-br' | 'zh-cn' | 'ko' | 'ru' | 'hi';
+export type LocaleCode = 'en' | 'ja' | 'de' | 'es' | 'fr' | 'pt-br' | 'zh-cn' | 'ko' | 'ru' | 'hi';
+
 export type NonDefaultLocaleCode = Exclude<LocaleCode, 'en'>;
 
-interface LocaleMeta {
+export interface LocaleMeta {
   readonly code: LocaleCode;
   readonly hreflang: string;
   readonly ogLocale: string;
@@ -24,7 +26,7 @@ export const SUPPORTED_LOCALES: readonly LocaleMeta[] = [
   { code: 'hi', hreflang: 'hi', ogLocale: 'hi_IN', shortLabel: 'हिन्दी', path: '/hi/' },
 ] as const;
 
-const NON_DEFAULT_LOCALE_CODES: readonly NonDefaultLocaleCode[] = [
+export const NON_DEFAULT_LOCALE_CODES: readonly NonDefaultLocaleCode[] = [
   'ja',
   'de',
   'es',
@@ -36,258 +38,407 @@ const NON_DEFAULT_LOCALE_CODES: readonly NonDefaultLocaleCode[] = [
   'hi',
 ] as const;
 
-const NON_DEFAULT_SET = new Set<string>(NON_DEFAULT_LOCALE_CODES);
-const LOCALE_META_MAP = new Map<LocaleCode, LocaleMeta>(SUPPORTED_LOCALES.map(m => [m.code, m]));
+const DEFAULT_LOCALE_META = SUPPORTED_LOCALES[0]!;
+const LOCALE_META_MAP = new Map<LocaleCode, LocaleMeta>(
+  SUPPORTED_LOCALES.map(meta => [meta.code, meta])
+);
 
-export function isNonDefaultLocale(value: string): value is NonDefaultLocaleCode {
-  return NON_DEFAULT_SET.has(value);
+const NON_LOCALIZABLE_PREFIX =
+  /^\/(?:admin|dashboard|api|login|signup|markdown|health|mcp|i18n|terminal|icons|og|_app|\.well-known)(?:\/|$)/u;
+const STATIC_FILE_EXTENSION = /\.[a-z0-9]{1,8}$/iu;
+
+export const SKIP_TRANSLATE_TAGS: ReadonlySet<string> = new Set([
+  'script',
+  'style',
+  'code',
+  'pre',
+  'noscript',
+  'textarea',
+  'option',
+  'omg-terminal',
+]);
+
+const CLI_COMMAND_KEY_PATTERN =
+  /^(?:\$\s*)?(?:omg|rg|curl|npm|npx|pnpm|yarn|brew|pacman|apt|dnf|yay|paru|mise|asdf|nvm|pyenv|sudo|cat|ls|clear|help|reset)\b/u;
+
+const PROTECTED_SELECTOR =
+  'script, style, code, pre, noscript, textarea, option, omg-terminal, [translate="no"], .terminal, .command-chip, [data-command]';
+
+const TRANSLATABLE_ATTRS = ['placeholder', 'aria-label'] as const;
+const RESTORABLE_ATTRS = ['placeholder', 'aria-label', 'title'] as const;
+
+export function getLocaleMeta(code: LocaleCode): LocaleMeta {
+  return LOCALE_META_MAP.get(code) ?? DEFAULT_LOCALE_META;
 }
 
 export function detectLocaleFromPath(pathname: string): NonDefaultLocaleCode | null {
   for (const code of NON_DEFAULT_LOCALE_CODES) {
     const prefix = `/${code}`;
-    if (pathname === prefix || pathname === `${prefix}/` || pathname.startsWith(`${prefix}/`)) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) {
       return code;
     }
   }
   return null;
 }
 
-export function homeHreflangs(): ReadonlyArray<{
-  readonly hreflang: string;
-  readonly href: string;
-}> {
+export function stripLocalePrefix(pathname: string): string {
+  const locale = detectLocaleFromPath(pathname);
+  if (!locale) return pathname || '/';
+  const rest = pathname.slice(locale.length + 1);
+  return rest.length === 0 ? '/' : rest;
+}
+
+export function isLocalizablePath(basePath: string): boolean {
+  if (!basePath.startsWith('/') || basePath.startsWith('//')) return false;
+  const suffixIndex = basePath.search(/[?#]/u);
+  const clean = suffixIndex === -1 ? basePath : basePath.slice(0, suffixIndex);
+  if (detectLocaleFromPath(clean) !== null) return false;
+  if (NON_LOCALIZABLE_PREFIX.test(clean)) return false;
+  if (STATIC_FILE_EXTENSION.test(clean)) return false;
+  return true;
+}
+
+export function localizePath(href: string, locale: LocaleCode | null): string {
+  if (!locale || locale === 'en') return href;
+  if (!href.startsWith('/') || href.startsWith('//')) return href;
+  const suffixIndex = href.search(/[?#]/u);
+  const pathPart = suffixIndex === -1 ? href : href.slice(0, suffixIndex);
+  const suffix = suffixIndex === -1 ? '' : href.slice(suffixIndex);
+  if (detectLocaleFromPath(pathPart) !== null) return href;
+  if (!isLocalizablePath(pathPart)) return href;
+  return pathPart === '/' ? `/${locale}/${suffix}` : `/${locale}${pathPart}${suffix}`;
+}
+
+export function switchLocalePath(currentPathname: string, targetLocale: LocaleCode): string {
+  const basePath = stripLocalePrefix(currentPathname);
+  if (!isLocalizablePath(basePath)) {
+    return targetLocale === 'en' ? '/' : `/${targetLocale}/`;
+  }
+  return targetLocale === 'en' ? basePath : localizePath(basePath, targetLocale);
+}
+
+export function buildHreflangs(
+  basePath: string
+): ReadonlyArray<{ readonly hreflang: string; readonly href: string }> {
+  const cleanBase = stripLocalePrefix(basePath);
   return [
     ...SUPPORTED_LOCALES.map(meta => ({
       hreflang: meta.hreflang,
-      href: `${SITE_ORIGIN}${meta.path}`,
+      href: `${SITE_ORIGIN}${meta.code === 'en' ? cleanBase : localizePath(cleanBase, meta.code)}`,
     })),
-    { hreflang: 'x-default', href: `${SITE_ORIGIN}/` },
+    { hreflang: 'x-default', href: `${SITE_ORIGIN}${cleanBase}` },
   ];
 }
 
-interface LocalizedHomeSeo {
-  readonly meta: LocaleMeta;
-  readonly title: string;
-  readonly description: string;
-}
-
-const HOME_SEO_MAP = new Map<NonDefaultLocaleCode, LocalizedHomeSeo>([
-  [
-    'ja',
-    {
-      meta: LOCALE_META_MAP.get('ja')!,
-      title: 'OMG — Linux & macOS 向け統合パッケージ・ランタイムマネージャー',
-      description:
-        'pacman/AUR、APT、DNF、Homebrew と Node.js・Python・Go・Rust など13以上の言語ランタイムをゼロシム高速PATHとリアルタイムCVE防御で一元管理。MIT無料。',
-    },
-  ],
-  [
-    'de',
-    {
-      meta: LOCALE_META_MAP.get('de')!,
-      title: 'OMG — Paket- & Runtime-Manager für Linux, WSL2 und macOS',
-      description:
-        'Verwalten Sie Systempakete (pacman/AUR, APT, DNF, Homebrew) und 13+ Sprach-Runtimes (Node.js, Python, Go, Rust) ohne Shims mit Live-CVE-Schutz. Kostenlos & MIT.',
-    },
-  ],
-  [
-    'es',
-    {
-      meta: LOCALE_META_MAP.get('es')!,
-      title: 'OMG — Gestor de Paquetes y Runtimes para Linux, WSL2 y macOS',
-      description:
-        'Unifica pacman/AUR, APT, DNF y Homebrew con más de 13 runtimes (Node.js, Python, Go, Rust) sin shims y con protección CVE en tiempo real. Gratis bajo licencia MIT.',
-    },
-  ],
-  [
-    'fr',
-    {
-      meta: LOCALE_META_MAP.get('fr')!,
-      title: 'OMG — Gestionnaire de paquets et runtimes pour Linux, WSL2 et macOS',
-      description:
-        'Unifiez pacman/AUR, APT, DNF et Homebrew avec plus de 13 runtimes (Node.js, Python, Go, Rust) sans shims et avec protection CVE en temps réel. Gratuit sous licence MIT.',
-    },
-  ],
-  [
-    'pt-br',
-    {
-      meta: LOCALE_META_MAP.get('pt-br')!,
-      title: 'OMG — Gerenciador de Pacotes e Runtimes para Linux, WSL2 e macOS',
-      description:
-        'Unifique pacman/AUR, APT, DNF e Homebrew com mais de 13 runtimes (Node.js, Python, Go, Rust) sem shims e com proteção CVE em tempo real. Grátis com licença MIT.',
-    },
-  ],
-  [
-    'zh-cn',
-    {
-      meta: LOCALE_META_MAP.get('zh-cn')!,
-      title: 'OMG — 面向 Linux、WSL2 与 macOS 的统一包与运行时管理器',
-      description:
-        '统一管理 pacman/AUR、APT、DNF、Homebrew 与 13+ 语言运行时（Node.js、Python、Go、Rust），零 shim 直连 PATH 并内置实时 CVE 安全拦截。MIT 免费开源。',
-    },
-  ],
-  [
-    'ko',
-    {
-      meta: LOCALE_META_MAP.get('ko')!,
-      title: 'OMG — Linux, WSL2 및 macOS용 통합 패키지 및 런타임 관리자',
-      description:
-        'pacman/AUR, APT, DNF, Homebrew와 13개 이상의 언어 런타임(Node.js, Python, Go, Rust)을 쉼 없는 직접 PATH와 실시간 CVE 보호로 관리하세요. MIT 무료 오픈소스.',
-    },
-  ],
-  [
-    'ru',
-    {
-      meta: LOCALE_META_MAP.get('ru')!,
-      title: 'OMG — Менеджер пакетов и сред выполнения для Linux, WSL2 и macOS',
-      description:
-        'Объедините pacman/AUR, APT, DNF и Homebrew с 13+ языковыми средами (Node.js, Python, Go, Rust) без шимов и с проверкой CVE в реальном времени. Бесплатно под MIT.',
-    },
-  ],
-  [
-    'hi',
-    {
-      meta: LOCALE_META_MAP.get('hi')!,
-      title: 'OMG — Linux, WSL2 और macOS के लिए पैकेज और रनटाइम मैनेजर',
-      description:
-        'pacman/AUR, APT, DNF, Homebrew और 13+ भाषा रनटाइम (Node.js, Python, Go, Rust) को बिना शिम डायरेक्ट PATH और रियल-टाइम CVE सुरक्षा के साथ प्रबंधित करें। MIT मुफ्त।',
-    },
-  ],
-]);
-
-export function getLocalizedHomeSeo(code: NonDefaultLocaleCode): LocalizedHomeSeo {
-  return HOME_SEO_MAP.get(code)!;
-}
-
-const CLIENT_CATALOG_LOADERS = {
-  ja: () => import('./catalog/ja.json'),
-  de: () => import('./catalog/de.json'),
-  es: () => import('./catalog/es.json'),
-  fr: () => import('./catalog/fr.json'),
-  'pt-br': () => import('./catalog/pt-br.json'),
-  'zh-cn': () => import('./catalog/zh-cn.json'),
-  ko: () => import('./catalog/ko.json'),
-  ru: () => import('./catalog/ru.json'),
-  hi: () => import('./catalog/hi.json'),
-} as const satisfies Record<
-  NonDefaultLocaleCode,
-  () => Promise<{ readonly default: Record<string, string> }>
->;
-
-const CLIENT_DICT_CACHE = new Map<NonDefaultLocaleCode, ReadonlyMap<string, string>>();
-
-async function loadClientPhraseMap(
-  locale: NonDefaultLocaleCode
-): Promise<ReadonlyMap<string, string>> {
-  const cached = CLIENT_DICT_CACHE.get(locale);
-  if (cached) return cached;
-  const mod = await CLIENT_CATALOG_LOADERS[locale]();
-  const map = new Map<string, string>(Object.entries(mod.default));
-  CLIENT_DICT_CACHE.set(locale, map);
-  return map;
-}
-
-function normalizeTextKey(text: string): string {
+export function normalizeTextKey(text: string): string {
   return text.replace(/\s+/gu, ' ').trim();
 }
 
-const SKIP_TAGS = new Set(['script', 'style', 'code', 'pre', 'noscript', 'textarea', 'option']);
-
-function decodeEntities(text: string): string {
-  return text
-    .replaceAll('&amp;', '&')
-    .replaceAll('&rsquo;', '’')
-    .replaceAll('&lsquo;', '‘')
-    .replaceAll('&ldquo;', '“')
-    .replaceAll('&rdquo;', '”')
-    .replaceAll('&mdash;', '—')
-    .replaceAll('&ndash;', '–')
-    .replaceAll('&rarr;', '→')
-    .replaceAll('&middot;', '·')
-    .replaceAll('&nbsp;', ' ')
-    .replaceAll('&quot;', '"')
-    .replaceAll('&#39;', "'");
+export function isProtectedCliText(key: string): boolean {
+  return CLI_COMMAND_KEY_PATTERN.test(key);
 }
 
-function escapeHtmlText(text: string): string {
-  return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+interface ClientCatalogEntry {
+  readonly forward: ReadonlyMap<string, string>;
+  readonly reverse: ReadonlyMap<string, string>;
 }
 
-/**
- * Translates visible text nodes and <html lang> of an already-rendered English
- * SvelteKit HTML document without altering DOM structure, CSS, scripts, or code blocks.
- * Guarantees 100% pixel-identical layout parity across every locale.
- */
-export function localizeHtmlDocument(
-  html: string,
+const CLIENT_DICT_CACHE = new Map<NonDefaultLocaleCode, ClientCatalogEntry>();
+const ORIGINAL_TEXT = new WeakMap<Text, string>();
+const ORIGINAL_ATTRS = new WeakMap<Element, Map<string, string>>();
+const ORIGINAL_LINKS = new WeakMap<
+  Element,
+  { readonly attr: 'href' | 'action'; readonly value: string }
+>();
+
+let activeObserver: MutationObserver | null = null;
+let activeLocale: NonDefaultLocaleCode | null = null;
+let applyGeneration = 0;
+let isMutating = false;
+
+class LocaleCatalogFetchError {
+  readonly _tag = 'LocaleCatalogFetchError';
+  constructor(readonly cause: unknown) {}
+}
+
+function fetchClientCatalogEffect(
+  locale: NonDefaultLocaleCode
+): Effect.Effect<Record<string, string>, LocaleCatalogFetchError> {
+  return Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(`/i18n/${locale}.json`, { headers: { Accept: 'application/json' } }),
+      catch: cause => new LocaleCatalogFetchError(cause),
+    });
+    if (!response.ok) {
+      return {};
+    }
+    return yield* Effect.tryPromise({
+      try: (): Promise<Record<string, string>> => response.json(),
+      catch: cause => new LocaleCatalogFetchError(cause),
+    });
+  });
+}
+
+const EMPTY_CATALOG: Record<string, string> = {};
+
+async function loadClientCatalog(locale: NonDefaultLocaleCode): Promise<ClientCatalogEntry> {
+  const cached = CLIENT_DICT_CACHE.get(locale);
+  if (cached) return cached;
+  const raw = await Effect.runPromise(
+    fetchClientCatalogEffect(locale).pipe(
+      Effect.match({
+        onFailure: () => EMPTY_CATALOG,
+        onSuccess: payload => payload,
+      })
+    )
+  );
+  const forward = new Map<string, string>();
+  const reverse = new Map<string, string>();
+  for (const [key, value] of Object.entries(raw)) {
+    if (!key || !value || isProtectedCliText(key)) continue;
+    forward.set(key, value);
+    const normalizedValue = normalizeTextKey(value);
+    if (normalizedValue && !reverse.has(normalizedValue)) {
+      reverse.set(normalizedValue, key);
+    }
+  }
+  const entry: ClientCatalogEntry = { forward, reverse };
+  CLIENT_DICT_CACHE.set(locale, entry);
+  return entry;
+}
+
+function isProtectedElement(element: Element | null): boolean {
+  return element !== null && element.closest(PROTECTED_SELECTOR) !== null;
+}
+
+function preserveWhitespace(source: string, replacement: string): string {
+  const leadMatch = /^(\s*)/u.exec(source);
+  const trailMatch = /(\s*)$/u.exec(source);
+  return `${leadMatch ? leadMatch[1] : ''}${replacement}${trailMatch ? trailMatch[1] : ''}`;
+}
+
+function translateTextNode(node: Text, catalog: ClientCatalogEntry): void {
+  if (isProtectedElement(node.parentElement)) return;
+  const current = node.nodeValue ?? '';
+  const storedOriginal = ORIGINAL_TEXT.get(node);
+  const source = storedOriginal ?? current;
+  const key = normalizeTextKey(source);
+  if (!key || isProtectedCliText(key)) return;
+
+  const translated = catalog.forward.get(key);
+  if (translated) {
+    if (storedOriginal === undefined) {
+      ORIGINAL_TEXT.set(node, current);
+    }
+    const nextValue = preserveWhitespace(source, translated);
+    if (current !== nextValue) {
+      node.nodeValue = nextValue;
+    }
+    return;
+  }
+
+  if (storedOriginal === undefined) {
+    const recoveredEnglish = catalog.reverse.get(key);
+    if (recoveredEnglish) {
+      ORIGINAL_TEXT.set(node, preserveWhitespace(current, recoveredEnglish));
+    }
+  } else if (current !== storedOriginal) {
+    node.nodeValue = storedOriginal;
+  }
+}
+
+function translateElementAttrs(element: Element, catalog: ClientCatalogEntry): void {
+  if (isProtectedElement(element)) return;
+  let originals = ORIGINAL_ATTRS.get(element);
+  for (const attr of TRANSLATABLE_ATTRS) {
+    const current = element.getAttribute(attr);
+    if (current === null) continue;
+    const storedOriginal = originals?.get(attr);
+    const source = storedOriginal ?? current;
+    const key = normalizeTextKey(source);
+    if (!key || isProtectedCliText(key)) continue;
+
+    const translated = catalog.forward.get(key);
+    if (translated) {
+      if (!originals) {
+        originals = new Map<string, string>();
+        ORIGINAL_ATTRS.set(element, originals);
+      }
+      if (!originals.has(attr)) {
+        originals.set(attr, current);
+      }
+      if (current !== translated) {
+        element.setAttribute(attr, translated);
+      }
+    } else if (storedOriginal === undefined) {
+      const recoveredEnglish = catalog.reverse.get(key);
+      if (recoveredEnglish) {
+        if (!originals) {
+          originals = new Map<string, string>();
+          ORIGINAL_ATTRS.set(element, originals);
+        }
+        originals.set(attr, recoveredEnglish);
+      }
+    } else if (current !== storedOriginal) {
+      element.setAttribute(attr, storedOriginal);
+    }
+  }
+}
+
+function localizeElementLink(element: Element, locale: NonDefaultLocaleCode): void {
+  const tag = element.tagName.toLowerCase();
+  const attr: 'href' | 'action' | null = tag === 'a' ? 'href' : tag === 'form' ? 'action' : null;
+  if (!attr) return;
+  const current = element.getAttribute(attr);
+  if (!current || !current.startsWith('/') || current.startsWith('//')) return;
+
+  const existing = ORIGINAL_LINKS.get(element);
+  const baseHref = existing?.value ?? stripLocalePrefix(current);
+  const localized = localizePath(baseHref, locale);
+  if (localized !== current) {
+    if (!existing) {
+      ORIGINAL_LINKS.set(element, { attr, value: baseHref });
+    }
+    element.setAttribute(attr, localized);
+  }
+}
+
+function translateSubtree(
+  root: ParentNode,
   locale: NonDefaultLocaleCode,
-  generatedCatalog: Record<string, string>
-): string {
-  const meta = LOCALE_META_MAP.get(locale)!;
-  const dict = new Map<string, string>(Object.entries(generatedCatalog));
-  const withLang = html.replace(/<html\s+lang="en"/u, `<html lang="${meta.hreflang}"`);
+  catalog: ClientCatalogEntry
+): void {
+  if (!('document' in globalThis)) return;
+  const doc = globalThis.document;
 
-  const parts = withLang.split(/(<[^>]+>)/gu);
-  const tagStack: string[] = [];
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i] ?? '';
-    if (!part) continue;
-    if (part.startsWith('<')) {
-      const openMatch = /^<([a-zA-Z0-9-]+)(?:\s|>|\/)/u.exec(part);
-      if (openMatch && !part.endsWith('/>')) {
-        const tag = openMatch[1]!.toLowerCase();
-        if (SKIP_TAGS.has(tag)) tagStack.push(tag);
-      } else {
-        const closeMatch = /^<\/([a-zA-Z0-9-]+)>/u.exec(part);
-        if (closeMatch) {
-          const tag = closeMatch[1]!.toLowerCase();
-          if (tagStack.length > 0 && tagStack[tagStack.length - 1] === tag) {
-            tagStack.pop();
-          }
+  const textWalker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let textNode = textWalker.nextNode();
+  while (textNode !== null) {
+    if (textNode instanceof Text) {
+      translateTextNode(textNode, catalog);
+    }
+    textNode = textWalker.nextNode();
+  }
+
+  if (root instanceof Element) {
+    translateElementAttrs(root, catalog);
+    localizeElementLink(root, locale);
+  }
+  const elements = root.querySelectorAll(
+    '[placeholder], [aria-label], a[href^="/"], form[action^="/"]'
+  );
+  for (const element of elements) {
+    translateElementAttrs(element, catalog);
+    localizeElementLink(element, locale);
+  }
+}
+
+function restoreEnglishSubtree(root: ParentNode): void {
+  if (!('document' in globalThis)) return;
+  const doc = globalThis.document;
+
+  const textWalker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let textNode = textWalker.nextNode();
+  while (textNode !== null) {
+    if (textNode instanceof Text) {
+      const original = ORIGINAL_TEXT.get(textNode);
+      if (original !== undefined && textNode.nodeValue !== original) {
+        textNode.nodeValue = original;
+      }
+    }
+    textNode = textWalker.nextNode();
+  }
+
+  const restoreElement = (element: Element) => {
+    const originalAttrs = ORIGINAL_ATTRS.get(element);
+    if (originalAttrs) {
+      for (const attr of RESTORABLE_ATTRS) {
+        const originalValue = originalAttrs.get(attr);
+        if (originalValue !== undefined && element.getAttribute(attr) !== originalValue) {
+          element.setAttribute(attr, originalValue);
         }
       }
-      continue;
     }
-    if (tagStack.length > 0) continue;
-    const key = normalizeTextKey(decodeEntities(part));
-    if (!key) continue;
-    const translated = dict.get(key);
-    if (!translated) continue;
-    const leadMatch = /^(\s*)/u.exec(part);
-    const trailMatch = /(\s*)$/u.exec(part);
-    parts[i] =
-      `${leadMatch ? leadMatch[1] : ''}${escapeHtmlText(translated)}${trailMatch ? trailMatch[1] : ''}`;
+    const originalLink = ORIGINAL_LINKS.get(element);
+    if (originalLink && element.getAttribute(originalLink.attr) !== originalLink.value) {
+      element.setAttribute(originalLink.attr, originalLink.value);
+    }
+  };
+
+  if (root instanceof Element) {
+    restoreElement(root);
   }
-  return parts.join('');
+  const elements = root.querySelectorAll(
+    '[placeholder], [aria-label], [title], a[href^="/"], form[action^="/"]'
+  );
+  for (const element of elements) {
+    restoreElement(element);
+  }
 }
 
 /**
  * Client-side counterpart to localizeHtmlDocument().
- * Lazily loads only the active locale's JSON catalog and re-applies translations
- * after SvelteKit hydration without adding bytes to the English bundle.
+ * Fetches `/i18n/<locale>.json` on demand (zero Vite JS bundle cost), translates
+ * dynamic DOM updates via a guarded MutationObserver, and restores original English
+ * text/attributes cleanly when navigating back to English (`locale === null`).
  */
 export async function applyClientLocale(
   root: ParentNode,
-  locale: NonDefaultLocaleCode
+  locale: NonDefaultLocaleCode | null
 ): Promise<void> {
-  const dict = await loadClientPhraseMap(locale);
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  let node = walker.nextNode();
-  while (node !== null) {
-    const parentTag = node.parentElement?.tagName.toLowerCase() ?? '';
-    if (!SKIP_TAGS.has(parentTag)) {
-      const raw = node.nodeValue ?? '';
-      const key = normalizeTextKey(raw);
-      if (key) {
-        const translated = dict.get(key);
-        if (translated) {
-          const leadMatch = /^(\s*)/u.exec(raw);
-          const trailMatch = /(\s*)$/u.exec(raw);
-          node.nodeValue = `${leadMatch ? leadMatch[1] : ''}${translated}${trailMatch ? trailMatch[1] : ''}`;
-        }
-      }
+  const generation = ++applyGeneration;
+  activeLocale = locale;
+
+  if (activeObserver) {
+    activeObserver.disconnect();
+    activeObserver = null;
+  }
+
+  if (locale === null) {
+    isMutating = true;
+    try {
+      restoreEnglishSubtree(root);
+    } finally {
+      isMutating = false;
     }
-    node = walker.nextNode();
+    return;
+  }
+
+  const catalog = await loadClientCatalog(locale);
+  if (generation !== applyGeneration || activeLocale !== locale) {
+    return;
+  }
+
+  isMutating = true;
+  try {
+    translateSubtree(root, locale, catalog);
+  } finally {
+    isMutating = false;
+  }
+
+  if ('MutationObserver' in globalThis && root instanceof Node) {
+    const observer = new MutationObserver(mutations => {
+      if (isMutating || activeLocale !== locale) return;
+      isMutating = true;
+      try {
+        for (const mutation of mutations) {
+          if (mutation.type === 'characterData' && mutation.target instanceof Text) {
+            translateTextNode(mutation.target, catalog);
+          } else if (mutation.type === 'childList') {
+            for (const added of mutation.addedNodes) {
+              if (added instanceof Text) {
+                translateTextNode(added, catalog);
+              } else if (added instanceof Element) {
+                translateSubtree(added, locale, catalog);
+              }
+            }
+          }
+        }
+      } finally {
+        isMutating = false;
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    activeObserver = observer;
   }
 }

@@ -4,6 +4,7 @@
   import { SITE_ORIGIN, SOCIAL_CARD, serializeJsonLd } from '../../../../../shared/public-site';
   import type { MarkdownDocumentMetadata } from '../../docs/markdown-document';
   import { createAudienceController } from '../../docs/audience-controller.svelte';
+  import { detectLocaleFromPath, localizePath, stripLocalePrefix } from '../../i18n/locales';
   import SeoHead from '../SeoHead.svelte';
   import DocsAudienceBar from './DocsAudienceBar.svelte';
   import DocsBreadcrumbs from './DocsBreadcrumbs.svelte';
@@ -24,9 +25,12 @@
 
   const audience = createAudienceController();
   const path = $derived(page.url.pathname);
+  const activeLocale = $derived(detectLocaleFromPath(path));
+  const basePath = $derived(stripLocalePrefix(path));
   const canonical = $derived(`${SITE_ORIGIN}${path}`);
-  const sectionHref = $derived(path.startsWith('/runtimes/') ? '/runtimes/' : '/docs/');
-  const sectionLabel = $derived(path.startsWith('/runtimes/') ? 'Runtimes' : 'Docs');
+  const sectionHref = $derived(basePath.startsWith('/runtimes/') ? '/runtimes/' : '/docs/');
+  const sectionLabel = $derived(basePath.startsWith('/runtimes/') ? 'Runtimes' : 'Docs');
+  const markdownPath = $derived(`/markdown${basePath}`);
   const sourceHref = $derived(
     `https://github.com/${metadata.source.repo}/blob/${metadata.source.reviewedCommit}/${metadata.source.path}`
   );
@@ -38,12 +42,17 @@
         {
           '@type': 'BreadcrumbList',
           itemListElement: [
-            { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_ORIGIN}/` },
+            {
+              '@type': 'ListItem',
+              position: 1,
+              name: 'Home',
+              item: `${SITE_ORIGIN}${localizePath('/', activeLocale)}`,
+            },
             {
               '@type': 'ListItem',
               position: 2,
               name: sectionLabel,
-              item: `${SITE_ORIGIN}${sectionHref}`,
+              item: `${SITE_ORIGIN}${localizePath(sectionHref, activeLocale)}`,
             },
             { '@type': 'ListItem', position: 3, name: metadata.navLabel, item: canonical },
           ],
@@ -71,11 +80,11 @@
 <SeoHead
   title={`${metadata.title} - OMG`}
   description={metadata.description}
-  {path}
+  path={basePath}
   type="article"
   modifiedTime={metadata.source.reviewedAt}
   {structuredData}
-  markdownPath={`/markdown${path}`}
+  {markdownPath}
 />
 <DocsReader>
   <article class="markdown-document" data-doc-content>
@@ -100,7 +109,7 @@
           <span aria-hidden="true">&middot;</span>
           <a href={sourceHref} target="_blank" rel="noopener noreferrer">{shortCommit} &#8599;</a>
         </p>
-        <DocActions markdownHref={`/markdown${path}`} {sourceHref} />
+        <DocActions markdownHref={markdownPath} {sourceHref} />
         <DocsAudienceBar value={audience.activeLevel} onchange={audience.select} />
       </header>
       <DocsTrackBrief level={audience.activeLevel} tracks={metadata.tracks} />
@@ -115,7 +124,7 @@
           >
           (<code>{shortCommit}</code>).
         </p>
-        <a href="/docs/search/">Find another command or task</a>
+        <a href={localizePath('/docs/search/', activeLocale)}>Find another command or task</a>
       </footer>
       <DocsPagination />
     </div>

@@ -28,6 +28,7 @@ const frameworkEntryPoints = new Set([
   'site/static/terminal/prompt.js',
   // SveltePress resolves its custom page layout from the Vite theme configuration.
   'site/src/lib/components/docs/SveltePressPage.svelte',
+  'site/src/hooks.ts',
   'site/src/hooks.server.ts',
   'site/src/params.ts',
   'workers/api/src/worker.ts',
@@ -37,6 +38,7 @@ const requiredSiteFiles = [
   'site/alchemy.run.ts',
   'site/package-lock.json',
   'site/package.json',
+  'site/src/hooks.ts',
   'site/src/hooks.server.ts',
   'site/vite.config.ts',
 ];
@@ -348,6 +350,7 @@ if (!alchemyDeploymentSource.includes('redirects: [WWW_SITE_HOSTNAME]')) {
 const knownRepositoryFiles = new Set([
   ...(await allFiles('shared')),
   ...(await allFiles('site/src')),
+  ...(await allFiles('site/static/i18n')),
   ...(await allFiles('site/static/terminal')),
   ...(await allFiles('site/e2e')),
   ...(await allFiles('site/tests')),

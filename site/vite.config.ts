@@ -92,6 +92,20 @@ export default defineConfig({
       remarkPlugins: [documentationHeadings],
       svelteKitOptions: {
         inlineStyleThreshold: 24_000,
+        prerender: {
+          entries: [
+            '*',
+            '/ja/',
+            '/de/',
+            '/es/',
+            '/fr/',
+            '/pt-br/',
+            '/zh-cn/',
+            '/ko/',
+            '/ru/',
+            '/hi/',
+          ],
+        },
         adapter: makeCloudflareAdapter({ fallback: 'plaintext', notFoundHandling: '404-page' }),
         csp: {
           mode: 'auto',

@@ -21,6 +21,7 @@
       "/*",
       "!/",
       "!/_app/immutable/*",
+      "!/i18n/*",
       "!/terminal/*",
       "!/guides/*",
       "!/compare/*",
